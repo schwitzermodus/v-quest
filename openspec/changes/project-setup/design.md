@@ -61,7 +61,7 @@ Playwright öffnet die Seite in zwei Viewports (375 × 812 und 1440 × 900) und 
 ## Risks / Trade-offs
 
 - [Phaser 4 ist neu, viele Beispiele im Netz betreffen Phaser 3] → Nur die stabile API nutzen (Scenes, GameObjects, Scale). Bei Abweichungen die offizielle Phaser-4-Doku heranziehen.
-- [TypeScript 7 (nativer Compiler) und Tooling sind teils noch nicht ganz kompatibel] → Sollten typescript-eslint oder Vite mit TS 7 Probleme machen, auf die letzte 5.x/6.x-Version gehen und die Entscheidung im PR dokumentieren.
+- [TypeScript 7 (nativer Compiler) und Tooling sind teils noch nicht ganz kompatibel] → Sollten typescript-eslint oder Vite mit TS 7 Probleme machen, auf die letzte 5.x/6.x-Version gehen und die Entscheidung im PR dokumentieren. **Eingetreten:** typescript-eslint 8.74 unterstützt nur TypeScript `<6.1`. Umgesetzt mit TypeScript 6.0.x; Upgrade auf 7, sobald typescript-eslint es unterstützt.
 - [Der Test-Hook `window.__VQUEST__` landet im Produktions-Build] → Er enthält nur unkritische Anzeigetexte. Später lässt er sich per Build-Flag entfernen.
 - [Feste 9:16-Auflösung erzeugt auf dem Desktop breite Ränder] → Bewusst in Kauf genommen. Die Entscheidung wird nach dem ersten Playtest überprüft.
 
