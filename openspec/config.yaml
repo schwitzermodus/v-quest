@@ -1,0 +1,64 @@
+schema: spec-driven
+
+context: |
+  Language: de
+  All artifacts must be written in de.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  ## Projekt
+  V Quest: kostenloses, werbefreies Browser-Spiel aus Minispielen (Hobbyprojekt,
+  Code öffentlich auf GitHub). Fünf befreundete Figuren auf fünf Erfahrungsstufen
+  (Allesesser Tom, Vegetarierin Mia, im Umstieg Jonas, frisch vegan Aylin,
+  langjährig vegan Helga) meistern ihren Alltag. Unterhaltung zuerst, Wissen nebenbei.
+  Zielgruppe: breit gemischt ab 16. Produktvision: docs/game-design.md.
+  Der Product Owner (Sascha) gibt jedes Proposal frei, bevor gebaut wird.
+
+  ## Ton & Leitplanken
+  - Humorvoll und warmherzig; Witze aus Situationen, nie auf Kosten von Menschen
+    oder Tieren. Weder Allesesser noch Veganer werden vorgeführt.
+  - Kein Tierleid zeigen oder beschreiben; Probleme dürfen angesprochen werden.
+    Tiere erscheinen ausschließlich positiv.
+  - Keine Belehrung: In Dialogen gewinnen freundliche, souveräne Antworten.
+  - Jede Wissensaussage hat eine Quelle (source: URL, Titel, Abrufdatum).
+    Gesundheitsaussagen nur mit DGE/BfR/Fachstudien; Klimazahlen nur mit UBA/
+    begutachteten Studien. Das Spiel ersetzt keine Ernährungsberatung.
+
+  ## Spielmodell
+  - Level-Pfad pro Figur; Stationen sind Minispiele oder Quiz-Stationen.
+  - 1–3 Sterne pro Level; nächstes Level ab 1 Stern.
+  - Drei Lebenswerte (Beziehungen, Budget, Gelassenheit), 0–100, levelübergreifend,
+    beeinflussen das nächste Level, nie Game Over.
+  - Vier wiederverwendbare Mechaniken: Reaktion & Geschick, Puzzle & Kombinieren,
+    Dialog-Duell, Such- & Wimmelbild. Neues Level = neuer Datensatz, kein neuer Code.
+  - Wissenskarten (max. ~40 Wörter, mit Quelle) erscheinen nach Fehlern und landen im
+    Lexikon. Quiz-Station: 5 Fragen, 3/4/5 richtig = 1/2/3 Sterne.
+
+  ## Look & Feel
+  Flacher 2D-Cartoon, kräftige freundliche Farben, runde Formen. Assets nur CC0
+  oder CC-BY (Basis Kenney), jeder Eintrag in assets/CREDITS.md. Ton abschaltbar.
+  Mobile-first mit großen Touch-Zielen, Maus auf Desktop.
+
+  ## Technik
+  - Phaser 4 (aktuelle stabile Version), TypeScript strict, Vite.
+  - Inhalte als JSON mit JSON-Schema, in der CI validiert.
+  - Texte ausschließlich über i18next aus locales/de.json (später en.json);
+    keine sichtbaren Texte im Code.
+  - Spielstand in localStorage hinter einem SaveRepository-Interface.
+  - Vitest für Spiellogik, Playwright für Browser-Smoke-Test.
+  - GitHub Actions: Lint, Typecheck, Tests, Schema- und Quellen-Check, Deploy auf
+    GitHub Pages; nur grüne Builds gehen live.
+  - Module: core, content, minigames, scenes, ui. Jede Mechanik ist ein Minispiel-
+    Modul mit gleicher Schnittstelle: bekommt Leveldaten + Lebenswerte, liefert
+    Ergebnis (Sterne, Lebenswert-Änderungen, ausgelöste Wissenskarten).
+
+  ## Prozess
+  Ein Change pro Pull Request. Change-Schnitt fürs MVP: project-setup, game-core,
+  content-pipeline, level-path, minigame-framework, minigame-reaction,
+  minigame-hidden-object, minigame-puzzle, minigame-dialogue, quiz-station,
+  assets-and-sound.
+
+rules:
+  proposal:
+    - Klar benennen, was nicht im Scope ist
+  tasks:
+    - Jede Task in höchstens etwa 2 Stunden erledigbar
