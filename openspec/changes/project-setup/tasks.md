@@ -20,7 +20,7 @@
 
 ## 4. CI/CD
 
-- [ ] 4.1 `.github/workflows/ci.yml` mit Job `check` (Lint, Typecheck, Vitest, Build, Playwright, Pages-Artefakt) und Job `deploy` (nur Push auf `main`, `needs: check`, `concurrency: pages`); prüfen: Workflow läuft auf dem PR grün, `deploy` wird übersprungen
+- [x] 4.1 `.github/workflows/ci.yml` mit Job `check` (Lint, Typecheck, Vitest, Build, Playwright, Pages-Artefakt) und Job `deploy` (nur Push auf `main`, `needs: check`, `concurrency: pages`); prüfen: Workflow läuft auf dem PR grün, `deploy` wird übersprungen
 - [x] 4.2 GitHub Pages auf Quelle „GitHub Actions“ umstellen; prüfen: `gh api repos/schwitzermodus/v-quest/pages` zeigt `build_type: workflow`
 - [x] 4.3 README um lokale Entwicklung (`npm ci`, `npm run dev`, Tests) und Pages-Link ergänzen; prüfen: Befehle aus der README laufen wie beschrieben
 
