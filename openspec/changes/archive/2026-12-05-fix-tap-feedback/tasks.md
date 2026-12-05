@@ -8,7 +8,8 @@
 
 ## 2. Abnahme
 
-- [ ] 2.1 Nach dem Merge auf dem iPhone schnell mehrfach tippen: Der Titel hüpft jedes Mal und bleibt nicht vergrößert (PO)
+- [x] 2.1 Nach dem Merge auf dem iPhone schnell mehrfach tippen: Der Titel hüpft jedes Mal und bleibt nicht vergrößert (PO)
+  - PO-Abnahme 2026-12-05 auf iPhone 17 Pro Max (Safari): Titel hüpft bei jedem Tippen, bleibt nicht vergrößert.
 
 ## Workflow follow-up
 

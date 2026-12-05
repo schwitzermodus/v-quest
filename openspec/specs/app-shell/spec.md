@@ -33,6 +33,11 @@ Das Spielfeld SHALL sich an die verfügbare Fläche anpassen, das Seitenverhält
 - **WHEN** das Fenster während des Spiels vergrößert, verkleinert oder das Gerät gedreht wird
 - **THEN** passt sich das Spielfeld ohne Neuladen an die neue Fläche an
 
+#### Scenario: Smartphone im Querformat
+- **WHEN** ein Smartphone ins Querformat gedreht wird
+- **THEN** bleibt das Spielfeld im Hochformat, zentriert und vollständig sichtbar, mit Rändern links und rechts
+- **AND** erscheint kein Hinweis zum Zurückdrehen (PO-Entscheidung vom 2026-12-05)
+
 ### Requirement: Touch- und Mauseingabe
 Das Spiel SHALL Eingaben per Touch und per Maus gleichwertig verarbeiten. Touch-Gesten auf dem Spielfeld MUST NOT die Seite scrollen oder zoomen.
 
@@ -50,3 +55,15 @@ Die Seite SHALL als Dokumentsprache Deutsch angeben und einen Seitentitel tragen
 #### Scenario: Browser-Tab
 - **WHEN** die Seite geladen ist
 - **THEN** zeigt der Browser-Tab einen Titel mit „V Quest“ und das Dokument ist als Deutsch ausgezeichnet
+
+### Requirement: Rückmeldung auf jedes Antippen
+Jedes Antippen oder Anklicken eines Elements mit Tipp-Rückmeldung SHALL eine sichtbare Rückmeldung auslösen, auch wenn schnell hintereinander getippt wird. Nach jeder Rückmeldung MUST das Element zu seiner Ausgangsgröße zurückkehren.
+
+#### Scenario: Schnelles mehrfaches Tippen auf der Startszene
+- **WHEN** jemand innerhalb einer Sekunde zehnmal auf die Startszene tippt
+- **THEN** hüpft der Titel bei jedem Tippen sichtbar
+- **AND** hat der Titel eine Sekunde nach dem letzten Tippen wieder genau seine Ausgangsgröße
+
+#### Scenario: Tippen nach einer Pause
+- **WHEN** jemand nach mehrfachem schnellem Tippen eine Weile wartet und erneut tippt
+- **THEN** hüpft der Titel genauso deutlich wie beim allerersten Tippen
