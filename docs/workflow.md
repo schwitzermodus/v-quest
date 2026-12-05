@@ -76,8 +76,10 @@ Das Review läuft über dein Claude-Abo.
 2. In PowerShell als Secret hinterlegen. Der Befehl entfernt Zeilenumbrüche und Leerzeichen, die beim Kopieren aus dem umgebrochenen Terminal entstehen:
 
    ```powershell
-   gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo schwitzermodus/v-quest --body ((Get-Clipboard -Raw) -replace '\s','')
+   $t = (Get-Clipboard -Raw) -replace '\s',''; if ($t -like 'sk-ant-oat*') { gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo schwitzermodus/v-quest --body $t; "Secret gesetzt (Länge $($t.Length))" } else { 'Die Zwischenablage enthält kein Token. Erst das Token kopieren, dann diesen Befehl ausführen.' }; Remove-Variable t
    ```
+
+   Den Befehl nicht in die Zwischenablage kopieren (das würde das Token überschreiben), sondern abtippen oder in der Claude-App über die Run-Schaltfläche starten.
 
    Alternativ im Browser: Repo **v-quest** → Settings → Secrets and variables → Actions → **New repository secret**, Name `CLAUDE_CODE_OAUTH_TOKEN`. Das Token dort in einer Zeile ohne Umbrüche einfügen.
 3. Fertig. Ohne gültiges Secret schlägt der Check „Agenten-Review“ absichtlich fehl und nennt den Grund (fehlt, Umbrüche, falsche Form), und nichts wird gemergt.
