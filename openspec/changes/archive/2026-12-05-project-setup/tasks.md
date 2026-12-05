@@ -26,7 +26,8 @@
 
 ## 5. Integration
 
-- [ ] 5.1 Nach dem Merge prüfen, dass `https://schwitzermodus.github.io/v-quest/` die Startszene ohne Konsolenfehler zeigt, auf dem Desktop und auf einem echten Smartphone (PO)
+- [x] 5.1 Nach dem Merge prüfen, dass `https://schwitzermodus.github.io/v-quest/` die Startszene ohne Konsolenfehler zeigt, auf dem Desktop und auf einem echten Smartphone (PO)
+  - PO-Test 2026-12-05 auf iPhone 17 Pro Max (Safari): Laden, Hochformat und Touch ok. Querformat bleibt bewusst Hochformat mit Rändern (PO-Entscheidung). Hüpf-Animation bleibt nach schnellem Tippen hängen, wird in eigenem Change behoben.
 
 ## Workflow follow-up
 
