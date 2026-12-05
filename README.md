@@ -29,6 +29,10 @@ Alle sichtbaren Texte stehen in [`locales/de.json`](locales/de.json).
 
 ## Deployment
 
-Jeder Push und jeder Pull Request durchläuft die CI (Lint, Typecheck, Tests, Build, Smoke-Test). Nur ein grüner Stand auf `main` wird automatisch auf GitHub Pages veröffentlicht.
+Jeder Push und jeder Pull Request durchläuft die CI (Lint, Typecheck, Tests, Build, Smoke-Test). Jeder Pull Request bekommt zusätzlich ein Agenten-Review. Gemergt wird per Auto-Merge, wenn beide Checks grün sind. Ein grüner Stand auf `main` wird automatisch auf GitHub Pages veröffentlicht (bei Serverfehler mit zweitem Versuch) und danach mit dem Smoke-Test gegen die Live-URL geprüft.
+
+## Arbeitsweise
+
+Entwickelt wird agentisch und spec-driven mit OpenSpec: Agenten übernehmen Refinement, Entwicklung, Test, QA und Faktencheck, der Product Owner gibt Richtung vor und nimmt live ab. Details: [docs/workflow.md](docs/workflow.md).
 
 Hobbyprojekt, ohne Werbung und ohne Käufe.

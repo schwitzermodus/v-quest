@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4173;
+/** Gesetzt → Tests laufen gegen diese URL (z. B. die Live-Seite) statt gegen einen lokalen Build. */
+const externalBaseUrl = process.env.PLAYWRIGHT_BASE_URL;
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -9,7 +11,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
-    baseURL: `http://localhost:${PORT}/v-quest/`,
+    baseURL: externalBaseUrl ?? `http://localhost:${PORT}/v-quest/`,
   },
   projects: [
     {
@@ -22,10 +24,12 @@ export default defineConfig({
     },
   ],
   // Smoke-Test läuft gegen den Produktions-Build unter /v-quest/
-  webServer: {
-    command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}/v-quest/`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  webServer: externalBaseUrl
+    ? undefined
+    : {
+        command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
+        url: `http://localhost:${PORT}/v-quest/`,
+        reuseExistingServer: !process.env.CI,
+        timeout: 120_000,
+      },
 });

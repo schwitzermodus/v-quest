@@ -5,9 +5,10 @@ Projektkontext für OpenSpec: `openspec/config.yaml`.
 
 ## Arbeitsweise
 
-- **Spec-driven:** Jede Änderung beginnt als OpenSpec-Change (`/openspec-propose`). Gebaut wird erst, wenn Sascha (Product Owner) das Proposal freigegeben hat.
-- **Ein Change pro Pull Request**, auf eigenem Branch `change/<change-name>`. Die CI muss grün sein. Gemergt wird nur durch Sascha.
-- Nach dem Merge: Change archivieren (`/openspec-archive-change`), damit die Specs den aktuellen Stand zeigen.
+- **Agentisch und spec-driven:** Jede Änderung läuft über den Orchestrator `/vq` (`.claude/skills/vq/SKILL.md`) als OpenSpec-Change. Ablauf, Rollen und Gates stehen in [docs/workflow.md](docs/workflow.md) und der Spec `dev-workflow`.
+- **Der Product Owner (Sascha) gibt nur Richtung vor und nimmt live ab.** Keine Rückfragen außerhalb der Eskalationsregeln (Issue mit Label `vq:frage`). Alles andere entscheiden die Agenten und dokumentieren es im PR unter „Annahmen“.
+- **Ein Change pro Pull Request** auf Branch `change/<change-name>`, inklusive Archivierung des Changes. Merge nur per Auto-Merge, wenn „Prüfen und bauen“ und „Agenten-Review“ grün sind sowie QA- und Inhalts-Agent APPROVE gegeben haben. Nie Force-Push, nie direkt auf `main`, nie `--admin`.
+- Backlog = GitHub Issues: `feedback` vor `richtung` vor `roadmap`.
 - Kommunikation, Specs, Commit-Messages und Code-Kommentare auf Deutsch; Bezeichner im Code auf Englisch.
 - Commit-Messages ohne gerade Anführungszeichen (`"`), stattdessen „…“ oder gar keine.
 
@@ -18,13 +19,13 @@ Projektkontext für OpenSpec: `openspec/config.yaml`.
 - In Dialog-Duellen gewinnen freundliche, souveräne Antworten, nicht rechthaberische.
 - Kein Tierleid zeigen oder beschreiben (keine Schlachtung, keine Massentierhaltungsbilder). Probleme dürfen sachlich angesprochen werden. Tiere erscheinen ausschließlich positiv.
 - Aktivismus nur freundlich (Info-Stand, Kostproben), keine Schockbilder.
-- Neue Dialoge und Karten im PR-Beschreibungstext auflisten, damit Sascha sie gegenlesen kann.
+- Neue Dialoge und Karten im PR-Beschreibungstext auflisten; der Inhalts-Agent prüft sie, der PO sieht sie bei der Abnahme.
 
 ## Quellenpflicht
 
 - Jede Wissenskarte und jede Quizfrage mit Faktenaussage hat ein Feld `source` mit `url`, `title`, `accessed` (ISO-Datum). Ohne Quelle schlägt die CI fehl.
 - Gesundheit/Nährstoffe: DGE, BfR oder Fachstudien. Klima/Umwelt-Zahlen: Umweltbundesamt oder begutachtete Studien. Produktwissen: Verbraucherzentrale, Lebensmittelrecht, V-Label. Praxistipps: ProVeg, The Vegan Society. Tiere: zoologische Fachquellen.
-- Quellen tatsächlich aufrufen und prüfen, nie erfinden. Unsichere Aussagen weglassen.
+- Quellen tatsächlich aufrufen und prüfen, nie erfinden. Unsichere Aussagen weglassen. Jede geprüfte Aussage steht in `docs/faktencheck.md`.
 - Nährstoff-Karten verweisen auf ärztlichen Rat; das Spiel ersetzt keine Ernährungsberatung.
 
 ## Code

@@ -166,6 +166,8 @@ Godot wäre für native Apps stark. Sein Web-Export ist aber schwerer und lädt 
 
 ## Entwicklungsprozess
 
+> **Stand 2026-12-05:** Der Ablauf ist inzwischen agentisch. Du gibst nur Richtung vor und nimmst live ab; siehe [docs/workflow.md](workflow.md). Der folgende Abschnitt beschreibt den ursprünglichen Plan.
+
 Du steuerst als Product Owner über OpenSpec-Proposals und testest den Stand auf GitHub Pages. Claude Code schreibt Specs, Code und Tests.
 
 **Einmalig zum Start**
@@ -234,6 +236,6 @@ Vier Entscheidungen sind noch offen. Das größte Risiko ist der Zeitrahmen, gef
 | --- | --- |
 | 2–3 Wochen sind knapp für vier Mechaniken | Mechaniken bewusst einfach halten, Grafik-Feinschliff als letzter Change |
 | Der Ton kippt ins Belehrende | Leitplanken in der `CLAUDE.md`, Dialoge im Pull Request gegenlesen, Testspieler aus mehreren Stufen |
-| Fehler bei Gesundheitsaussagen | Quellenpflicht mit CI-Check, Freigabe jeder Karte durch dich |
+| Fehler bei Gesundheitsaussagen | Quellenpflicht mit CI-Check, Faktencheck jeder Karte durch den Inhalts-Agenten, Sammelliste zum Gegenlesen |
 | Lizenzprobleme bei Assets | nur CC0 oder CC-BY, Pflege der Credits-Datei |
 | Ruckeln im mobilen Browser | früh auf einem echten Smartphone testen, Assets klein halten |

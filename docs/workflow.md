@@ -1,0 +1,105 @@
+# V Quest – Agentischer Workflow
+
+Verbindlich ist die Spec [`dev-workflow`](../openspec/specs/dev-workflow/spec.md). Hier steht der Ablauf zum Nachlesen.
+
+## Deine Rolle als Product Owner
+
+Du bist nur an **zwei Stellen** beteiligt:
+
+| Wann | Was du tust | Wo |
+| --- | --- | --- |
+| **Richtung** | Thema vorgeben oder einfach „weiter“ sagen | In Claude Code: `/vq <Thema>` oder `/vq weiter` · oder am Handy ein Issue mit Label `richtung` anlegen |
+| **Abnahme** | Live-Stand am Handy anspielen, mit „ok“ antworten oder beschreiben, was nicht passt | Issue mit Label `abnahme`, das nach jedem Deploy entsteht |
+
+Dazu kommen **seltene Rückfragen**: Wenn die Agenten eine echte Produktentscheidung brauchen, entsteht ein Issue mit Label `vq:frage`, darin Optionen und eine Empfehlung. Pro Meilenstein (Change 5, 10, 11) überfliegst du außerdem die [Faktencheck-Sammelliste](faktencheck.md).
+
+## Ablauf eines Changes
+
+```mermaid
+flowchart LR
+  R["Richtung<br/>(PO oder Backlog)"] --> P["vq-produkt<br/>Proposal + Specs + Tasks"]
+  P --> K{"vq-kritiker"}
+  K -- REVISE --> P
+  K -- APPROVE --> E["vq-entwickler<br/>Code + Tests"]
+  E --> Q{"vq-qa ∥ vq-inhalt"}
+  Q -- BLOCK --> E
+  Q -- APPROVE --> A["Archiv im selben PR"]
+  A --> PR["Pull Request<br/>Auto-Merge"]
+  PR --> G{"CI + Agenten-Review<br/>in GitHub"}
+  G -- BLOCK --> E
+  G -- grün --> D["Deploy + Live-Smoke-Test"]
+  D --> AB["Abnahme-Issue<br/>an den PO"]
+  AB -- Feedback --> R
+```
+
+1. **Rückmeldungen einsammeln:** offene `abnahme`-Issues auswerten (ok → schließen, Kritik → `feedback`-Issues), Antworten auf `vq:frage` übernehmen.
+2. **Thema wählen:** vorgegebenes Thema oder nach Priorität `feedback` → `richtung` → `roadmap`.
+3. **Refinement:** Der Produkt-Agent schreibt den OpenSpec-Change, der Kritiker prüft ihn. Höchstens 3 Runden, sonst Rückfrage an dich.
+4. **Entwicklung:** Der Entwickler-Agent setzt die Tasks um, alle Tests müssen grün sein.
+5. **Prüfung:** Der QA-Agent belegt jedes Spec-Szenario mit einem Test oder Browserlauf. Der Inhalts-Agent prüft Ton und Fakten an den geöffneten Quellen. Höchstens 2 Fix-Runden.
+6. **Archiv:** Der Change wird im selben PR archiviert, die Specs zeigen danach den neuen Stand.
+7. **Merge:** Der PR geht mit Auto-Merge raus. GitHub mergt erst, wenn „Prüfen und bauen“ und „Agenten-Review“ grün sind (Branch-Schutz).
+8. **Live:** Deploy (bei Serverfehler automatisch ein zweiter Versuch), danach Smoke-Test gegen die Live-URL, danach Abnahme-Issue an dich.
+
+## Rollen
+
+| Agent | Datei | Aufgabe | Urteil |
+| --- | --- | --- | --- |
+| Orchestrator | `.claude/skills/vq/SKILL.md` | steuert den Ablauf, eskaliert | – |
+| Produkt | `.claude/agents/vq-produkt.md` | Ideation, Refinement zum OpenSpec-Change | – |
+| Kritiker | `.claude/agents/vq-kritiker.md` | ersetzt die Proposal-Freigabe | APPROVE / REVISE |
+| Entwickler | `.claude/agents/vq-entwickler.md` | Code und Tests | – |
+| QA | `.claude/agents/vq-qa.md` | Spec-Abdeckung, Tests, Browser, Fehlersuche | APPROVE / BLOCK |
+| Inhalt | `.claude/agents/vq-inhalt.md` | Ton-Leitplanken, Faktencheck, Sammelliste | APPROVE / BLOCK |
+| GitHub-Review | `.github/workflows/agent-review.yml` | unabhängiges Review jedes PRs (Pflicht-Check) | APPROVE / BLOCK |
+
+Kein Agent bewertet seine eigene Arbeit. Jeder Prüfer startet mit frischem Kontext.
+
+## Wann die Agenten dich fragen
+
+Nur in diesen Fällen, und dann per `vq:frage`-Issue:
+
+- Es braucht eine echte Produktentscheidung, die das GDD nicht beantwortet.
+- Eine Änderung würde dem GDD widersprechen.
+- Ton oder Fakten bleiben zweifelhaft.
+- Eine Prüfschleife erreicht ihr Limit.
+
+Alle anderen Entscheidungen treffen die Agenten selbst und dokumentieren sie im PR unter „Annahmen“.
+
+## Einrichtung (einmalig, durch dich)
+
+### 1. Token für das Agenten-Review in GitHub
+
+Das Review läuft über dein Claude-Abo.
+
+1. In einem Terminal: `claude setup-token` → im Browser bestätigen → Token kopieren.
+2. GitHub → Repo **v-quest** → Settings → Secrets and variables → Actions → **New repository secret**
+   - Name: `CLAUDE_CODE_OAUTH_TOKEN`
+   - Wert: das Token
+3. Fertig. Ohne Secret schlägt der Check „Agenten-Review“ absichtlich fehl, und nichts wird gemergt.
+
+### 2. Weniger Rückfragen in lokalen Agenten-Läufen (optional)
+
+Damit `/vq` nicht bei jedem Routinebefehl nach Erlaubnis fragt, kannst du in `.claude/settings.json` (oder `.claude/settings.local.json`) diese Regeln eintragen. Claude darf seine eigenen Berechtigungen nicht selbst erweitern, deshalb machst du das:
+
+```json
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run lint)", "Bash(npm run typecheck)", "Bash(npm test)", "Bash(npm run test:e2e)",
+      "Bash(npm run build)", "Bash(npm ci)", "Bash(npx -y @fission-ai/openspec@2.2.0:*)",
+      "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git switch:*)",
+      "Bash(git add:*)", "Bash(git commit:*)", "Bash(git pull --ff-only:*)", "Bash(git push -u origin change/:*)",
+      "Bash(gh pr create:*)", "Bash(gh pr view:*)", "Bash(gh pr checks:*)", "Bash(gh pr diff:*)",
+      "Bash(gh pr merge --auto --merge --delete-branch:*)",
+      "Bash(gh issue list:*)", "Bash(gh issue view:*)", "Bash(gh issue create:*)",
+      "Bash(gh issue comment:*)", "Bash(gh issue close:*)",
+      "Bash(gh run list:*)", "Bash(gh run view:*)", "Bash(gh run watch:*)", "WebFetch"
+    ],
+    "deny": [
+      "Bash(git push --force:*)", "Bash(git push -f:*)", "Bash(git push origin main:*)",
+      "Bash(gh pr merge --admin:*)", "Bash(gh repo delete:*)", "Bash(gh secret:*)"
+    ]
+  }
+}
+```

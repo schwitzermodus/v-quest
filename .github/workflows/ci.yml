@@ -68,7 +68,43 @@ jobs:
       cancel-in-progress: false
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url }}
     steps:
-      - id: deployment
+      - name: Veröffentlichen (Versuch 1)
+        id: deploy1
+        continue-on-error: true
         uses: actions/deploy-pages@v5
+
+      - name: Kurz warten vor zweitem Versuch
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 30
+
+      # GitHub Pages antwortet gelegentlich mit Serverfehler 500 – ein zweiter Versuch genügt meist.
+      - name: Veröffentlichen (Versuch 2)
+        id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+
+  live-smoke:
+    name: Live-Smoke-Test
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Playwright-Browser installieren
+        run: npx playwright install --with-deps chromium
+
+      - name: Smoke-Test gegen die Live-URL
+        env:
+          PLAYWRIGHT_BASE_URL: https://schwitzermodus.github.io/v-quest/
+        run: npm run test:e2e
