@@ -72,11 +72,15 @@ Alle anderen Entscheidungen treffen die Agenten selbst und dokumentieren sie im 
 
 Das Review läuft über dein Claude-Abo.
 
-1. In einem Terminal: `claude setup-token` → im Browser bestätigen → Token kopieren.
-2. GitHub → Repo **v-quest** → Settings → Secrets and variables → Actions → **New repository secret**
-   - Name: `CLAUDE_CODE_OAUTH_TOKEN`
-   - Wert: das Token
-3. Fertig. Ohne Secret schlägt der Check „Agenten-Review“ absichtlich fehl, und nichts wird gemergt.
+1. In einem Terminal: `claude setup-token` → im Browser bestätigen → Token (beginnt mit `sk-ant-oat`) in die Zwischenablage kopieren.
+2. In PowerShell als Secret hinterlegen. Der Befehl entfernt Zeilenumbrüche und Leerzeichen, die beim Kopieren aus dem umgebrochenen Terminal entstehen:
+
+   ```powershell
+   gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo schwitzermodus/v-quest --body ((Get-Clipboard -Raw) -replace '\s','')
+   ```
+
+   Alternativ im Browser: Repo **v-quest** → Settings → Secrets and variables → Actions → **New repository secret**, Name `CLAUDE_CODE_OAUTH_TOKEN`. Das Token dort in einer Zeile ohne Umbrüche einfügen.
+3. Fertig. Ohne gültiges Secret schlägt der Check „Agenten-Review“ absichtlich fehl und nennt den Grund (fehlt, Umbrüche, falsche Form), und nichts wird gemergt.
 
 ### 2. Weniger Rückfragen in lokalen Agenten-Läufen (optional)
 
