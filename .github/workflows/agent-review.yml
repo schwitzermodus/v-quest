@@ -29,6 +29,16 @@ jobs:
             echo "::error::Repo-Secret CLAUDE_CODE_OAUTH_TOKEN fehlt. Anleitung: docs/workflow.md, Abschnitt Einrichtung."
             exit 1
           fi
+          # Form prüfen, ohne den Wert auszugeben: typischer Fehler sind Zeilenumbrüche
+          # oder Leerzeichen, die beim Kopieren aus dem umgebrochenen Terminal entstehen.
+          if [[ "$TOKEN" == *[[:space:]]* ]]; then
+            echo "::error::CLAUDE_CODE_OAUTH_TOKEN enthält Leerzeichen oder Zeilenumbrüche (Länge ${#TOKEN}). Token ohne Umbrüche neu hinterlegen, siehe docs/workflow.md."
+            exit 1
+          fi
+          case "$TOKEN" in
+            sk-ant-oat*) echo "Token-Form ok (Länge ${#TOKEN})." ;;
+            *) echo "::error::CLAUDE_CODE_OAUTH_TOKEN beginnt nicht mit sk-ant-oat (Länge ${#TOKEN}). Ist es das Token aus claude setup-token?"; exit 1 ;;
+          esac
 
       - uses: actions/checkout@v7
         with:
