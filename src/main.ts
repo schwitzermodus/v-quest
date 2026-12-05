@@ -1,6 +1,11 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from './config';
 import { StartScene } from './scenes/StartScene';
+import { session } from './session';
+import { publishTestState } from './testHook';
+
+// Spielstand ist mit dem Import der Session geladen, bevor Phaser startet
+publishTestState({ save: session.state });
 
 new Phaser.Game({
   type: Phaser.AUTO,
