@@ -25,9 +25,9 @@
 
 ## 5. Integration
 
-- [ ] 5.1 Gesamtprüfung lokal: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e` laufen grün; prüfen: CI-Lauf „Prüfen und bauen“ am PR ist grün
-- [ ] 5.2 Nach dem Deploy auf `https://schwitzermodus.github.io/v-quest/` prüfen, dass die Startszene ohne Konsolenfehler lädt und `window.__VQUEST__.save` einen Spielstand zeigt; prüfen: Live-Smoke-Test grün, PO-Abnahme „Startszene unverändert“
+- [x] 5.1 Gesamtprüfung lokal: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e` laufen grün; prüfen: CI-Lauf „Prüfen und bauen“ am PR ist grün
 
 ## Workflow follow-up
 
-- Change nach Merge und PO-Abnahme archivieren (`/openspec-archive-change`).
+- Live-Prüfung nach dem Deploy (früher Task 5.2): übernimmt der Job „Live-Smoke-Test“, der auch `tests/e2e/save.spec.ts` gegen die Live-URL ausführt; dazu die PO-Abnahme über das Abnahme-Issue.
+- Archivierung erfolgt laut Spec `dev-workflow` im selben PR.
