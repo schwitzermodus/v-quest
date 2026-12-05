@@ -1,0 +1,95 @@
+name: Agenten-Review
+
+# Unabhängiges Review jedes Pull Requests durch einen Claude-Agenten.
+# Pflicht-Check auf main: Ohne APPROVE kein Merge (fail-closed, auch wenn das Secret fehlt).
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: agent-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Agenten-Review
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Secret vorhanden?
+        env:
+          TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Repo-Secret CLAUDE_CODE_OAUTH_TOKEN fehlt. Anleitung: docs/workflow.md, Abschnitt Einrichtung."
+            exit 1
+          fi
+          # Form prüfen, ohne den Wert auszugeben: typischer Fehler sind Zeilenumbrüche
+          # oder Leerzeichen, die beim Kopieren aus dem umgebrochenen Terminal entstehen.
+          if [[ "$TOKEN" == *[[:space:]]* ]]; then
+            echo "::error::CLAUDE_CODE_OAUTH_TOKEN enthält Leerzeichen oder Zeilenumbrüche (Länge ${#TOKEN}). Token ohne Umbrüche neu hinterlegen, siehe docs/workflow.md."
+            exit 1
+          fi
+          case "$TOKEN" in
+            sk-ant-oat*) echo "Token-Form ok (Länge ${#TOKEN})." ;;
+            *) echo "::error::CLAUDE_CODE_OAUTH_TOKEN beginnt nicht mit sk-ant-oat (Länge ${#TOKEN}). Ist es das Token aus claude setup-token?"; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Review durch Claude
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Eigener Token statt GitHub-App-OIDC: funktioniert ohne installierte Claude-App
+          # und auch in PRs, die diese Workflow-Datei selbst ändern.
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR: ${{ github.event.pull_request.number }}
+            BASIS: origin/${{ github.event.pull_request.base.ref }}
+
+            Du bist der unabhängige Reviewer von V Quest. Du hast nichts davon geschrieben.
+
+            1. Lies CLAUDE.md (Konventionen, Ton-Leitplanken, Quellenpflicht) und docs/workflow.md.
+            2. Lies das Diff: `gh pr diff ${{ github.event.pull_request.number }}` und `gh pr view ${{ github.event.pull_request.number }}`.
+            3. Finde den OpenSpec-Change dieses PRs (unter openspec/changes/ oder openspec/changes/archive/) und lies proposal, Specs und tasks.
+            4. Prüfe:
+               - Setzt der Code die Spec-Szenarien korrekt um? Logikfehler, Randfälle, Zustandsfehler?
+               - Hat jede neue Anforderung einen passenden Test?
+               - Konventionen: keine Texte im Code (nur locales/de.json), core ohne Phaser, Spielstand nur über SaveRepository, keine unnötigen Abhängigkeiten.
+               - Inhalte: Ton humorvoll und warmherzig, nie belehrend, kein Tierleid; jede Wissensaussage hat source (url, title, accessed) und ist in docs/faktencheck.md als belegt geführt.
+               - Workflow-/CI-Änderungen: keine Schwächung von Gates, keine Secrets im Klartext.
+            5. Schreibe genau einen PR-Kommentar (`gh pr comment`) auf Deutsch: Urteil, Befunde mit Datei:Zeile, sonst kurz was gut ist.
+            6. Schreibe dein Urteil in die Datei `.vq-review/urteil.txt`. Erste Zeile exakt `URTEIL: APPROVE` oder `URTEIL: BLOCK`, danach die Befunde.
+
+            Blockiere nur für echte Fehler, fehlende Tests zu Anforderungen, Verstöße gegen CLAUDE.md oder unbelegte Fakten – nicht für Geschmack oder Stil.
+          claude_args: |
+            --allowedTools "Read,Glob,Grep,Write(.vq-review/**),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*)"
+
+      - name: Fehlerursache anzeigen
+        if: failure() && steps.claude.outputs.execution_file != ''
+        env:
+          EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: jq -r 'if type == "array" then .[] else . end | select(.type == "result") | .result // empty' "$EXEC_FILE" || true
+
+      - name: Urteil auswerten
+        run: |
+          f=.vq-review/urteil.txt
+          if [ ! -f "$f" ]; then
+            echo "::error::Der Review-Agent hat kein Urteil geschrieben."
+            exit 1
+          fi
+          cat "$f"
+          if ! head -n 1 "$f" | grep -q '^URTEIL: APPROVE'; then
+            echo "::error::Agenten-Review blockiert den Merge. Befunde siehe PR-Kommentar."
+            exit 1
+          fi
