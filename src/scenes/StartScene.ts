@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { COLORS, FONT_FAMILY, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { t } from '../i18n';
 import { publishTestState } from '../testHook';
+import { createTapBounce } from '../ui/tapBounce';
 
 export class StartScene extends Phaser.Scene {
   constructor() {
@@ -52,10 +53,9 @@ export class StartScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // Kleines Lebenszeichen auf Tippen/Klicken: Titel hüpft
-    this.input.on('pointerdown', () => {
-      this.tweens.add({ targets: title, scale: 1.08, duration: 120, yoyo: true, ease: 'Sine.easeOut' });
-    });
+    // Kleines Lebenszeichen auf Tippen/Klicken: Titel hüpft, auch bei schnellem Tippen
+    const bounceTitle = createTapBounce(title, (config) => this.tweens.add(config));
+    this.input.on('pointerdown', bounceTitle);
 
     publishTestState({
       scene: 'start',
