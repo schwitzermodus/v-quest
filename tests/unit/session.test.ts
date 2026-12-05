@@ -1,0 +1,82 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { createInitialState } from '../../src/core';
+import { FakeStorage } from './core/fakeStorage';
+
+// src/session.ts erzeugt beim Import eine Instanz mit window.localStorage. In Node gibt es kein
+// window, also greift dort schon der Rückfall. Deshalb wird erst nach dem Stummschalten importiert.
+let warn: MockInstance<typeof console.warn>;
+let error: MockInstance<typeof console.error>;
+
+beforeEach(() => {
+  warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+async function loadModule(): Promise<typeof import('../../src/session')> {
+  return import('../../src/session');
+}
+
+describe('createBrowserSession', () => {
+  it('werfender Getter (SecurityError): neue Session, Ergebnisse lassen sich verbuchen', async () => {
+    const { createBrowserSession } = await loadModule();
+    const session = createBrowserSession(() => {
+      throw new DOMException('Zugriff verweigert', 'SecurityError');
+    });
+
+    expect(session.state).toEqual(createInitialState());
+    const result = session.bookResult({
+      characterId: 'jonas',
+      path: ['jonas-01'],
+      stationId: 'jonas-01',
+      stars: 2,
+    });
+    expect(result).toMatchObject({ ok: true, saved: true });
+    expect(session.getCharacter('jonas').stars['jonas-01']).toBe(2);
+    expect(warn).toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('funktionierender Speicher: gespeicherter Spielstand wird geladen', async () => {
+    const { createBrowserSession } = await loadModule();
+    const storage = new FakeStorage();
+    storage.items.set(
+      'vquest.save',
+      JSON.stringify({
+        version: 1,
+        characters: {
+          jonas: { lifeValues: { relationships: 50, budget: 45, serenity: 50 }, stars: { 'jonas-01': 3 } },
+        },
+      }),
+    );
+
+    const session = createBrowserSession(() => storage);
+    expect(session.getCharacter('jonas')).toEqual({
+      lifeValues: { relationships: 50, budget: 45, serenity: 50 },
+      stars: { 'jonas-01': 3 },
+    });
+
+    session.bookResult({ characterId: 'jonas', path: ['jonas-01', 'jonas-02'], stationId: 'jonas-02', stars: 1 });
+    expect(JSON.parse(storage.items.get('vquest.save') ?? 'null')).toMatchObject({
+      characters: { jonas: { stars: { 'jonas-01': 3, 'jonas-02': 1 } } },
+    });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('fehlender Speicher (null) fällt ebenfalls auf den Arbeitsspeicher zurück', async () => {
+    const { createBrowserSession } = await loadModule();
+    const session = createBrowserSession(() => null);
+    expect(session.bookResult({ characterId: 'mia', path: ['mia-01'], stationId: 'mia-01', stars: 0 })).toMatchObject({
+      ok: true,
+      saved: true,
+    });
+  });
+
+  it('die Modul-Instanz entsteht auch ohne Browser ohne Ausnahme', async () => {
+    const { session } = await loadModule();
+    expect(session.state).toBeDefined();
+  });
+});
