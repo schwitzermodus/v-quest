@@ -35,6 +35,7 @@ jobs:
           fetch-depth: 0
 
       - name: Review durch Claude
+        id: claude
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -63,6 +64,12 @@ jobs:
             Blockiere nur für echte Fehler, fehlende Tests zu Anforderungen, Verstöße gegen CLAUDE.md oder unbelegte Fakten – nicht für Geschmack oder Stil.
           claude_args: |
             --allowedTools "Read,Glob,Grep,Write(.vq-review/**),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*)"
+
+      - name: Fehlerursache anzeigen
+        if: failure() && steps.claude.outputs.execution_file != ''
+        env:
+          EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: jq -r 'if type == "array" then .[] else . end | select(.type == "result") | .result // empty' "$EXEC_FILE" || true
 
       - name: Urteil auswerten
         run: |
