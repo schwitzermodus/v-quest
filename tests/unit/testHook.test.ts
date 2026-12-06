@@ -36,7 +36,10 @@ describe('Test-Hook veröffentlicht nur Kopien', () => {
   });
 
   it('der veröffentlichte Stand ist tief eingefroren, und eine Änderung daran ändert die Quelle nicht', () => {
-    const source = { characters: { jonas: { lifeValues: { relationships: 70, budget: 45, serenity: 0 }, stars: {} } } };
+    const source = {
+      characters: { jonas: { lifeValues: { relationships: 70, budget: 45, serenity: 0 }, stars: {} } },
+      seenCards: [],
+    };
     publishTestState({ save: source, hint: 'Hallo' });
     const published = hook();
 
@@ -62,22 +65,22 @@ describe('Test-Hook veröffentlicht nur Kopien', () => {
       feedback: { back: { count: 1, scale: 1, baseScale: 1 } },
       overlay: null,
       hint: null,
-      save: { characters: {} },
+      save: { characters: {}, seenCards: [] },
     });
     const published = hook();
     expect(JSON.parse(JSON.stringify(published))).toEqual(published);
   });
 
   it('führt Felder zusammen und setzt szenenbezogene Felder beim Szenenwechsel zurück', () => {
-    publishTestState({ save: { characters: {} }, nav: { ready: true, pending: false, view: 'start' } });
+    publishTestState({ save: { characters: {}, seenCards: [] }, nav: { ready: true, pending: false, view: 'start' } });
     publishTestState({ scene: 'start', hint: 'Tom', characters: [{ id: 'tom', available: false, badge: 'Bald verfügbar' }] });
-    expect(hook()).toMatchObject({ scene: 'start', hint: 'Tom', save: { characters: {} } });
+    expect(hook()).toMatchObject({ scene: 'start', hint: 'Tom', save: { characters: {}, seenCards: [] } });
 
     resetSceneTestState({ scene: 'path', preview: false });
     expect(hook().scene).toBe('path');
     expect(hook().hint).toBeUndefined();
     expect(hook().characters).toBeUndefined();
-    expect(hook().save).toEqual({ characters: {} });
+    expect(hook().save).toEqual({ characters: {}, seenCards: [] });
     expect(hook().nav).toEqual({ ready: true, pending: false, view: 'start' });
   });
 });

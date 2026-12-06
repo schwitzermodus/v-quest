@@ -32,3 +32,23 @@ export interface LevelData {
   readonly area?: Area;
   readonly affectedLifeValues: readonly LifeValueKey[];
 }
+
+/** Themen einer Wissenskarte; gleiche Wörter wie im Kartenschema. */
+export const CARD_TOPICS = ['product', 'nutrition', 'environment', 'animals', 'practice'] as const;
+export type CardTopic = (typeof CARD_TOPICS)[number];
+
+/** Quelle einer Aussage: Originaltitel, Adresse und Abrufdatum (JJJJ-MM-TT). */
+export interface SourceData {
+  readonly url: string;
+  readonly title: string;
+  readonly accessed: string;
+}
+
+/** Wissenskarte mit Textschlüsseln (Titel, Text) und Quelle. */
+export interface CardData {
+  readonly id: string;
+  readonly topic: CardTopic;
+  readonly titleKey: string;
+  readonly textKey: string;
+  readonly source: SourceData;
+}

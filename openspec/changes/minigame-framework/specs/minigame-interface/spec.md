@@ -102,7 +102,7 @@ Das Starten eines Minispiels SHALL einen Verlaufseintrag synchron im Tipp anlege
 #### Scenario: Zurück aus dem Platzhalter
 - **WHEN** jemand in der Vorschau über „Rahmen ausprobieren“ das Platzhalter-Spiel startet und im Browser einmal Zurück wählt
 - **THEN** zeigt das Spiel den Pfad, nicht das Overlay
-- **AND** verlässt ein zweites Zurück das Spiel zur vorher besuchten Seite
+- **AND** führt ein zweites Zurück wie gewohnt vom Pfad zur Stufenwahl
 
 #### Scenario: Neuladen im Spiel
 - **WHEN** jemand im laufenden Minispiel die Seite neu lädt und danach im Browser Zurück wählt

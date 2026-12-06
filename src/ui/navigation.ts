@@ -8,6 +8,8 @@
 // - Der `popstate`-Handler leitet das Ziel ausschließlich aus `event.state` ab und ruft nie
 //   `pushState`, `back` oder `go` auf.
 // - Beim Start räumt `init` eigene Einträge eines Neuladens per `history.go(-depth)` auf.
+// - `open(..., { replace: true })` ersetzt den Eintrag eines gezeigten Overlays per
+//   `history.replaceState` (ebenfalls nur synchron im Tipp), statt einen weiteren anzulegen.
 
 export const NAV_STATE_VERSION = 1;
 /** Höchstwartezeit auf das `popstate` nach `history.back()`, danach wird direkt geschlossen. */
@@ -15,23 +17,21 @@ export const BACK_TIMEOUT_MS = 1000;
 /** Höchstwartezeit auf das `popstate` der Start-Bereinigung. */
 export const STARTUP_TIMEOUT_MS = 500;
 
-export type ViewName = 'start' | 'path' | 'overlay';
+export type ViewName = 'start' | 'path' | 'overlay' | 'play' | 'lexicon' | 'card';
 
 export type Route =
   | { readonly view: 'start' }
   | { readonly view: 'path'; readonly characterId: string }
-  | { readonly view: 'overlay'; readonly characterId: string; readonly stationId: string };
+  | { readonly view: 'overlay'; readonly characterId: string; readonly stationId: string }
+  | { readonly view: 'play'; readonly characterId: string; readonly stationId: string; readonly placeholder?: true }
+  | { readonly view: 'lexicon'; readonly characterId: string }
+  | { readonly view: 'card'; readonly characterId: string; readonly cardId: string };
+
+/** Routen, die ein Verlaufseintrag beschreiben kann (alles außer der Stufenwahl). */
+export type OpenRoute = Exclude<Route, { view: 'start' }>;
 
 /** Eigener Verlaufseintrag. `depth` = Anzahl eigener Einträge bis zum Eintrag vor dem Spiel. */
-export type NavEntry =
-  | { readonly vq: 1; readonly view: 'path'; readonly characterId: string; readonly depth: number }
-  | {
-      readonly vq: 1;
-      readonly view: 'overlay';
-      readonly characterId: string;
-      readonly stationId: string;
-      readonly depth: number;
-    };
+export type NavEntry = OpenRoute & { readonly vq: 1; readonly depth: number };
 
 export const START_ROUTE: Route = Object.freeze({ view: 'start' });
 
@@ -48,9 +48,19 @@ export function parseNavEntry(state: unknown): NavEntry | null {
   if (!isRecord(state) || state.vq !== NAV_STATE_VERSION || !isId(state.characterId)) return null;
   const depth = state.depth;
   if (typeof depth !== 'number' || !Number.isInteger(depth) || depth < 1) return null;
-  if (state.view === 'path') return { vq: 1, view: 'path', characterId: state.characterId, depth };
+  const characterId = state.characterId;
+  if (state.view === 'path') return { vq: 1, view: 'path', characterId, depth };
+  if (state.view === 'lexicon') return { vq: 1, view: 'lexicon', characterId, depth };
   if (state.view === 'overlay' && isId(state.stationId)) {
-    return { vq: 1, view: 'overlay', characterId: state.characterId, stationId: state.stationId, depth };
+    return { vq: 1, view: 'overlay', characterId, stationId: state.stationId, depth };
+  }
+  if (state.view === 'play' && isId(state.stationId)) {
+    return state.placeholder === true
+      ? { vq: 1, view: 'play', characterId, stationId: state.stationId, placeholder: true, depth }
+      : { vq: 1, view: 'play', characterId, stationId: state.stationId, depth };
+  }
+  if (state.view === 'card' && isId(state.cardId)) {
+    return { vq: 1, view: 'card', characterId, cardId: state.cardId, depth };
   }
   return null;
 }
@@ -59,9 +69,20 @@ export function parseNavEntry(state: unknown): NavEntry | null {
 export function routeFromState(state: unknown): Route {
   const entry = parseNavEntry(state);
   if (entry === null) return START_ROUTE;
-  return entry.view === 'path'
-    ? { view: 'path', characterId: entry.characterId }
-    : { view: 'overlay', characterId: entry.characterId, stationId: entry.stationId };
+  switch (entry.view) {
+    case 'path':
+      return { view: 'path', characterId: entry.characterId };
+    case 'lexicon':
+      return { view: 'lexicon', characterId: entry.characterId };
+    case 'overlay':
+      return { view: 'overlay', characterId: entry.characterId, stationId: entry.stationId };
+    case 'play':
+      return entry.placeholder === true
+        ? { view: 'play', characterId: entry.characterId, stationId: entry.stationId, placeholder: true }
+        : { view: 'play', characterId: entry.characterId, stationId: entry.stationId };
+    case 'card':
+      return { view: 'card', characterId: entry.characterId, cardId: entry.cardId };
+  }
 }
 
 export function sameRoute(a: Route, b: Route): boolean {
@@ -69,32 +90,60 @@ export function sameRoute(a: Route, b: Route): boolean {
   if (a.view === 'start' || b.view === 'start') return true;
   if (a.characterId !== b.characterId) return false;
   if (a.view === 'overlay' && b.view === 'overlay') return a.stationId === b.stationId;
+  if (a.view === 'play' && b.view === 'play') {
+    return a.stationId === b.stationId && (a.placeholder === true) === (b.placeholder === true);
+  }
+  if (a.view === 'card' && b.view === 'card') return a.cardId === b.cardId;
   return true;
 }
 
 /** Ansicht, zu der „Zurück“ von `route` aus führt. */
 export function parentRoute(route: Route): Route {
-  if (route.view === 'overlay') return { view: 'path', characterId: route.characterId };
-  return START_ROUTE;
+  if (route.view === 'card') return { view: 'lexicon', characterId: route.characterId };
+  if (route.view === 'path') return START_ROUTE;
+  if (route.view === 'start') return START_ROUTE;
+  return { view: 'path', characterId: route.characterId };
 }
 
 export type NavStep =
   | { readonly type: 'showStart' }
   | { readonly type: 'showPath'; readonly characterId: string }
   | { readonly type: 'openOverlay'; readonly stationId: string }
-  | { readonly type: 'closeOverlay' };
+  | { readonly type: 'closeOverlay' }
+  | { readonly type: 'showPlay'; readonly characterId: string; readonly stationId: string; readonly placeholder: boolean }
+  | { readonly type: 'showLexicon'; readonly characterId: string; readonly cardId?: string }
+  | { readonly type: 'openCard'; readonly cardId: string }
+  | { readonly type: 'closeCard' };
 
 export interface NavContext {
   isCharacterAvailable(characterId: string): boolean;
   isStationOpen(characterId: string, stationId: string): boolean;
+  /** Vorschau-Modus (`?vorschau`): nur dann ist der Platzhalter ein gültiges Ziel. */
+  isPreview(): boolean;
+  /** Es gibt einen Datensatz zur Karte. */
+  isCardKnown(cardId: string): boolean;
+  /** Für die Mechanik der Station ist ein Minispiel registriert. */
+  hasMinigame(stationId: string): boolean;
 }
 
-/** Ziel nach den Regeln: unbekannte/nicht verfügbare Figur → Stufenwahl, gesperrte Station → Pfad. */
+/**
+ * Ziel nach den Regeln: unbekannte/nicht verfügbare Figur → Stufenwahl; gesperrte Station, Platzhalter
+ * ohne Vorschau und Spiel ohne registriertes Minispiel → Pfad; unbekannte Karte → Lexikon.
+ */
 export function effectiveRoute(target: Route, context: NavContext): Route {
   if (target.view === 'start') return START_ROUTE;
   if (!context.isCharacterAvailable(target.characterId)) return START_ROUTE;
   if (target.view === 'overlay' && !context.isStationOpen(target.characterId, target.stationId)) {
     return { view: 'path', characterId: target.characterId };
+  }
+  if (target.view === 'play') {
+    const path: Route = { view: 'path', characterId: target.characterId };
+    if (!context.isStationOpen(target.characterId, target.stationId)) return path;
+    if (target.placeholder === true) return context.isPreview() ? target : path;
+    return context.hasMinigame(target.stationId) ? target : path;
+  }
+  if (target.view === 'card' && !context.isCardKnown(target.cardId)) {
+    return { view: 'lexicon', characterId: target.characterId };
   }
   return target;
 }
@@ -106,10 +155,25 @@ export function resolveNavigation(current: Route, target: Route, context: NavCon
   if (goal.view === 'start') return [{ type: 'showStart' }];
 
   const samePath = current.view !== 'start' && current.characterId === goal.characterId;
-  if (goal.view === 'path') {
-    return samePath ? [{ type: 'closeOverlay' }] : [{ type: 'showPath', characterId: goal.characterId }];
+  if (goal.view === 'play') {
+    return [{ type: 'showPlay', characterId: goal.characterId, stationId: goal.stationId, placeholder: goal.placeholder === true }];
   }
-  if (!samePath) {
+  if (goal.view === 'lexicon') {
+    return current.view === 'card' && samePath
+      ? [{ type: 'closeCard' }]
+      : [{ type: 'showLexicon', characterId: goal.characterId }];
+  }
+  if (goal.view === 'card') {
+    return current.view === 'lexicon' && samePath
+      ? [{ type: 'openCard', cardId: goal.cardId }]
+      : [{ type: 'showLexicon', characterId: goal.characterId, cardId: goal.cardId }];
+  }
+  if (goal.view === 'path') {
+    return samePath && current.view === 'overlay'
+      ? [{ type: 'closeOverlay' }]
+      : [{ type: 'showPath', characterId: goal.characterId }];
+  }
+  if (!samePath || (current.view !== 'path' && current.view !== 'overlay')) {
     return [
       { type: 'showPath', characterId: goal.characterId },
       { type: 'openOverlay', stationId: goal.stationId },
@@ -124,6 +188,7 @@ export function resolveNavigation(current: Route, target: Route, context: NavCon
 export interface HistoryLike {
   readonly state: unknown;
   pushState(data: unknown, unused: string, url?: string | null): void;
+  replaceState(data: unknown, unused: string, url?: string | null): void;
   back(): void;
   go(delta: number): void;
 }
@@ -139,6 +204,11 @@ export interface NavViews extends NavContext {
   showPath(characterId: string, overlayStationId?: string): void;
   openOverlay(stationId: string): void;
   closeOverlay(): void;
+  showPlay(characterId: string, stationId: string, placeholder: boolean): void;
+  /** Mit `cardId` öffnet das Lexikon gleich diese Karte. */
+  showLexicon(characterId: string, cardId?: string): void;
+  openCard(cardId: string): void;
+  closeCard(): void;
 }
 
 export interface NavStatus {
@@ -220,15 +290,15 @@ export class Navigation {
    * Öffnet Pfad oder Overlay. NUR synchron im `pointerup`-Handler aufrufen: Der Verlaufseintrag
    * entsteht sofort, der sichtbare Wechsel nach `delayMs`.
    */
-  open(route: Exclude<Route, { view: 'start' }>, delayMs: number): void {
+  open(route: OpenRoute, delayMs: number, options: { readonly replace?: boolean } = {}): void {
     const current = parseNavEntry(this.history.state);
-    const depth = (current?.depth ?? 0) + 1;
-    const entry: NavEntry =
-      route.view === 'path'
-        ? { vq: 1, view: 'path', characterId: route.characterId, depth }
-        : { vq: 1, view: 'overlay', characterId: route.characterId, stationId: route.stationId, depth };
+    // Ersetzen nur, wenn gerade ein Overlay gezeigt wird und sein Eintrag der aktuelle ist
+    const replace = options.replace === true && this.shown.view === 'overlay' && current?.view === 'overlay';
+    const depth = replace ? current.depth : (current?.depth ?? 0) + 1;
+    const entry = { ...route, vq: 1, depth } as NavEntry;
     try {
-      this.history.pushState(entry, '');
+      if (replace) this.history.replaceState(entry, '');
+      else this.history.pushState(entry, '');
     } catch {
       // Etwa am WebKit-Limit von 100 Aufrufen in 30 s: Ansicht öffnet trotzdem, nur ohne Eintrag.
     }
@@ -245,7 +315,7 @@ export class Navigation {
    * Schließt Overlay bzw. Pfad. Ist der aktuelle Eintrag der eigene dieser Ansicht, geht es per
    * `history.back()` zurück und `popstate` erledigt das Schließen; sonst wird direkt geschlossen.
    */
-  requestBack(view: 'path' | 'overlay'): void {
+  requestBack(view: 'path' | 'overlay' | 'play' | 'lexicon' | 'card'): void {
     if (this.pending || this.shown.view !== view) return;
     const entryRoute = routeFromState(this.history.state);
     if (parseNavEntry(this.history.state) !== null && sameRoute(entryRoute, this.shown)) {
@@ -310,6 +380,10 @@ export class Navigation {
         if (step.type === 'showStart') views.showStart();
         else if (step.type === 'closeOverlay') views.closeOverlay();
         else if (step.type === 'openOverlay') views.openOverlay(step.stationId);
+        else if (step.type === 'showPlay') views.showPlay(step.characterId, step.stationId, step.placeholder);
+        else if (step.type === 'showLexicon') views.showLexicon(step.characterId, step.cardId);
+        else if (step.type === 'openCard') views.openCard(step.cardId);
+        else if (step.type === 'closeCard') views.closeCard();
       }
     }
     this.emit();

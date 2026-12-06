@@ -17,6 +17,8 @@ export interface SaveDataV1 {
       }
     >
   >;
+  /** Gesehene Wissenskarten in der Reihenfolge des ersten Sehens; fehlt das Feld, gilt eine leere Liste. */
+  readonly seenCards?: readonly string[];
 }
 
 export function toSaveData(state: GameState): SaveDataV1 {
@@ -28,6 +30,7 @@ export function toSaveData(state: GameState): SaveDataV1 {
         { lifeValues: { ...character.lifeValues }, stars: { ...character.stars } },
       ]),
     ),
+    seenCards: [...state.seenCards],
   };
 }
 
@@ -66,6 +69,17 @@ function parseCharacter(value: unknown): CharacterState | null {
   return { lifeValues, stars };
 }
 
+function parseSeenCards(value: unknown): string[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) return null;
+  const seen = new Set<string>();
+  for (const id of value) {
+    if (typeof id !== 'string' || id === '' || seen.has(id)) return null;
+    seen.add(id);
+  }
+  return [...seen];
+}
+
 /**
  * Prüft gelesene Daten und liefert daraus einen Spielstand. Jeder Verstoß (falsche Version,
  * falsche Typen, Werte außerhalb des Bereichs, Kommazahlen) ergibt `null`.
@@ -79,5 +93,7 @@ export function parseSaveData(data: unknown): GameState | null {
     if (character === null) return null;
     characters.push([id, character]);
   }
-  return { characters: Object.fromEntries(characters) };
+  const seenCards = parseSeenCards(data.seenCards);
+  if (seenCards === null) return null;
+  return { characters: Object.fromEntries(characters), seenCards };
 }

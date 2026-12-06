@@ -176,7 +176,7 @@ test.describe('Kopfzeile und Lebenswerte-Leiste', () => {
         (hook.lifeValues as Array<{ value: number }>)[0]!.value = 1;
       });
       tryIt(() => {
-        hook.save = { characters: {} };
+        hook.save = { characters: {}, seenCards: [] };
       });
       tryIt(() => {
         const save = hook.save as { characters: Record<string, { lifeValues: Record<string, number> }> };

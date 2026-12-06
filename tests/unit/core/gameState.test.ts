@@ -189,3 +189,57 @@ describe('Ablehnungen', () => {
     );
   });
 });
+
+describe('Gesehene Wissenskarten', () => {
+  it('neue Karte: whey-is-milk gilt als gesehen', () => {
+    const state = book(createInitialState(), input({ cardIds: ['whey-is-milk'] }));
+    expect(state.seenCards).toEqual(['whey-is-milk']);
+  });
+
+  it('wiederholte Karte: je einmal, in der Reihenfolge des ersten Sehens', () => {
+    const state = book(
+      createInitialState(),
+      input({ cardIds: ['whey-is-milk'] }),
+      input({ cardIds: ['whey-is-milk', 'vegan-label'] }),
+    );
+    expect(state.seenCards).toEqual(['whey-is-milk', 'vegan-label']);
+  });
+
+  it('doppelte Karte im selben Ergebnis: genau einmal', () => {
+    const state = book(createInitialState(), input({ cardIds: ['a', 'a', 'b', 'a'] }));
+    expect(state.seenCards).toEqual(['a', 'b']);
+  });
+
+  it('ohne Karten bleiben die gesehenen Karten unverändert', () => {
+    const state = book(createInitialState(), input({ cardIds: ['a'] }), input());
+    expect(state.seenCards).toEqual(['a']);
+  });
+
+  it('gesehene Karten gelten für alle Figuren', () => {
+    const state = book(
+      createInitialState(),
+      input({ cardIds: ['a'] }),
+      input({ characterId: 'mia', path: ['mia-01'], stationId: 'mia-01', cardIds: ['b'] }),
+    );
+    expect(state.seenCards).toEqual(['a', 'b']);
+  });
+
+  it('abgelehntes Ergebnis nimmt keine Karten auf', () => {
+    expectRejected(
+      createInitialState(),
+      input({ stationId: 'jonas-02', cardIds: ['whey-is-milk'] }),
+      'station-locked',
+    );
+  });
+
+  it.each([[['']], [[5]], ['a'], [[null]]])('ungültige Karten %j', (cardIds) => {
+    const played = book(createInitialState(), input({ cardIds: ['x'] }));
+    expectRejected(played, input({ cardIds: cardIds as unknown as string[] }), 'invalid-cards');
+  });
+
+  it('Reihenfolge der Gründe: ungültige Karten vor unbekannter Station, nach ungültiger Änderung', () => {
+    const state = createInitialState();
+    expectRejected(state, input({ stationId: 'mia-01', cardIds: [''] }), 'invalid-cards');
+    expectRejected(state, input({ lifeValueChanges: { luck: 1 }, cardIds: [''] }), 'invalid-life-value-change');
+  });
+});

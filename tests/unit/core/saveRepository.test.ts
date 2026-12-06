@@ -29,6 +29,7 @@ describe('StorageSaveRepository', () => {
       characters: {
         jonas: { lifeValues: { relationships: 50, budget: 45, serenity: 50 }, stars: { 'jonas-01': 3 } },
       },
+      seenCards: [],
     });
   });
 

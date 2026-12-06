@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import de from '../../locales/de.json' with { type: 'json' };
 
 const SAVE_KEY = 'vquest.save';
-const NEW_SAVE = { characters: {} };
+const NEW_SAVE = { characters: {}, seenCards: [] };
 
 /** Sammelt Konsolenfehler und Seitenfehler ab dem Aufruf. */
 function collectErrors(page: Page): string[] {
@@ -40,7 +40,7 @@ test('Spielstand überlebt Neuladen', async ({ page }) => {
 
   await expectStartScene(page);
   const save = await page.evaluate(() => window.__VQUEST__?.save);
-  expect(save).toEqual({ characters: { jonas } });
+  expect(save).toEqual({ characters: { jonas }, seenCards: [] });
   expect(errors, 'Konsolenfehler').toEqual([]);
 });
 

@@ -1,8 +1,11 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from './config';
-import { getCharacterData, getPathStationIds } from './content';
+import { getCard, getCharacterData, getLevel, getPathStationIds } from './content';
 import { isUnlocked } from './core';
+import { getMinigame } from './minigames/registry';
+import { LexiconScene } from './scenes/LexiconScene';
 import { PathScene } from './scenes/PathScene';
+import { PlayScene } from './scenes/PlayScene';
 import type { GameContext } from './scenes/context';
 import { StartScene } from './scenes/StartScene';
 import { previewMode, session } from './session';
@@ -21,6 +24,8 @@ navigation.onChange((status) => publishTestState({ nav: status }));
 
 const startScene = new StartScene(context);
 const pathScene = new PathScene(context);
+const playScene = new PlayScene(context);
+const lexiconScene = new LexiconScene(context);
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -39,23 +44,35 @@ const game = new Phaser.Game({
   // ruckelnden Bildern oder ohne Fokus ein (Phaser glättet sonst und bremst die Spielzeit).
   fps: { smoothStep: false },
   banner: false,
-  scene: [startScene, pathScene],
+  scene: [startScene, pathScene, playScene, lexiconScene],
 });
+
+const SCENE_KEYS = ['start', 'path', 'play', 'lexicon'] as const;
+
+/** Zeigt genau eine Szene: alle anderen werden beendet, die gewählte (neu) gestartet. */
+function showScene(key: (typeof SCENE_KEYS)[number], data?: object): void {
+  for (const other of SCENE_KEYS) if (other !== key) game.scene.stop(other);
+  game.scene.start(key, data);
+}
 
 navigation.connect({
   isCharacterAvailable: (characterId) => getCharacterData(characterId)?.available === true,
   isStationOpen: (characterId, stationId) =>
     isUnlocked(session.getCharacter(characterId).stars, getPathStationIds(characterId), stationId),
-  showStart: () => {
-    game.scene.stop('path');
-    game.scene.start('start');
+  isPreview: () => previewMode,
+  isCardKnown: (cardId) => getCard(cardId) !== undefined,
+  hasMinigame: (stationId) => {
+    const level = getLevel(stationId);
+    return level !== undefined && getMinigame(level.mechanic) !== undefined;
   },
-  showPath: (characterId, overlayStationId) => {
-    game.scene.stop('start');
-    game.scene.start('path', { characterId, overlayStationId });
-  },
+  showStart: () => showScene('start'),
+  showPath: (characterId, overlayStationId) => showScene('path', { characterId, overlayStationId }),
   openOverlay: (stationId) => pathScene.showOverlay(stationId),
   closeOverlay: () => pathScene.hideOverlay(),
+  showPlay: (characterId, stationId, placeholder) => showScene('play', { characterId, stationId, placeholder }),
+  showLexicon: (characterId, cardId) => showScene('lexicon', { characterId, cardId }),
+  openCard: (cardId) => lexiconScene.showCard(cardId),
+  closeCard: () => lexiconScene.hideCard(),
 });
 
 // Einziger popstate-Listener: Ziel kommt ausschließlich aus event.state
