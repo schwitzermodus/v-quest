@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change minigame-framework. Update Purpose after archive.
+Wissenskarten geben nach einem Fehler im Minispiel kurz und freundlich Wissen weiter. Jede Karte mit Faktenaussage stützt sich auf eine geöffnete Quelle, ist am Smartphone gut lesbar und landet danach im Lexikon.
 
 ## Requirements
 

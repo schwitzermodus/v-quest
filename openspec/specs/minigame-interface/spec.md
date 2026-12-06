@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change minigame-framework. Update Purpose after archive.
+Alle Minispiele teilen eine Schnittstelle: Sie bekommen Leveldaten und Lebenswerte und liefern ein Ergebnis aus Sternen, Lebenswert-Änderungen und Wissenskarten. Prüfen, Verbuchen und Navigation übernimmt der Rahmen, nie das Minispiel selbst.
 
 ## Requirements
 

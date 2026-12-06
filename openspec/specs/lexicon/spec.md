@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change minigame-framework. Update Purpose after archive.
+Das Lexikon sammelt alle Wissenskarten, die jemand im Spiel gesehen hat, in der Reihenfolge des ersten Sehens. Es ist vom Pfad aus erreichbar, blättert statt zu scrollen und zeigt jede Karte erneut mit ihrer Quelle.
 
 ## Requirements
 

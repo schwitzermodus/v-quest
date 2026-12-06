@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change minigame-framework. Update Purpose after archive.
+Der Ergebnis-Screen zeigt nach jedem Minispiel Sterne, Änderungen der Lebenswerte und neu freigeschaltete Stationen. Er ermuntert auch nach einem misslungenen Versuch und führt mit „Nochmal“ oder „Weiter“ zurück ins Spiel.
 
 ## Requirements
 
