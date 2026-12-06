@@ -1,0 +1,11 @@
+{
+  "id": "vegan-label",
+  "topic": "product",
+  "titleKey": "cards.vegan-label.title",
+  "textKey": "cards.vegan-label.text",
+  "source": {
+    "url": "https://www.verbraucherzentrale.de/wissen/lebensmittel/gesund-ernaehren/vegetarische-und-vegane-lebensmittel-erkennen-worauf-muss-ich-achten-68457",
+    "title": "Vegetarische und vegane Lebensmittel erkennen: Worauf muss ich achten?",
+    "accessed": "2026-12-06"
+  }
+}

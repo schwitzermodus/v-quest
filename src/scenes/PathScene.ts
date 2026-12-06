@@ -1,15 +1,17 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_WIDTH, SWITCH_DELAY_MS } from '../config';
-import { getCharacterData, getLevel, getPathStationIds, type CharacterData } from '../content';
+import { getCard, getCharacterData, getLevel, getPathStationIds, type CharacterData } from '../content';
 import type { Stars } from '../core';
 import { t } from '../i18n';
+import { getMinigame } from '../minigames/registry';
 import { previewResult } from '../preview';
 import { publishTestState, resetSceneTestState } from '../testHook';
 import { ComingSoonOverlay } from '../ui/comingSoonOverlay';
 import { Hint } from '../ui/hint';
+import { buildLexiconPages } from '../ui/lexiconView';
 import { LifeValuesBar } from '../ui/lifeValuesBar';
 import { navigationLock } from '../ui/navigation';
-import { buildPathView, type PathStationView, type PathView } from '../ui/pathView';
+import { buildPathView, resolveStationAction, type PathStationView, type PathView } from '../ui/pathView';
 import { addPreviewStrip, SceneUi } from '../ui/sceneUi';
 import { makeTappable, type Tappable } from '../ui/tapTarget';
 import type { GameContext } from './context';
@@ -22,8 +24,14 @@ export interface PathSceneData {
 
 const HEADER_HEIGHT = 120;
 const BAR_TOP = 130;
-const PATH_TOP = 320;
-const STATION_TOP_MARGIN = 70;
+/** Lexikon-Zeile: unter der Lebenswerte-Leiste (endet bei BAR_TOP + 160), 10 Abstand. */
+const LEXICON_TOP = 300;
+const LEXICON_WIDTH = 640;
+const LEXICON_HEIGHT = 100;
+const PATH_TOP = 420;
+const STATION_TOP_MARGIN = 100;
+/** Radius des pulsierenden Rings samt Strichstärke bei größter Ausdehnung. */
+const RING_EXTENT = 96;
 const STATION_BOTTOM_Y = 1160;
 const STATION_XS = [200, 520] as const;
 const STATION_RADIUS = 64;
@@ -63,6 +71,8 @@ export class PathScene extends Phaser.Scene {
   private starsText!: Phaser.GameObjects.Text;
   private stationLayer!: Phaser.GameObjects.Container;
   private backButton!: Tappable;
+  private lexiconButton!: Tappable;
+  private lexiconCount = 0;
   private stationTappables: Tappable[] = [];
   private view!: PathView;
   private overlay: ComingSoonOverlay | null = null;
@@ -94,6 +104,7 @@ export class PathScene extends Phaser.Scene {
     this.buildHeader();
     this.bar = new LifeValuesBar(this.ui, 20, this.top + BAR_TOP, GAME_WIDTH - 40, session.getCharacter(this.characterId).lifeValues);
     this.ui.setContainer('lifeValues', this.bar.rect);
+    this.buildLexiconRow();
     this.stationLayer = this.add.container(0, 0);
     this.buildStations();
 
@@ -130,6 +141,16 @@ export class PathScene extends Phaser.Scene {
       lock: navigationLock(this.context.navigation),
       onClose: () => this.context.navigation.requestBack('overlay'),
       onPreviewResult: (stars) => this.bookPreview(station, stars),
+      onTryFrame: this.context.preview
+        ? () => {
+            // Ersetzt den Eintrag des Overlays (Tiefe bleibt), synchron im Tipp
+            this.context.navigation.open(
+              { view: 'play', characterId: this.characterId, stationId: station.id, placeholder: true },
+              SWITCH_DELAY_MS,
+              { replace: true },
+            );
+          }
+        : undefined,
     });
     this.setPathEnabled(false);
     this.publish();
@@ -214,6 +235,31 @@ export class PathScene extends Phaser.Scene {
       .setOrigin(1, 0.5);
   }
 
+  /** Eigene Zeile zwischen Lebenswerte-Leiste und Pfad: „Lexikon · n Karten“. */
+  private buildLexiconRow(): void {
+    const top = this.top;
+    const y = top + LEXICON_TOP;
+    this.ui.setContainer('lexicon:row', { x: GAME_WIDTH / 2 - LEXICON_WIDTH / 2, y, width: LEXICON_WIDTH, height: LEXICON_HEIGHT });
+    this.lexiconCount = buildLexiconPages(this.context.session.state.seenCards, getCard).total;
+    const row = this.add.container(GAME_WIDTH / 2, y + LEXICON_HEIGHT / 2);
+    const bg = this.add.graphics();
+    bg.fillStyle(COLORS.card, 1);
+    bg.fillRoundedRect(-LEXICON_WIDTH / 2, -LEXICON_HEIGHT / 2, LEXICON_WIDTH, LEXICON_HEIGHT, LEXICON_HEIGHT / 2);
+    bg.lineStyle(4, COLORS.accentValue, 1);
+    bg.strokeRoundedRect(-LEXICON_WIDTH / 2, -LEXICON_HEIGHT / 2, LEXICON_WIDTH, LEXICON_HEIGHT, LEXICON_HEIGHT / 2);
+    row.add(bg);
+    this.ui
+      .addText(row, 0, 0, t('path.lexicon', { count: this.lexiconCount }), 'lexicon:row', { fontSize: '36px', fontStyle: 'bold' })
+      .setOrigin(0.5);
+    this.lexiconButton = makeTappable(this.ui, row, {
+      id: 'lexicon:open',
+      width: LEXICON_WIDTH,
+      height: LEXICON_HEIGHT,
+      lock: navigationLock(this.context.navigation),
+      onTap: () => this.context.navigation.open({ view: 'lexicon', characterId: this.characterId }, SWITCH_DELAY_MS),
+    });
+  }
+
   private stationPosition(index: number, count: number): { x: number; y: number } {
     const topY = this.top + PATH_TOP + STATION_TOP_MARGIN;
     const spacing = count > 1 ? (STATION_BOTTOM_Y - topY) / (count - 1) : 0;
@@ -222,7 +268,11 @@ export class PathScene extends Phaser.Scene {
 
   /** Zeichnet Weg und Stationen aus dem aktuellen Ansichtsmodell (nach jeder Verbuchung neu). */
   private buildStations(): void {
-    for (const station of this.view.stations) this.ui.setContainer(`station:${station.id}`, null);
+    for (const station of this.view.stations) {
+      this.ui.setContainer(`station:${station.id}`, null);
+      this.ui.setContainer(`ring:${station.id}`, null);
+      this.ui.setContainer(`circle:${station.id}`, null);
+    }
     this.stationLayer.removeAll(true);
     this.stationTappables = [];
     const stations = this.view.stations;
@@ -249,7 +299,19 @@ export class PathScene extends Phaser.Scene {
     const open = station.state === 'open';
     const characterColor = this.character !== undefined ? hexColor(this.character.color) : COLORS.primary;
 
+    this.ui.setContainer(`circle:${station.id}`, {
+      x: x - STATION_RADIUS,
+      y: y - STATION_RADIUS,
+      width: STATION_RADIUS * 2,
+      height: STATION_RADIUS * 2,
+    });
     if (station.next) {
+      this.ui.setContainer(`ring:${station.id}`, {
+        x: x - RING_EXTENT,
+        y: y - RING_EXTENT,
+        width: RING_EXTENT * 2,
+        height: RING_EXTENT * 2,
+      });
       const ring = this.add.graphics();
       ring.lineStyle(8, characterColor, 1);
       ring.strokeCircle(0, 0, STATION_RADIUS + 18);
@@ -307,7 +369,15 @@ export class PathScene extends Phaser.Scene {
   }
 
   private onStationTap(station: PathStationView): void {
-    if (station.state === 'open') {
+    const level = getLevel(station.id);
+    const action =
+      level === undefined ? 'locked' : resolveStationAction(level, getMinigame, { open: station.state === 'open' });
+    if (action === 'play') {
+      // Verlaufseintrag synchron im Tipp, das Spiel erscheint verzögert
+      this.context.navigation.open({ view: 'play', characterId: this.characterId, stationId: station.id }, SWITCH_DELAY_MS);
+      return;
+    }
+    if (action === 'comingSoon') {
       // Verlaufseintrag synchron im Tipp, Overlay erscheint verzögert
       this.context.navigation.open(
         { view: 'overlay', characterId: this.characterId, stationId: station.id },
@@ -348,6 +418,7 @@ export class PathScene extends Phaser.Scene {
   private setPathEnabled(enabled: boolean): void {
     this.pathEnabled = enabled;
     this.backButton.setEnabled(enabled);
+    this.lexiconButton.setEnabled(enabled);
     for (const tappable of this.stationTappables) tappable.setEnabled(enabled);
   }
 
@@ -360,6 +431,7 @@ export class PathScene extends Phaser.Scene {
       overlay:
         this.overlay === null ? null : { stationId: this.overlay.stationId, previewButtons: this.overlay.previewButtons },
       hint: this.hint.text,
+      pathLexiconCount: this.lexiconCount,
     });
     publishTestState({ save: this.context.session.state });
   }

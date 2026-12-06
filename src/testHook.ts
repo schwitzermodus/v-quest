@@ -2,7 +2,8 @@
 // Veröffentlicht ausschließlich eingefrorene Kopien serialisierbarer Daten: nie den Spielstand der
 // Sitzung, ein Ansichtsmodell oder ein Phaser-Objekt selbst. Eine Änderung am Hook von außen wirkt
 // daher nie auf Spiel oder Speicher. Es gibt keine schreibende Testfunktion.
-import type { GameState, LifeValueKey } from './core';
+import type { GameState, LifeValueKey, LifeValues, Stars } from './core';
+import type { ViewName } from './ui/navigation';
 import type { PathStationView } from './ui/pathView';
 
 export interface HookRect {
@@ -31,7 +32,7 @@ export interface HookFeedback {
 }
 
 export interface VQuestTestState {
-  readonly scene?: 'start' | 'path';
+  readonly scene?: 'start' | 'path' | 'play' | 'lexicon';
   readonly preview?: boolean;
   /** Alle sichtbaren Texte der Szene inklusive Overlay und Hinweis. */
   readonly texts?: readonly string[];
@@ -40,7 +41,7 @@ export interface VQuestTestState {
   readonly containers?: Readonly<Record<string, HookRect>>;
   /** Nur aktuell bedienbare Tippflächen, in Spielpixeln. */
   readonly targets?: readonly HookTarget[];
-  readonly nav?: { readonly ready: boolean; readonly pending: boolean; readonly view: 'start' | 'path' | 'overlay' };
+  readonly nav?: { readonly ready: boolean; readonly pending: boolean; readonly view: ViewName };
   readonly feedback?: Readonly<Record<string, HookFeedback>>;
   readonly characters?: ReadonlyArray<{ readonly id: string; readonly available: boolean; readonly badge: string }>;
   readonly stations?: readonly PathStationView[];
@@ -50,6 +51,39 @@ export interface VQuestTestState {
   readonly hint?: string | null;
   /** Aktueller Spielstand der Sitzung, nach jeder Verbuchung neu. */
   readonly save?: GameState;
+  /** Spielszene: Phase, Station und Eingabe des Minispiels. */
+  readonly play?: {
+    readonly phase: 'playing' | 'card' | 'result' | 'error';
+    readonly stationId: string;
+    readonly placeholder: boolean;
+    readonly input?: { readonly levelId: string; readonly lifeValues: LifeValues };
+    readonly cardIndex?: number;
+  };
+  /** Gezeigte Wissenskarte (Spiel oder Lexikon). */
+  readonly card?: {
+    readonly id: string;
+    readonly isNew: boolean;
+    readonly of: number;
+    readonly index: number;
+    readonly title: string;
+    readonly source: string;
+  } | null;
+  /** Ergebnis-Screen. */
+  readonly result?: {
+    readonly stars: Stars;
+    readonly titleKey: string;
+    readonly lifeValueRows: ReadonlyArray<{ readonly key: LifeValueKey; readonly delta: number; readonly value: number }>;
+    readonly unlockedStationId: string | null;
+    readonly bestKept: boolean;
+  } | null;
+  readonly lexicon?: {
+    readonly total: number;
+    readonly page: number;
+    readonly pages: number;
+    readonly entries: readonly string[];
+  };
+  /** Zahl auf der Lexikon-Schaltfläche des Pfads, identisch zu `lexicon.total`. */
+  readonly pathLexiconCount?: number;
 }
 
 /**
@@ -83,6 +117,11 @@ const SCENE_FIELDS = [
   'lifeValues',
   'overlay',
   'hint',
+  'play',
+  'card',
+  'result',
+  'lexicon',
+  'pathLexiconCount',
 ] as const satisfies ReadonlyArray<keyof VQuestTestState>;
 
 declare global {

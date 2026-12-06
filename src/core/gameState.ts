@@ -15,6 +15,8 @@ export interface CharacterState {
 /** Gesamter Spielstand. Wird nie verändert, sondern bei jeder Verbuchung neu erzeugt. */
 export interface GameState {
   readonly characters: Readonly<Record<string, CharacterState>>;
+  /** IDs der gesehenen Wissenskarten, global, in der Reihenfolge des ersten Sehens. */
+  readonly seenCards: readonly string[];
 }
 
 /** Ergebnis eines Versuchs an einer Station. */
@@ -27,6 +29,8 @@ export interface ResultInput {
   readonly stars: number;
   /** Wird auf bekannte Schlüssel und endliche Zahlen geprüft. */
   readonly lifeValueChanges?: LifeValueChanges;
+  /** IDs der gesehenen Wissenskarten (nicht leere Zeichenketten). Wiederholungen entfallen. */
+  readonly cardIds?: readonly string[];
 }
 
 /** Ablehnungsgrund für die Entwicklung, kein Text für Spielende. */
@@ -34,6 +38,7 @@ export type BookRejectionReason =
   | 'invalid-character'
   | 'invalid-stars'
   | 'invalid-life-value-change'
+  | 'invalid-cards'
   | 'unknown-station'
   | 'station-locked';
 
@@ -42,7 +47,7 @@ export type BookResult =
   | { readonly ok: false; readonly reason: BookRejectionReason };
 
 export function createInitialState(): GameState {
-  return { characters: {} };
+  return { characters: {}, seenCards: [] };
 }
 
 const NEW_CHARACTER: CharacterState = Object.freeze({
@@ -61,13 +66,24 @@ function isValidCharacterId(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';
 }
 
+function isValidCardIds(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((id) => typeof id === 'string' && id !== '');
+}
+
+/** Hängt neue IDs hinten an; bereits bekannte (auch innerhalb der Eingabe) entfallen. */
+function appendNewCards(seen: readonly string[], cardIds: readonly string[]): readonly string[] {
+  const result = [...seen];
+  for (const id of cardIds) if (!result.includes(id)) result.push(id);
+  return result;
+}
+
 /**
  * Verbucht ein Ergebnis als Ganzes oder lehnt es als Ganzes ab. Der übergebene Zustand bleibt
- * immer unverändert. Prüfreihenfolge: Figur, Sterne, Lebenswert-Änderungen, Station im Pfad,
- * Station offen.
+ * immer unverändert. Prüfreihenfolge: Figur, Sterne, Lebenswert-Änderungen, Karten,
+ * Station im Pfad, Station offen.
  */
 export function bookResult(state: GameState, input: ResultInput): BookResult {
-  const { characterId, path, stationId, stars, lifeValueChanges } = input;
+  const { characterId, path, stationId, stars, lifeValueChanges, cardIds = [] } = input;
 
   if (!isValidCharacterId(characterId)) return { ok: false, reason: 'invalid-character' };
   if (!isStars(stars)) return { ok: false, reason: 'invalid-stars' };
@@ -75,6 +91,8 @@ export function bookResult(state: GameState, input: ResultInput): BookResult {
   const character = getCharacter(state, characterId);
   const lifeValues = applyLifeValueChanges(character.lifeValues, lifeValueChanges);
   if (!lifeValues.ok) return { ok: false, reason: 'invalid-life-value-change' };
+
+  if (!isValidCardIds(cardIds)) return { ok: false, reason: 'invalid-cards' };
 
   if (!Array.isArray(path) || typeof stationId !== 'string' || !path.includes(stationId)) {
     return { ok: false, reason: 'unknown-station' };
@@ -94,6 +112,7 @@ export function bookResult(state: GameState, input: ResultInput): BookResult {
           stars: { ...character.stars, [stationId]: best },
         },
       },
+      seenCards: appendNewCards(state.seenCards, cardIds),
     },
   };
 }

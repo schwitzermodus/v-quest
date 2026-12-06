@@ -25,6 +25,8 @@ const CLOSE_HEIGHT = 100;
 const PREVIEW_BUTTON_WIDTH = 120;
 const PREVIEW_BUTTON_HEIGHT = 100;
 const PREVIEW_BUTTON_GAP = 16;
+const TRY_FRAME_WIDTH = 480;
+const TRY_FRAME_HEIGHT = 100;
 const PREVIEW_PADDING = 16;
 const BACKDROP_ALPHA = 0.55;
 const FADE_MS = 140;
@@ -37,6 +39,8 @@ export interface ComingSoonOptions {
   readonly lock: TapLock;
   readonly onClose: () => void;
   readonly onPreviewResult: (stars: Stars) => void;
+  /** Nur im Vorschau-Modus: startet das Platzhalter-Minispiel (Rahmen ausprobieren). */
+  readonly onTryFrame?: () => void;
 }
 
 /** Verbindet Lebenswerte in der Sprache von i18next („Budget und Gelassenheit“). */
@@ -174,6 +178,29 @@ export class ComingSoonOverlay {
         });
       });
       by += PREVIEW_BUTTON_HEIGHT + 12;
+      if (options.onTryFrame !== undefined) {
+        const onTryFrame = options.onTryFrame;
+        const tryFrame = scene.add.container(0, by + TRY_FRAME_HEIGHT / 2);
+        const tryBg = scene.add.graphics();
+        tryBg.fillStyle(COLORS.primary, 1);
+        tryBg.fillRoundedRect(-TRY_FRAME_WIDTH / 2, -TRY_FRAME_HEIGHT / 2, TRY_FRAME_WIDTH, TRY_FRAME_HEIGHT, 24);
+        tryFrame.add(tryBg);
+        ui.addText(tryFrame, 0, 0, t('overlay.tryFrame'), OVERLAY_PREVIEW_CONTAINER, {
+          fontStyle: 'bold',
+          color: COLORS.whiteText,
+        }).setOrigin(0.5);
+        card.add(tryFrame);
+        makeTappable(ui, tryFrame, {
+          id: 'placeholder:try',
+          width: TRY_FRAME_WIDTH,
+          height: TRY_FRAME_HEIGHT,
+          lock,
+          onTap: () => {
+            if (!this.closing) onTryFrame();
+          },
+        });
+        by += TRY_FRAME_HEIGHT + 12;
+      }
       const note = ui
         .addText(card, 0, by, t('preview.note'), OVERLAY_PREVIEW_CONTAINER, {
           align: 'center',

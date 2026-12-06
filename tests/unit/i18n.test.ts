@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import de from '../../locales/de.json';
-import { AREAS, MECHANICS } from '../../src/content';
+import { AREAS, CARD_TOPICS, getCards, MECHANICS } from '../../src/content';
 import { LIFE_VALUE_KEYS } from '../../src/core';
 import { createI18n, t } from '../../src/i18n';
 
@@ -82,6 +82,45 @@ describe('i18n', () => {
       ['preview.stars', { count: 1 }, '1 ★'],
       ['preview.stars', { count: 3 }, '3 ★'],
       ['preview.note', {}, de.preview.note],
+      ['path.lexicon', { count: 0 }, 'Lexikon · 0 Karten'],
+      ['path.lexicon', { count: 1 }, 'Lexikon · 1 Karte'],
+      ['path.lexicon', { count: 2 }, 'Lexikon · 2 Karten'],
+      ['overlay.tryFrame', {}, 'Rahmen ausprobieren'],
+      ['placeholder.notice', {}, 'Platzhalter: nur ein Test des Rahmens, kein echtes Spiel'],
+      ['placeholder.choose', {}, de.placeholder.choose],
+      ['placeholder.option_3', {}, '3 ★ · fehlerfrei'],
+      ['placeholder.option_2', {}, '2 ★ · ein Fehler'],
+      ['placeholder.option_1', {}, '1 ★ · zwei Fehler'],
+      ['placeholder.option_0', {}, '0 ★ · drei Fehler'],
+      ['placeholder.values', { relationships: 50, budget: 45, serenity: 0 }, 'Ausgangslage: Beziehungen 50 · Budget 45 · Gelassenheit 0'],
+      ['card.heading', {}, de.card.heading],
+      ['card.new', {}, 'Neu im Lexikon'],
+      ['card.known', {}, 'Schon im Lexikon'],
+      ['card.source', { title: 'Titel' }, 'Quelle: Titel'],
+      ['card.progress', { index: 1, total: 3 }, 'Karte 1 von 3'],
+      ['card.next', {}, 'Weiter'],
+      ['card.toResult', {}, 'Zum Ergebnis'],
+      ['card.close', {}, 'Alles klar'],
+      ['result.title_3', {}, de.result.title_3],
+      ['result.title_2', {}, de.result.title_2],
+      ['result.title_1', {}, de.result.title_1],
+      ['result.title_0', {}, de.result.title_0],
+      ['result.bestKept', { count: 3 }, 'Dein Bestwert bleibt bei 3 ★.'],
+      ['result.unlocked', { title: 'Das Kleingedruckte' }, 'Neu offen: Das Kleingedruckte'],
+      ['result.valueRow', { label: 'Budget', delta: '+5', value: 55 }, 'Budget +5 → 55'],
+      ['result.noChange', {}, de.result.noChange],
+      ['result.again', {}, 'Nochmal'],
+      ['result.continue', {}, 'Weiter'],
+      ['play.error', {}, de.play.error],
+      ['play.errorBack', {}, 'Zurück zum Pfad'],
+      ['lexicon.title', {}, 'Lexikon'],
+      ['lexicon.count', { count: 0 }, '0 Karten'],
+      ['lexicon.count', { count: 1 }, '1 Karte'],
+      ['lexicon.count', { count: 14 }, '14 Karten'],
+      ['lexicon.empty', {}, de.lexicon.empty],
+      ['lexicon.page', { page: 1, pages: 3 }, 'Seite 1 von 3'],
+      ['lexicon.prev', {}, '‹ Zurück'],
+      ['lexicon.next', {}, 'Weiter ›'],
     ];
     for (const [key, vars, expected] of cases) {
       const text = strict.t(key, vars);
@@ -91,5 +130,10 @@ describe('i18n', () => {
     for (const value of MECHANICS) expect(strict.t(`mechanics.${value}`)).not.toBe('');
     for (const value of AREAS) expect(strict.t(`areas.${value}`)).not.toBe('');
     for (const value of LIFE_VALUE_KEYS) expect(strict.t(`lifeValues.${value}`)).not.toBe('');
+    for (const topic of CARD_TOPICS) expect(strict.t(`topics.${topic}`), topic).not.toBe('');
+    for (const card of getCards()) {
+      expect(strict.t(card.titleKey), card.id).not.toBe('');
+      expect(strict.t(card.textKey), card.id).not.toBe('');
+    }
   });
 });

@@ -60,3 +60,23 @@ Ein Vorschau-Ergebnis SHALL jeden von der Station betroffenen Lebenswert um (Ste
 #### Scenario: Quiz-Station
 - **WHEN** in der Vorschau an der offenen Station 5 3 Sterne verbucht werden
 - **THEN** bleiben alle drei Lebenswerte unverändert
+
+### Requirement: Rahmen ausprobieren
+Im Vorschau-Modus SHALL das „Kommt bald!“-Overlay einer offenen Station zusätzlich eine Schaltfläche „Rahmen ausprobieren“ zeigen, die das Platzhalter-Minispiel für diese Station startet. Ohne Vorschau-Modus MUST sie fehlen. Die bestehenden Knöpfe für 0 bis 3 Sterne MUST unverändert bleiben und weiter direkt verbuchen, ohne Ergebnis-Screen. Das Platzhalter-Spiel MUST wie jedes Minispiel verbuchen; der Vorschau-Spielstand im Arbeitsspeicher bleibt unberührt vom gespeicherten.
+
+#### Scenario: Rahmen durchspielen
+- **WHEN** in der Vorschau bei neuem Spielstand an Station 1 „Rahmen ausprobieren“ und dort „2 Sterne, ein Fehler“ gewählt wird
+- **THEN** erscheint die Karte `whey-is-milk` mit „Neu im Lexikon“, danach der Ergebnis-Screen mit 2 Sternen, „Budget +5 → 55“ und „Gelassenheit +5 → 55“ und „Neu offen: Das Kleingedruckte“
+- **AND** zeigt „Weiter“ den Pfad mit Sternesumme „2 / 15“, und das Lexikon enthält `whey-is-milk`
+
+#### Scenario: Zurück aus dem Rahmen
+- **WHEN** in der Vorschau das Overlay von Station 1 über „Rahmen ausprobieren“ in das Platzhalter-Spiel führt und jemand im Browser Zurück wählt
+- **THEN** zeigt das Spiel den Pfad
+
+#### Scenario: Ohne Vorschau
+- **WHEN** jemand ohne `vorschau` in der Adresse Station 1 antippt
+- **THEN** zeigt das Overlay keine Schaltfläche „Rahmen ausprobieren“
+
+#### Scenario: Gespeicherter Spielstand bleibt unberührt
+- **WHEN** in der Vorschau das Platzhalter-Spiel mit Karten gespielt wird
+- **THEN** ist der gespeicherte Spielstand samt gesehener Karten unverändert und der lokale Speicher enthält dieselben Einträge wie vorher

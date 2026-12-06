@@ -81,6 +81,26 @@ describe('createBrowserSession', () => {
     expect(previewMode).toBe(false);
   });
 
+  it('Vorschau-Sitzung speichert auch mit Karten nichts', async () => {
+    const { createBrowserSession } = await loadModule();
+    const session = createBrowserSession(
+      () => {
+        throw new Error('Speicher darf in der Vorschau nicht angefasst werden');
+      },
+      { preview: true },
+    );
+    const result = session.bookResult({
+      characterId: 'jonas',
+      path: ['jonas-01'],
+      stationId: 'jonas-01',
+      stars: 1,
+      cardIds: ['whey-is-milk'],
+    });
+    expect(result).toMatchObject({ ok: true });
+    expect(session.state.seenCards).toEqual(['whey-is-milk']);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('Vorschau-Sitzung ruft den Speicher-Getter nie auf und speichert nach bookResult nichts', async () => {
     const { createBrowserSession } = await loadModule();
     let getterCalls = 0;

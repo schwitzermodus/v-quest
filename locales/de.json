@@ -13,6 +13,8 @@
   },
   "path": {
     "back": "‹ Zurück",
+    "lexicon_one": "Lexikon · {{count}} Karte",
+    "lexicon_other": "Lexikon · {{count}} Karten",
     "stars": "★ {{count}} / {{max}}",
     "lockedHint": "Noch zu! Hol dir erst bei „{{title}}“ mindestens einen Stern."
   },
@@ -83,5 +85,73 @@
     "jonas-03": { "title": "Kuchen ohne Ei" },
     "jonas-04": { "title": "Sonntagsessen bei Mias Eltern" },
     "jonas-05": { "title": "Die erste Woche" }
+  },
+  "overlay": {
+    "tryFrame": "Rahmen ausprobieren"
+  },
+  "placeholder": {
+    "notice": "Platzhalter: nur ein Test des Rahmens, kein echtes Spiel",
+    "choose": "Wie soll der Test ausgehen?",
+    "option_3": "3 ★ · fehlerfrei",
+    "option_2": "2 ★ · ein Fehler",
+    "option_1": "1 ★ · zwei Fehler",
+    "option_0": "0 ★ · drei Fehler",
+    "values": "Ausgangslage: Beziehungen {{relationships}} · Budget {{budget}} · Gelassenheit {{serenity}}"
+  },
+  "card": {
+    "heading": "Wissenskarte",
+    "new": "Neu im Lexikon",
+    "known": "Schon im Lexikon",
+    "source": "Quelle: {{title}}",
+    "progress": "Karte {{index}} von {{total}}",
+    "next": "Weiter",
+    "toResult": "Zum Ergebnis",
+    "close": "Alles klar"
+  },
+  "topics": {
+    "product": "Produktwissen",
+    "nutrition": "Ernährung & Nährstoffe",
+    "environment": "Umwelt & Klima",
+    "animals": "Tiere",
+    "practice": "Praxistipps"
+  },
+  "cards": {
+    "whey-is-milk": {
+      "title": "Whey kommt aus der Molke",
+      "text": "Whey, also Molkenprotein, ist tierisches Eiweiß. Es bleibt bei der Käseherstellung in der Molke zurück. Bei Proteinpulver lohnt sich deshalb ein kurzer Blick aufs Etikett."
+    },
+    "vegan-label": {
+      "title": "Vegan steht nicht immer drauf",
+      "text": "Die Angaben „vegan“ und „vegetarisch“ sind auf Lebensmitteln freiwillig. Allein am Zutatenverzeichnis erkennst du nicht sicher, ob etwas vegan ist. Die Veganblume kennzeichnet vegane Produkte."
+    },
+    "b12-supplement": {
+      "title": "Vitamin B12 gehört zum Plan",
+      "text": "Laut DGE-Position von 2024 kann vegane Ernährung für gesunde Erwachsene gesundheitsfördernd sein. Eine Voraussetzung: ein Vitamin-B12-Präparat. Wie das für dich passt, besprichst du am besten mit deiner Ärztin oder deinem Arzt."
+    }
+  },
+  "result": {
+    "title_3": "Das hat richtig Spaß gemacht!",
+    "title_2": "Schön gelöst!",
+    "title_1": "Geschafft, und es geht weiter!",
+    "title_0": "Das war noch nichts, aber der nächste Versuch kommt bestimmt.",
+    "bestKept": "Dein Bestwert bleibt bei {{count}} ★.",
+    "unlocked": "Neu offen: {{title}}",
+    "valueRow": "{{label}} {{delta}} → {{value}}",
+    "noChange": "Deine Lebenswerte bleiben, wie sie sind.",
+    "again": "Nochmal",
+    "continue": "Weiter"
+  },
+  "play": {
+    "error": "Das hat leider nicht geklappt. Dein Spielstand ist unverändert.",
+    "errorBack": "Zurück zum Pfad"
+  },
+  "lexicon": {
+    "title": "Lexikon",
+    "count_one": "{{count}} Karte",
+    "count_other": "{{count}} Karten",
+    "empty": "Hier landen die Karten, die du unterwegs entdeckst. Noch ist alles ein weißes Blatt!",
+    "page": "Seite {{page}} von {{pages}}",
+    "prev": "‹ Zurück",
+    "next": "Weiter ›"
   }
 }

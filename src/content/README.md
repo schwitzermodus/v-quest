@@ -93,5 +93,9 @@ Läuft auch in `npm test` und in der CI als Schritt „Inhalte prüfen (Schema u
 - `getLevels()`: alle Level
 - `getLevel(id)`: Level oder `undefined`
 - `getPathStationIds(characterId)`: geordnete Stations-IDs, direkt als `path` für `bookResult` im Spielkern; leer bei unbekannter Figur oder leerem Pfad
+- `getCards()`: alle Wissenskarten (Thema, Titel- und Textschlüssel, Quelle)
+- `getCard(id)`: Karte oder `undefined`
 
-Neue Dateien in `data/characters` und `data/levels` sind nach dem nächsten Build ohne Codeänderung abfragbar (`import.meta.glob`). Dialoge, Karten und Quiz lädt das Spiel noch nicht; den Zugriff bauen die Changes, die sie anzeigen.
+Neue Dateien in `data/characters`, `data/levels` und `data/cards` sind nach dem nächsten Build ohne Codeänderung abfragbar (`import.meta.glob`). Dialoge und Quiz lädt das Spiel noch nicht; den Zugriff bauen die Changes, die sie anzeigen.
+
+Beispiel: `getCard('whey-is-milk')?.source.title` liefert den Titel der Quelle, `t(card.titleKey)` den Kartentitel aus `locales/de.json`.

@@ -47,3 +47,35 @@ Nur lesend, siehe `src/testHook.ts` (`publishTestState`, `resetSceneTestState`).
 - `src/session.ts` nutzt dann einen eigenen Spielstand im Arbeitsspeicher und fasst den lokalen Speicher nicht an.
 - Jede Szene zeigt oben den Streifen „Vorschau“ (`addPreviewStrip`, `PREVIEW_STRIP_HEIGHT`), alles andere rückt nach unten.
 - Das Overlay zeigt Knöpfe 0 ★ bis 3 ★; sie verbuchen `previewResult(...)` über `session.bookResult`.
+
+## Minispiel-Rahmen, Ergebnis und Lexikon
+
+| Datei | Inhalt | Phaser |
+| --- | --- | --- |
+| `resultView.ts` | `buildResultView`: Ansichtsmodell des Ergebnisses (Titel, Sterne, Lebenswert-Zeilen, Freischaltung, Karten) | nein |
+| `resultScreen.ts` | `buildResultScreen`: zeichnet das Ergebnis mit „Nochmal“ und „Weiter“ | ja |
+| `knowledgeCardView.ts` | `buildKnowledgeCard`: Wissenskarte (Thema, Neu/Schon im Lexikon, Text, Quelle) | ja |
+| `lexiconView.ts` | `buildLexiconPages`, `clampPage`, `LEXICON_LAYOUT`: Seiten des Lexikons | nein |
+| `playFlow.ts` | `finishMinigame`: Prüfen (`validateMinigameResult`), Verbuchen, Anzeigemodell; Fehler nur als `console.warn` | nein |
+| `starShape.ts` | `starPoints`: Sternform | nein |
+| `pathView.ts` | zusätzlich `resolveStationAction(level, getMinigame, { open })` liefert `play`, `comingSoon` oder `locked` | nein |
+
+Wissensfläche und Minispiel-Rahmen: `MinigameModule` und `MinigameHost` stehen in `src/minigames/`; die Regel „Minispiele verbuchen nie selbst“ steht in `src/minigames/README.md`.
+
+## Routen
+
+- `path` → `overlay` | `play` | `lexicon`; `lexicon` → `card`.
+- Eltern: `play` → `path`, `lexicon` → `path`, `card` → `lexicon`.
+- `navigation.open(route, delay, { replace })`: mit `replace` nutzt es `history.replaceState`, aber nur, wenn gerade ein Overlay gezeigt wird (Overlay → `play` ohne zusätzlichen Eintrag); sonst `pushState`. Beides steht ausschließlich in `navigation.ts`.
+- `requestBack('path' | 'overlay' | 'play' | 'lexicon' | 'card')` wie oben beschrieben.
+- `NavContext` (`isPreview`, `isCardKnown`, `hasMinigame`) bestimmt Rückfälle von `effectiveRoute`: `play` ohne Platzhalter und ohne registriertes Minispiel → Pfad, `placeholder` ohne Vorschau → Pfad, unbekannte Karte → Lexikon.
+
+## Test-Hook, neu
+
+- Felder: `play`, `card`, `result`, `lexicon`, `pathLexiconCount`; `scene` kennt `play` und `lexicon`.
+- Ziel-IDs: `lexicon:open`, `lexicon:prev`, `lexicon:next`, `lexicon:entry:<id>`, `placeholder:try`, `placeholder:option:<0-3>`, Buttons von Karte und Ergebnis.
+- Flächen: `lexicon:row`, `ring:<id>`, `circle:<id>`, `card`, `result`, `placeholder`.
+
+## Platzhalter nur in der Vorschau
+
+„Rahmen ausprobieren“ (`placeholder:try`) und der Platzhalter-Minispiel-Zugang gibt es nur mit `?vorschau`. Im veröffentlichten Spiel bleibt das Lexikon leer, bis ein echtes Minispiel Karten auslöst.

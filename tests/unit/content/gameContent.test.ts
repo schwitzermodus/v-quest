@@ -3,6 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   AREAS,
+  CARD_TOPICS,
+  getCard,
+  getCards,
   getCharacterData,
   getCharacters,
   getLevel,
@@ -10,6 +13,7 @@ import {
   getPathStationIds,
   MECHANICS,
 } from '../../../src/content';
+import cardSchema from '../../../src/content/schemas/knowledge-card.schema.json';
 import levelSchema from '../../../src/content/schemas/level.schema.json';
 import { bookResult, createInitialState, getCharacter, isUnlocked, LIFE_VALUE_KEYS } from '../../../src/core';
 import { t } from '../../../src/i18n';
@@ -132,6 +136,10 @@ describe('Neuer Datensatz ohne Code', () => {
     expect(getLevels().map((level) => level.id).sort()).toEqual(idsInFolder('levels'));
   });
 
+  it('Kartenordner bestimmt die Karten, die ID ist der Dateiname', () => {
+    expect(getCards().map((card) => card.id).sort()).toEqual(idsInFolder('cards'));
+  });
+
   it('Figuren-Ordner bestimmt die Figuren', () => {
     expect(getCharacters().map((character) => character.id).sort()).toEqual(idsInFolder('characters'));
   });
@@ -142,6 +150,10 @@ describe('Typen passen zum Schema', () => {
     expect([...MECHANICS]).toEqual(levelSchema.properties.mechanic.enum);
     expect([...AREAS]).toEqual(levelSchema.properties.area.enum);
     expect([...LIFE_VALUE_KEYS]).toEqual(levelSchema.properties.affectedLifeValues.items.enum);
+  });
+
+  it('CARD_TOPICS ist gleich der Aufzählung im Kartenschema', () => {
+    expect([...CARD_TOPICS]).toEqual(cardSchema.properties.topic.enum);
   });
 });
 
@@ -154,5 +166,45 @@ describe('Rückgaben sind eingefroren', () => {
     expect(Object.isFrozen(getLevel('jonas-01'))).toBe(true);
     expect(Object.isFrozen(getLevel('jonas-01')?.affectedLifeValues)).toBe(true);
     expect(Object.isFrozen(getLevels())).toBe(true);
+  });
+});
+
+describe('Wissenskarten', () => {
+  it('Karte abfragen: Thema, Schlüssel und Quelle', () => {
+    const card = getCard('whey-is-milk');
+    expect(card?.topic).toBe('product');
+    expect(card?.titleKey).toBe('cards.whey-is-milk.title');
+    expect(card?.textKey).toBe('cards.whey-is-milk.text');
+    expect(card?.source.url).toMatch(/^https:\/\//);
+  });
+
+  it('whey-is-milk und vegan-label sind vorhanden', () => {
+    const ids = getCards().map((card) => card.id);
+    expect(ids).toEqual(expect.arrayContaining(['whey-is-milk', 'vegan-label']));
+  });
+
+  it('Texte jeder Karte: nicht leer, Text höchstens 40 Wörter', () => {
+    for (const card of getCards()) {
+      expect(t(card.titleKey).trim()).not.toBe('');
+      const words = t(card.textKey).trim().split(/\s+/);
+      expect(words.length).toBeGreaterThan(0);
+      expect(words.length).toBeLessThanOrEqual(40);
+    }
+  });
+
+  it('Nährstoff-Karte verweist auf ärztlichen Rat', () => {
+    const card = getCard('b12-supplement');
+    if (card === undefined) return;
+    expect(t(card.textKey)).toMatch(/Ärztin|Arzt|ärztlich/);
+  });
+
+  it('unbekannte Karte ist nicht vorhanden statt eines Fehlers', () => {
+    expect(getCard('gibt-es-nicht')).toBeUndefined();
+  });
+
+  it('Rückgaben sind eingefroren', () => {
+    expect(Object.isFrozen(getCards())).toBe(true);
+    expect(Object.isFrozen(getCard('whey-is-milk'))).toBe(true);
+    expect(Object.isFrozen(getCard('whey-is-milk')?.source)).toBe(true);
   });
 });

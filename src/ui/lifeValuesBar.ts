@@ -9,7 +9,7 @@ import type { SceneUi } from './sceneUi';
 
 export const LIFE_VALUES_CONTAINER = 'lifeValues';
 
-const ROW_HEIGHT = 56;
+const ROW_HEIGHT = 50;
 const PADDING_Y = 2;
 const LABEL_X = 24;
 const BAR_X = 250;

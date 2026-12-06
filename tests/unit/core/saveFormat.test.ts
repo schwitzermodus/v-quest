@@ -34,7 +34,7 @@ function validSave(): Record<string, unknown> {
 describe('Spielstandformat', () => {
   it('Version ist 1', () => {
     expect(SAVE_VERSION).toBe(1);
-    expect(toSaveData(createInitialState())).toEqual({ version: 1, characters: {} });
+    expect(toSaveData(createInitialState())).toEqual({ version: 1, characters: {}, seenCards: [] });
   });
 
   it('Hin- und Rückweg über JSON ohne Verlust', () => {
@@ -51,6 +51,7 @@ describe('Spielstandformat', () => {
           stars: { 'jonas-01': 3, 'jonas-02': 0 },
         },
       },
+      seenCards: [],
     });
   });
 
@@ -94,5 +95,40 @@ describe('Spielstandformat', () => {
 
   it('Figuren als Liste ergibt null', () => {
     expect(parseSaveData({ version: 1, characters: [] })).toBeNull();
+  });
+});
+
+describe('Gesehene Karten im Spielstand', () => {
+  it('fehlendes Feld: Spielstand lädt ohne gesehene Karten', () => {
+    expect(parseSaveData(validSave())?.seenCards).toEqual([]);
+  });
+
+  it('gültige Karten werden gelesen', () => {
+    expect(parseSaveData({ ...validSave(), seenCards: ['b', 'a'] })?.seenCards).toEqual(['b', 'a']);
+  });
+
+  it.each([
+    ['Zahl', 5],
+    ['Zeichenkette statt Liste', 'a'],
+    ['Zahl in der Liste', [1]],
+    ['leere Zeichenkette', ['']],
+    ['Wiederholung', ['a', 'a']],
+    ['null', null],
+  ])('ungültige Karten (%s) ergeben null', (_name, seenCards) => {
+    expect(parseSaveData({ ...validSave(), seenCards })).toBeNull();
+  });
+
+  it('Rundlauf: Ergebnis mit a, a, b verbuchen, speichern, lesen ergibt a, b statt null', () => {
+    const result = bookResult(createInitialState(), {
+      characterId: 'jonas',
+      path: PATH,
+      stationId: 'jonas-01',
+      stars: 2,
+      cardIds: ['a', 'a', 'b'],
+    });
+    if (!result.ok) throw new Error(result.reason);
+    const restored = parseSaveData(JSON.parse(JSON.stringify(toSaveData(result.state))));
+    expect(restored).toEqual(result.state);
+    expect(restored?.seenCards).toEqual(['a', 'b']);
   });
 });

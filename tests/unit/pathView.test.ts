@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getLevel, getPathStationIds } from '../../src/content';
 import type { StationStars } from '../../src/core';
-import { buildPathView } from '../../src/ui/pathView';
+import type { LevelData, Mechanic } from '../../src/content';
+import { buildPathView, resolveStationAction } from '../../src/ui/pathView';
 
 const JONAS = getPathStationIds('jonas');
 
@@ -70,5 +71,32 @@ describe('buildPathView mit Jonas’ echten Stationen', () => {
     const path = view({ 'jonas-01': 1, 'jonas-02': 0 });
     expect(path.nextStationId).toBe('jonas-02');
     expect(path.stations.find((s) => s.id === 'jonas-03')?.state).toBe('locked');
+  });
+});
+
+describe('resolveStationAction', () => {
+  const level = (mechanic: Mechanic): LevelData => ({
+    id: 'x-01',
+    titleKey: 'levels.jonas-01.title',
+    mechanic,
+    affectedLifeValues: [],
+  });
+  const registry = (mechanic: Mechanic): unknown => (mechanic === 'reaction' ? { mechanic } : undefined);
+
+  it('Station mit Minispiel startet es', () => {
+    expect(resolveStationAction(level('reaction'), registry, { open: true })).toBe('play');
+  });
+
+  it('Station ohne Minispiel zeigt „Kommt bald!“', () => {
+    expect(resolveStationAction(level('puzzle'), registry, { open: true })).toBe('comingSoon');
+  });
+
+  it('Quiz-Station ohne gebautes Quiz zeigt „Kommt bald!“', () => {
+    expect(resolveStationAction(level('quiz'), registry, { open: true })).toBe('comingSoon');
+  });
+
+  it('gesperrte Station bleibt gesperrt, auch mit Minispiel', () => {
+    expect(resolveStationAction(level('reaction'), registry, { open: false })).toBe('locked');
+    expect(resolveStationAction(level('puzzle'), registry, { open: false })).toBe('locked');
   });
 });

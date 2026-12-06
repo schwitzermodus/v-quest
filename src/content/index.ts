@@ -1,15 +1,27 @@
 // Zugriff auf Figuren und Level im Spiel. Frei von Phaser und vom Validator.
 // Die Daten bündelt Vite zur Build-Zeit; jede Datei im Datenordner ist ohne Codeänderung dabei.
 // Die CI prüft jede Datei gegen ihr Schema (npm run content:check), daher genügt hier `as`.
-import type { CharacterData, LevelData } from './types';
+import type { CardData, CharacterData, LevelData } from './types';
 
-export { AREAS, MECHANICS, type Area, type CharacterData, type LevelData, type Mechanic } from './types';
+export {
+  AREAS,
+  CARD_TOPICS,
+  MECHANICS,
+  type Area,
+  type CardData,
+  type CardTopic,
+  type CharacterData,
+  type LevelData,
+  type Mechanic,
+  type SourceData,
+} from './types';
 
 const characterModules = import.meta.glob<unknown>('./data/characters/*.json', {
   eager: true,
   import: 'default',
 });
 const levelModules = import.meta.glob<unknown>('./data/levels/*.json', { eager: true, import: 'default' });
+const cardModules = import.meta.glob<unknown>('./data/cards/*.json', { eager: true, import: 'default' });
 
 function deepFreeze<T>(value: T): T {
   if (typeof value === 'object' && value !== null) {
@@ -29,6 +41,8 @@ const characters: readonly CharacterData[] = Object.freeze(
 );
 const levels: readonly LevelData[] = Object.freeze(freezeAll<LevelData>(levelModules));
 const levelsById: ReadonlyMap<string, LevelData> = new Map(levels.map((level) => [level.id, level]));
+const cards: readonly CardData[] = Object.freeze(freezeAll<CardData>(cardModules));
+const cardsById: ReadonlyMap<string, CardData> = new Map(cards.map((card) => [card.id, card]));
 const EMPTY: readonly string[] = Object.freeze([]);
 
 /** Alle Figuren, nach Stufe aufsteigend. */
@@ -53,4 +67,14 @@ export function getLevel(id: string): LevelData | undefined {
 /** Geordnete Stations-IDs des Pfads; leer bei unbekannter Figur oder leerem Pfad. */
 export function getPathStationIds(characterId: string): readonly string[] {
   return getCharacterData(characterId)?.stations ?? EMPTY;
+}
+
+/** Alle Wissenskarten in beliebiger Reihenfolge. */
+export function getCards(): readonly CardData[] {
+  return cards;
+}
+
+/** Karte zur ID oder `undefined`, wenn es keinen Datensatz gibt. */
+export function getCard(id: string): CardData | undefined {
+  return cardsById.get(id);
 }

@@ -12,7 +12,11 @@ export async function hookState(page: Page): Promise<VQuestTestState> {
 }
 
 /** Wartet, bis die Szene steht und die Navigation bereit und nicht beschäftigt ist. */
-export async function waitForScene(page: Page, scene: 'start' | 'path', timeout = 5_000): Promise<void> {
+export async function waitForScene(
+  page: Page,
+  scene: 'start' | 'path' | 'play' | 'lexicon',
+  timeout = 5_000,
+): Promise<void> {
   await page.waitForFunction(
     (name) => {
       const state = window.__VQUEST__;
@@ -87,12 +91,17 @@ export async function rapidTaps(page: Page, point: { x: number; y: number }, cou
 }
 
 /** Schreibt einen Spielstand wie save.spec.ts in den lokalen Speicher und lädt neu. */
-export async function seedSave(page: Page, characters: Record<string, unknown>, url = './'): Promise<void> {
+export async function seedSave(
+  page: Page,
+  characters: Record<string, unknown>,
+  url = './',
+  seenCards?: readonly string[],
+): Promise<void> {
   await page.goto(url);
   await waitForScene(page, 'start');
   await page.evaluate(
     ([key, value]) => window.localStorage.setItem(key, value),
-    [SAVE_KEY, JSON.stringify({ version: 1, characters })] as const,
+    [SAVE_KEY, JSON.stringify({ version: 1, characters, ...(seenCards === undefined ? {} : { seenCards }) })] as const,
   );
   await page.reload();
   await waitForScene(page, 'start');
@@ -217,4 +226,60 @@ export function station(state: VQuestTestState, id: string) {
   const found = state.stations?.find((s) => s.id === id);
   if (found === undefined) throw new Error(`Station ${id} fehlt`);
   return found;
+}
+
+/** Wartet auf eine Phase der Spielszene. */
+export async function waitForPhase(page: Page, phase: 'playing' | 'card' | 'result' | 'error', timeout = 5_000): Promise<void> {
+  await page.waitForFunction(
+    (name) => {
+      const state = window.__VQUEST__;
+      return state?.scene === 'play' && state.play?.phase === name && state.nav?.pending === false && (state.targets?.length ?? 0) > 1;
+    },
+    phase,
+    { timeout },
+  );
+}
+
+/**
+ * Vorschau: öffnet das Overlay der Station, startet über „Rahmen ausprobieren“ das Platzhalter-Spiel und
+ * wählt den Knopf mit der Sternzahl. Wartet danach auf die erste Karte oder das Ergebnis.
+ */
+export async function playPlaceholder(page: Page, stars: 0 | 1 | 2 | 3, stationId = 'jonas-01'): Promise<void> {
+  await openOverlay(page, stationId);
+  await tapTarget(page, 'placeholder:try');
+  await waitForScene(page, 'play');
+  await waitForPhase(page, 'playing');
+  await tapTarget(page, `placeholder:option:${stars}`);
+  await page.waitForFunction(() => {
+    const phase = window.__VQUEST__?.play?.phase;
+    return (phase === 'card' || phase === 'result') && (window.__VQUEST__?.targets?.length ?? 0) > 1;
+  });
+}
+
+/** Tippt sich durch alle Wissenskarten bis zum Ergebnis. */
+export async function continueAfterCards(page: Page): Promise<void> {
+  for (let i = 0; i < 10; i++) {
+    if ((await hookState(page)).play?.phase !== 'card') break;
+    const before = (await hookState(page)).card?.index;
+    await tapTarget(page, 'card:next');
+    await page.waitForFunction(
+      (index) => {
+        const state = window.__VQUEST__;
+        return state?.play?.phase === 'result' || (state?.play?.phase === 'card' && state.card?.index !== index);
+      },
+      before,
+    );
+  }
+  await waitForPhase(page, 'result');
+}
+
+/** Tippt auf „Weiter“ des Ergebnisses und wartet auf den Pfad. */
+export async function continueToPath(page: Page): Promise<void> {
+  await tapTarget(page, 'result:continue');
+  await waitForScene(page, 'path');
+}
+
+/** Rechtecke schneiden sich. */
+export function rectsOverlap(a: HookRect, b: HookRect): boolean {
+  return overlaps(a, b);
 }

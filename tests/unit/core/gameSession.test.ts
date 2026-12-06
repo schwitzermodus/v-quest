@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createInitialState, type ResultInput } from '../../../src/core/gameState';
 import { GameSession } from '../../../src/core/gameSession';
 import { isUnlocked } from '../../../src/core/progress';
-import { SAVE_KEY, StorageSaveRepository } from '../../../src/core/saveRepository';
+import { InMemorySaveRepository, SAVE_KEY, StorageSaveRepository } from '../../../src/core/saveRepository';
 import { FakeStorage } from './fakeStorage';
 
 const PATH = ['jonas-01', 'jonas-02'];
@@ -40,6 +40,7 @@ describe('GameSession', () => {
       characters: {
         jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 60 }, stars: { 'jonas-01': 2 } },
       },
+      seenCards: [],
     });
   });
 
@@ -98,5 +99,41 @@ describe('GameSession', () => {
 
     expect(session.bookResult(input({ stationId: 'jonas-02', stars: 2 }))).toMatchObject({ ok: true });
     expect(session.getCharacter('jonas').stars).toEqual({ 'jonas-01': 1, 'jonas-02': 2 });
+  });
+});
+
+describe('GameSession mit Karten', () => {
+  it('Karten überleben das Neuladen', () => {
+    const repository = new InMemorySaveRepository();
+    new GameSession(repository).bookResult(input({ cardIds: ['whey-is-milk'] }));
+    expect(new GameSession(repository).state.seenCards).toEqual(['whey-is-milk']);
+  });
+
+  it('alter Spielstand ohne Feld lädt mit Sternen und ohne Karten', () => {
+    const storage = new FakeStorage();
+    storage.items.set(
+      SAVE_KEY,
+      '{"version":1,"characters":{"jonas":{"lifeValues":{"relationships":50,"budget":45,"serenity":50},"stars":{"jonas-01":3}}}}',
+    );
+    const session = sessionOn(storage);
+    expect(session.getCharacter('jonas').stars['jonas-01']).toBe(3);
+    expect(session.state.seenCards).toEqual([]);
+  });
+
+  it('ungültige Karten im Spielstand: neuer Spielstand', () => {
+    const storage = new FakeStorage();
+    storage.items.set(SAVE_KEY, '{"version":1,"characters":{},"seenCards":["a","a"]}');
+    expect(sessionOn(storage).state).toEqual(createInitialState());
+  });
+
+  it('abgelehntes Ergebnis mit Karten speichert nichts', () => {
+    const storage = new FakeStorage();
+    const session = sessionOn(storage);
+    expect(session.bookResult(input({ stationId: 'jonas-02', cardIds: ['a'] }))).toEqual({
+      ok: false,
+      reason: 'station-locked',
+    });
+    expect(storage.setCalls).toBe(0);
+    expect(session.state.seenCards).toEqual([]);
   });
 });

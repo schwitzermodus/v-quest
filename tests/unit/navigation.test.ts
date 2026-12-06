@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BACK_TIMEOUT_MS,
+  effectiveRoute,
   Navigation,
   resolveNavigation,
   routeFromState,
@@ -13,15 +14,26 @@ import {
   type TimerLike,
 } from '../../src/ui/navigation';
 
+/** Zustand der Attrappe: Vorschau an oder aus, Minispiel registriert für jonas-01. */
+const flags = { preview: true };
 const context: NavContext = {
   isCharacterAvailable: (id) => id === 'jonas',
   isStationOpen: (_characterId, stationId) => stationId === 'jonas-01' || stationId === 'jonas-02',
+  isPreview: () => flags.preview,
+  isCardKnown: (cardId) => cardId === 'whey-is-milk' || cardId === 'vegan-label',
+  hasMinigame: (stationId) => stationId === 'jonas-01',
 };
 
 const START: Route = START_ROUTE;
 const PATH: Route = { view: 'path', characterId: 'jonas' };
 const OVERLAY_1: Route = { view: 'overlay', characterId: 'jonas', stationId: 'jonas-01' };
 const OVERLAY_2: Route = { view: 'overlay', characterId: 'jonas', stationId: 'jonas-02' };
+const PLAY_1: Route = { view: 'play', characterId: 'jonas', stationId: 'jonas-01' };
+const PLAY_2: Route = { view: 'play', characterId: 'jonas', stationId: 'jonas-02' };
+const PLACEHOLDER_1: Route = { view: 'play', characterId: 'jonas', stationId: 'jonas-01', placeholder: true };
+const PLACEHOLDER_2: Route = { view: 'play', characterId: 'jonas', stationId: 'jonas-02', placeholder: true };
+const LEXICON: Route = { view: 'lexicon', characterId: 'jonas' };
+const CARD: Route = { view: 'card', characterId: 'jonas', cardId: 'whey-is-milk' };
 
 /** History-Attrappe mit Einträgen; `back`/`go` lösen ein popstate über `onPop` asynchron aus (manuell). */
 class FakeHistory implements HistoryLike {
@@ -40,6 +52,11 @@ class FakeHistory implements HistoryLike {
     if (this.throwOnPush) throw new Error('SecurityError');
     this.entries = [...this.entries.slice(0, this.index + 1), structuredClone(data)];
     this.index += 1;
+  }
+
+  replaceState(data: unknown): void {
+    this.calls.push('replaceState');
+    this.entries = this.entries.map((entry, index) => (index === this.index ? structuredClone(data) : entry));
   }
 
   back(): void {
@@ -97,6 +114,10 @@ function setup(initialState: unknown = null) {
     showPath: (id, overlay) => log.push(overlay === undefined ? `showPath(${id})` : `showPath(${id},${overlay})`),
     openOverlay: (id) => log.push(`openOverlay(${id})`),
     closeOverlay: () => log.push('closeOverlay'),
+    showPlay: (id, station, placeholder) => log.push(`showPlay(${id},${station}${placeholder ? ',Platzhalter' : ''})`),
+    showLexicon: (id, card) => log.push(card === undefined ? `showLexicon(${id})` : `showLexicon(${id},${card})`),
+    openCard: (card) => log.push(`openCard(${card})`),
+    closeCard: () => log.push('closeCard'),
   };
   const nav = new Navigation(history, timers);
   nav.connect(views);
@@ -109,6 +130,17 @@ describe('routeFromState', () => {
     expect(routeFromState({ vq: 1, view: 'overlay', characterId: 'jonas', stationId: 'jonas-01', depth: 2 })).toEqual(
       OVERLAY_1,
     );
+  });
+
+  it('Einträge für Spiel, Lexikon und Karte beschreiben ihr Ziel vollständig', () => {
+    expect(routeFromState({ vq: 1, view: 'play', characterId: 'jonas', stationId: 'jonas-01', depth: 2 })).toEqual(PLAY_1);
+    expect(
+      routeFromState({ vq: 1, view: 'play', characterId: 'jonas', stationId: 'jonas-01', placeholder: true, depth: 2 }),
+    ).toEqual(PLACEHOLDER_1);
+    expect(routeFromState({ vq: 1, view: 'lexicon', characterId: 'jonas', depth: 2 })).toEqual(LEXICON);
+    expect(routeFromState({ vq: 1, view: 'card', characterId: 'jonas', cardId: 'whey-is-milk', depth: 3 })).toEqual(CARD);
+    expect(routeFromState({ vq: 1, view: 'card', characterId: 'jonas', depth: 3 })).toEqual(START);
+    expect(routeFromState({ vq: 1, view: 'play', characterId: 'jonas', depth: 2 })).toEqual(START);
   });
 
   it.each([null, undefined, 'x', 42, {}, { vq: 2, view: 'path', characterId: 'jonas', depth: 1 }, { foo: 'bar' }])(
@@ -137,6 +169,23 @@ describe('resolveNavigation', () => {
     ['gleiche Ansicht', PATH, PATH, []],
     ['gleiches Overlay', OVERLAY_1, OVERLAY_1, []],
     ['Stufenwahl → Stufenwahl', START, START, []],
+    ['Pfad → Spiel', PATH, PLAY_1, ['showPlay']],
+    ['Spiel → Pfad', PLAY_1, PATH, ['showPath']],
+    ['Spiel → Stufenwahl', PLAY_1, START, ['showStart']],
+    ['Stufenwahl → Spiel (Vorwärts nach Neuladen)', START, PLAY_1, ['showPlay']],
+    ['Spiel → gleiches Spiel', PLAY_1, PLAY_1, []],
+    ['Overlay → Platzhalter', OVERLAY_1, PLACEHOLDER_1, ['showPlay']],
+    ['Platzhalter → Pfad', PLACEHOLDER_1, PATH, ['showPath']],
+    ['Spiel → Platzhalter derselben Station', PLAY_1, PLACEHOLDER_1, ['showPlay']],
+    ['Pfad → Lexikon', PATH, LEXICON, ['showLexicon']],
+    ['Lexikon → Pfad', LEXICON, PATH, ['showPath']],
+    ['Lexikon → Karte', LEXICON, CARD, ['openCard']],
+    ['Karte → Lexikon', CARD, LEXICON, ['closeCard']],
+    ['Karte → Pfad', CARD, PATH, ['showPath']],
+    ['Stufenwahl → Karte', START, CARD, ['showLexicon']],
+    ['Pfad → Karte', PATH, CARD, ['showLexicon']],
+    ['Spiel → Lexikon', PLAY_1, LEXICON, ['showLexicon']],
+    ['Lexikon → Stufenwahl', LEXICON, START, ['showStart']],
   ])('%s', (_name, current, target, steps) => {
     expect(resolveNavigation(current, target, context).map((step) => step.type)).toEqual(steps);
   });
@@ -154,6 +203,213 @@ describe('resolveNavigation', () => {
     expect(resolveNavigation(OVERLAY_1, { view: 'overlay', characterId: 'tom', stationId: 'tom-01' }, context)).toEqual([
       { type: 'showStart' },
     ]);
+  });
+});
+
+describe('Rückfälle von effectiveRoute', () => {
+  it('Spiel einer gesperrten oder unbekannten Station führt zum Pfad', () => {
+    const locked: Route = { view: 'play', characterId: 'jonas', stationId: 'jonas-04' };
+    expect(effectiveRoute(locked, context)).toEqual(PATH);
+    expect(effectiveRoute({ ...locked, stationId: 'gibt-es-nicht' }, context)).toEqual(PATH);
+    expect(resolveNavigation(START, locked, context)).toEqual([{ type: 'showPath', characterId: 'jonas' }]);
+  });
+
+  it('Platzhalter ohne Vorschau führt zum Pfad, in der Vorschau bleibt er ein Spiel', () => {
+    flags.preview = false;
+    try {
+      expect(effectiveRoute(PLACEHOLDER_1, context)).toEqual(PATH);
+      expect(resolveNavigation(START, PLACEHOLDER_1, context)).toEqual([{ type: 'showPath', characterId: 'jonas' }]);
+    } finally {
+      flags.preview = true;
+    }
+    expect(effectiveRoute(PLACEHOLDER_1, context)).toEqual(PLACEHOLDER_1);
+  });
+
+  it('Spiel ohne Platzhalter und ohne registriertes Minispiel führt zum Pfad', () => {
+    expect(effectiveRoute(PLAY_2, context)).toEqual(PATH);
+    expect(effectiveRoute(PLAY_1, context)).toEqual(PLAY_1);
+    expect(effectiveRoute(PLACEHOLDER_2, context)).toEqual(PLACEHOLDER_2);
+  });
+
+  it('unbekannte Karte führt zum Lexikon, unbekannte Figur zur Stufenwahl', () => {
+    expect(effectiveRoute({ view: 'card', characterId: 'jonas', cardId: 'gibt-es-nicht' }, context)).toEqual(LEXICON);
+    expect(effectiveRoute({ view: 'lexicon', characterId: 'tom' }, context)).toEqual(START);
+    expect(effectiveRoute({ view: 'play', characterId: 'tom', stationId: 'tom-01' }, context)).toEqual(START);
+  });
+});
+
+describe('Navigation: Spiel, Lexikon, Karte', () => {
+  it('open legt Spiel-, Lexikon- und Karten-Einträge mit wachsender Tiefe an', () => {
+    const { history, timers, log, nav } = setup();
+    nav.open(PATH, 0);
+    timers.advance(0);
+    nav.open(PLAY_1, 120);
+    expect(history.state).toEqual({ vq: 1, view: 'play', characterId: 'jonas', stationId: 'jonas-01', depth: 2 });
+    timers.advance(120);
+    expect(log).toEqual(['showPath(jonas)', 'showPlay(jonas,jonas-01)']);
+
+    nav.requestBack('play');
+    history.flush(nav);
+    nav.open(LEXICON, 0);
+    timers.advance(0);
+    expect(history.state).toMatchObject({ view: 'lexicon', depth: 2 });
+    nav.open(CARD, 0);
+    timers.advance(0);
+    expect(history.state).toMatchObject({ view: 'card', cardId: 'whey-is-milk', depth: 3 });
+    expect(log.slice(-3)).toEqual(['showPath(jonas)', 'showLexicon(jonas)', 'openCard(whey-is-milk)']);
+  });
+
+  it('open mit replace ersetzt den Overlay-Eintrag: Tiefe bleibt 2, kein zusätzlicher Eintrag', () => {
+    const { history, timers, log, nav } = setup();
+    nav.open(PATH, 0);
+    timers.advance(0);
+    nav.open(OVERLAY_1, 0);
+    timers.advance(0);
+    const entriesBefore = history.entries.length;
+    history.calls = [];
+
+    nav.open(PLACEHOLDER_1, 120, { replace: true });
+    expect(history.calls).toEqual(['replaceState']);
+    expect(history.entries).toHaveLength(entriesBefore);
+    expect(history.state).toEqual({
+      vq: 1,
+      view: 'play',
+      characterId: 'jonas',
+      stationId: 'jonas-01',
+      placeholder: true,
+      depth: 2,
+    });
+    timers.advance(120);
+    expect(log.at(-1)).toBe('showPlay(jonas,jonas-01,Platzhalter)');
+    expect(nav.route).toEqual(PLACEHOLDER_1);
+  });
+
+  it('open mit replace ohne Overlay fällt auf pushState zurück', () => {
+    const { history, timers, nav } = setup();
+    nav.open(PATH, 0);
+    timers.advance(0);
+    history.calls = [];
+    nav.open(PLACEHOLDER_1, 0, { replace: true });
+    expect(history.calls).toEqual(['pushState']);
+    expect(history.state).toMatchObject({ view: 'play', depth: 2 });
+    timers.advance(0);
+    expect(nav.route).toEqual(PLACEHOLDER_1);
+  });
+
+  it('Zurück aus dem Platzhalter führt mit genau einem back zum Pfad, nicht zum Overlay', () => {
+    const { history, timers, log, nav } = setup();
+    nav.open(PATH, 0);
+    timers.advance(0);
+    nav.open(OVERLAY_1, 0);
+    timers.advance(0);
+    nav.open(PLACEHOLDER_1, 0, { replace: true });
+    timers.advance(0);
+    history.calls = [];
+    log.length = 0;
+
+    nav.requestBack('play');
+    nav.requestBack('play');
+    expect(history.calls).toEqual(['go(-1)']);
+    history.flush(nav);
+    expect(log).toEqual(['showPath(jonas)']);
+    expect(nav.route).toEqual(PATH);
+    expect(history.state).toMatchObject({ view: 'path', depth: 1 });
+  });
+
+  it.each([
+    ['Spiel', PLAY_1],
+    ['Platzhalter', PLACEHOLDER_1],
+  ])('requestBack(play) bei %s: ohne eigenen Eintrag wird direkt zum Pfad geschlossen', (_name, route) => {
+    const { history, timers, log, nav } = setup();
+    history.throwOnPush = true;
+    nav.open(route, 0);
+    timers.advance(0);
+    history.calls = [];
+    log.length = 0;
+    nav.requestBack('play');
+    expect(history.calls).toEqual([]);
+    expect(log).toEqual(['showPath(jonas)']);
+  });
+
+  it('requestBack(play) ohne popstate nach 1 s schließt direkt', () => {
+    const { history, timers, log, nav } = setup();
+    nav.open(PATH, 0);
+    timers.advance(0);
+    nav.open(PLAY_1, 0);
+    timers.advance(0);
+    log.length = 0;
+    history.back = () => {
+      history.calls.push('back (ohne popstate)');
+    };
+    nav.requestBack('play');
+    timers.advance(BACK_TIMEOUT_MS);
+    expect(log).toEqual(['showPath(jonas)']);
+    expect(nav.pending).toBe(false);
+  });
+
+  it('requestBack(card) führt zum Lexikon, requestBack(lexicon) zum Pfad', () => {
+    const { history, timers, log, nav } = setup();
+    nav.open(PATH, 0);
+    timers.advance(0);
+    nav.open(LEXICON, 0);
+    timers.advance(0);
+    nav.open(CARD, 0);
+    timers.advance(0);
+    log.length = 0;
+    nav.requestBack('card');
+    history.flush(nav);
+    expect(log).toEqual(['closeCard']);
+    nav.requestBack('lexicon');
+    history.flush(nav);
+    expect(log).toEqual(['closeCard', 'showPath(jonas)']);
+  });
+
+  it('requestBack mit falscher Ansicht tut nichts', () => {
+    const { history, timers, nav } = setup();
+    nav.open(PATH, 0);
+    timers.advance(0);
+    nav.open(PLAY_1, 0);
+    timers.advance(0);
+    history.calls = [];
+    nav.requestBack('lexicon');
+    nav.requestBack('overlay');
+    expect(history.calls).toEqual([]);
+  });
+
+  it('Vorwärts zu einem Spiel startet frisch; Platzhalter ohne Vorschau und Spiel ohne Minispiel führen zum Pfad', () => {
+    const { log, nav } = setup();
+    nav.handlePopState({ vq: 1, view: 'play', characterId: 'jonas', stationId: 'jonas-01', depth: 2 });
+    nav.handlePopState({ vq: 1, view: 'path', characterId: 'jonas', depth: 1 });
+    nav.handlePopState({ vq: 1, view: 'play', characterId: 'jonas', stationId: 'jonas-01', placeholder: true, depth: 2 });
+    nav.handlePopState({ vq: 1, view: 'path', characterId: 'jonas', depth: 1 });
+    nav.handlePopState({ vq: 1, view: 'play', characterId: 'jonas', stationId: 'jonas-02', depth: 2 });
+    expect(log).toEqual([
+      'showPlay(jonas,jonas-01)',
+      'showPath(jonas)',
+      'showPlay(jonas,jonas-01,Platzhalter)',
+      'showPath(jonas)',
+    ]);
+    expect(nav.route).toEqual(PATH);
+
+    flags.preview = false;
+    try {
+      log.length = 0;
+      nav.handlePopState({ vq: 1, view: 'play', characterId: 'jonas', stationId: 'jonas-01', placeholder: true, depth: 2 });
+      expect(log).toEqual([]);
+      expect(nav.route).toEqual(PATH);
+    } finally {
+      flags.preview = true;
+    }
+  });
+
+  it.each([
+    [2, { vq: 1, view: 'play', characterId: 'jonas', stationId: 'jonas-01', depth: 2 }],
+    [3, { vq: 1, view: 'card', characterId: 'jonas', cardId: 'whey-is-milk', depth: 3 }],
+  ])('Start-Bereinigung bei depth %i ergibt go(-%i)', (depth, state) => {
+    const { history, nav } = setup(state);
+    nav.init();
+    expect(history.calls).toEqual([`go(-${depth})`]);
+    expect(nav.ready).toBe(false);
   });
 });
 
