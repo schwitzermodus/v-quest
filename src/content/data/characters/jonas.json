@@ -1,0 +1,10 @@
+{
+  "id": "jonas",
+  "stage": 3,
+  "nameKey": "characters.jonas.name",
+  "stageNameKey": "stages.transition",
+  "descriptionKey": "characters.jonas.description",
+  "color": "#2E86AB",
+  "available": true,
+  "stations": ["jonas-01", "jonas-02", "jonas-03", "jonas-04", "jonas-05"]
+}

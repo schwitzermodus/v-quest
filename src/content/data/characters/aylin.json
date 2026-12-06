@@ -1,0 +1,10 @@
+{
+  "id": "aylin",
+  "stage": 4,
+  "nameKey": "characters.aylin.name",
+  "stageNameKey": "stages.newVegan",
+  "descriptionKey": "characters.aylin.description",
+  "color": "#A23B72",
+  "available": false,
+  "stations": []
+}

@@ -1,0 +1,7 @@
+{
+  "id": "jonas-04",
+  "titleKey": "levels.jonas-04.title",
+  "mechanic": "dialogue",
+  "area": "social",
+  "affectedLifeValues": ["relationships", "serenity"]
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schwitzermodus.github.io/v-quest/schemas/knowledge-card.schema.json",
+  "title": "Wissenskarte",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "topic", "titleKey", "textKey", "source"],
+  "properties": {
+    "id": { "$ref": "#/$defs/id" },
+    "topic": { "enum": ["product", "nutrition", "environment", "animals", "practice"] },
+    "titleKey": { "$ref": "#/$defs/textKey" },
+    "textKey": { "$ref": "#/$defs/textKey" },
+    "source": { "$ref": "source.schema.json" }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "textKey": { "type": "string", "pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*$" }
+  }
+}

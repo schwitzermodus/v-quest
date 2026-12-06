@@ -1,0 +1,7 @@
+{
+  "id": "jonas-03",
+  "titleKey": "levels.jonas-03.title",
+  "mechanic": "puzzle",
+  "area": "shopping-cooking",
+  "affectedLifeValues": ["relationships", "budget"]
+}

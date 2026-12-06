@@ -1,0 +1,49 @@
+{
+  "stages": { "test": "Teststufe" },
+  "characters": {
+    "testfigur": { "name": "Testfigur", "description": "Platzhalter für eine Kurzbeschreibung" }
+  },
+  "levels": {
+    "test-01": { "title": "Testlevel Eins" },
+    "test-02": { "title": "Testlevel Zwei" }
+  },
+  "cards": {
+    "beispielkarte": {
+      "title": "Beispielkarte",
+      "text": "Platzhaltertext für eine Wissenskarte. Er enthält absichtlich keine Aussage."
+    }
+  },
+  "dialogues": {
+    "beispieldialog": {
+      "speaker": "Beispielsprecher",
+      "round1": {
+        "prompt": "Platzhalter für einen Spruch",
+        "answer1": "Platzhalter für Antwort eins",
+        "answer2": "Platzhalter für Antwort zwei",
+        "answer3": "Platzhalter für Antwort drei",
+        "reaction1": "Platzhalter für eine Reaktion"
+      }
+    }
+  },
+  "quizzes": {
+    "beispielquiz": {
+      "title": "Beispielquiz",
+      "q1": {
+        "prompt": "Platzhalter für Frage eins",
+        "option1": "Option A",
+        "option2": "Option B",
+        "option3": "Option C"
+      },
+      "q2": { "prompt": "Platzhalter für Frage zwei" },
+      "q3": {
+        "prompt": "Platzhalter für Frage drei",
+        "left1": "Links A",
+        "right1": "Rechts A",
+        "left2": "Links B",
+        "right2": "Rechts B"
+      },
+      "q4": { "prompt": "Platzhalter für Frage vier" },
+      "q5": { "prompt": "Platzhalter für Frage fünf", "option1": "Option A", "option2": "Option B" }
+    }
+  }
+}

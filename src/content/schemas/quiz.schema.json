@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schwitzermodus.github.io/v-quest/schemas/quiz.schema.json",
+  "title": "Quiz",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "titleKey", "questions"],
+  "properties": {
+    "id": { "$ref": "#/$defs/id" },
+    "titleKey": { "$ref": "#/$defs/textKey" },
+    "questions": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": { "$ref": "#/$defs/question" }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "textKey": { "type": "string", "pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*$" },
+    "question": {
+      "type": "object",
+      "discriminator": { "propertyName": "format" },
+      "oneOf": [
+        { "$ref": "#/$defs/multipleChoice" },
+        { "$ref": "#/$defs/trueFalse" },
+        { "$ref": "#/$defs/matching" }
+      ]
+    },
+    "multipleChoice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "promptKey", "optionKeys", "correctIndex", "source"],
+      "properties": {
+        "format": { "const": "multiple-choice" },
+        "promptKey": { "$ref": "#/$defs/textKey" },
+        "optionKeys": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/textKey" }
+        },
+        "correctIndex": { "type": "integer", "minimum": 0 },
+        "cardId": { "$ref": "#/$defs/id" },
+        "source": { "$ref": "source.schema.json" }
+      }
+    },
+    "trueFalse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "promptKey", "correct", "source"],
+      "properties": {
+        "format": { "const": "true-false" },
+        "promptKey": { "$ref": "#/$defs/textKey" },
+        "correct": { "type": "boolean" },
+        "cardId": { "$ref": "#/$defs/id" },
+        "source": { "$ref": "source.schema.json" }
+      }
+    },
+    "matching": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "promptKey", "pairs", "source"],
+      "properties": {
+        "format": { "const": "matching" },
+        "promptKey": { "$ref": "#/$defs/textKey" },
+        "pairs": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["leftKey", "rightKey"],
+            "properties": {
+              "leftKey": { "$ref": "#/$defs/textKey" },
+              "rightKey": { "$ref": "#/$defs/textKey" }
+            }
+          }
+        },
+        "cardId": { "$ref": "#/$defs/id" },
+        "source": { "$ref": "source.schema.json" }
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "beispielkarte",
+  "topic": "product",
+  "titleKey": "cards.beispielkarte.title",
+  "textKey": "cards.beispielkarte.text",
+  "source": {
+    "url": "https://example.org/quelle",
+    "title": "Beispielquelle (nur Testdaten)",
+    "accessed": "2026-12-06"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "id": "tom",
+  "stage": 1,
+  "nameKey": "characters.tom.name",
+  "stageNameKey": "stages.omnivore",
+  "descriptionKey": "characters.tom.description",
+  "color": "#E4572E",
+  "available": false,
+  "stations": []
+}

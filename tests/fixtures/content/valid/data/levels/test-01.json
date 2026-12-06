@@ -1,0 +1,7 @@
+{
+  "id": "test-01",
+  "titleKey": "levels.test-01.title",
+  "mechanic": "dialogue",
+  "area": "social",
+  "affectedLifeValues": ["relationships", "serenity"]
+}

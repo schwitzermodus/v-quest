@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schwitzermodus.github.io/v-quest/schemas/character.schema.json",
+  "title": "Figur",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "stage", "nameKey", "stageNameKey", "descriptionKey", "color", "available", "stations"],
+  "properties": {
+    "id": { "$ref": "#/$defs/id" },
+    "stage": { "type": "integer", "minimum": 1, "maximum": 5 },
+    "nameKey": { "$ref": "#/$defs/textKey" },
+    "stageNameKey": { "$ref": "#/$defs/textKey" },
+    "descriptionKey": { "$ref": "#/$defs/textKey" },
+    "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+    "available": { "type": "boolean" },
+    "stations": {
+      "description": "Geordneter Level-Pfad: IDs der Level-Dateien.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/id" }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "textKey": { "type": "string", "pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*$" }
+  }
+}

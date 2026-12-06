@@ -1,0 +1,10 @@
+{
+  "id": "testfigur",
+  "stage": 3,
+  "nameKey": "characters.testfigur.name",
+  "stageNameKey": "stages.test",
+  "descriptionKey": "characters.testfigur.description",
+  "color": "#123456",
+  "available": true,
+  "stations": ["test-01", "test-02"]
+}

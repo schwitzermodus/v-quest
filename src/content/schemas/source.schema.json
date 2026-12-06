@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schwitzermodus.github.io/v-quest/schemas/source.schema.json",
+  "title": "Quelle",
+  "description": "Quellenangabe für Wissenskarten und Quizfragen. Titel ist der Originaltitel, kein Spieltext.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["url", "title", "accessed"],
+  "properties": {
+    "url": { "type": "string", "format": "uri", "pattern": "^https://" },
+    "title": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "accessed": { "type": "string", "format": "date" }
+  }
+}
