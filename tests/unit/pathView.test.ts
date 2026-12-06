@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { getLevel, getPathStationIds } from '../../src/content';
+import type { StationStars } from '../../src/core';
+import { buildPathView } from '../../src/ui/pathView';
+
+const JONAS = getPathStationIds('jonas');
+
+function view(stars: StationStars) {
+  return buildPathView(stars, JONAS, getLevel);
+}
+
+describe('buildPathView mit Jonas’ echten Stationen', () => {
+  it('Neuer Spielstand: Station 1 offen mit 0, 2–5 gesperrt, nächste ist Station 1', () => {
+    const path = view({});
+    expect(path.stations.map((s) => [s.id, s.state, s.stars])).toEqual([
+      ['jonas-01', 'open', 0],
+      ['jonas-02', 'locked', null],
+      ['jonas-03', 'locked', null],
+      ['jonas-04', 'locked', null],
+      ['jonas-05', 'locked', null],
+    ]);
+    expect(path.stations.filter((s) => s.next).map((s) => s.id)).toEqual(['jonas-01']);
+    expect(path.nextStationId).toBe('jonas-01');
+    expect(path.stations.map((s) => s.number)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('Gespielte Stationen: 2/0 → 1 und 2 offen, 3–5 gesperrt, nächste ist Station 2', () => {
+    const path = view({ 'jonas-01': 2, 'jonas-02': 0 });
+    expect(path.stations.map((s) => [s.id, s.state, s.stars])).toEqual([
+      ['jonas-01', 'open', 2],
+      ['jonas-02', 'open', 0],
+      ['jonas-03', 'locked', null],
+      ['jonas-04', 'locked', null],
+      ['jonas-05', 'locked', null],
+    ]);
+    expect(path.stations.filter((s) => s.next).map((s) => s.id)).toEqual(['jonas-02']);
+    expect(path.nextStationId).toBe('jonas-02');
+  });
+
+  it('Alle Stationen bestanden: alle offen mit 3, keine hervorgehoben', () => {
+    const all = Object.fromEntries(JONAS.map((id) => [id, 3 as const]));
+    const path = view(all);
+    expect(path.stations.every((s) => s.state === 'open' && s.stars === 3)).toBe(true);
+    expect(path.stations.some((s) => s.next)).toBe(false);
+    expect(path.nextStationId).toBeNull();
+    expect(path.totalStars).toBe(15);
+  });
+
+  it('Sternesumme: 2 von 15 und 0 von 15', () => {
+    expect(view({ 'jonas-01': 2, 'jonas-02': 0 })).toMatchObject({ totalStars: 2, maxStars: 15 });
+    expect(view({})).toMatchObject({ totalStars: 0, maxStars: 15 });
+  });
+
+  it('Sterne an Stationen außerhalb des Pfads zählen nicht zur Summe', () => {
+    expect(view({ 'jonas-01': 1, 'mia-01': 3 }).totalStars).toBe(1);
+  });
+
+  it('nur jonas-05 ist eine Quiz-Station', () => {
+    const path = view({});
+    expect(path.stations.filter((s) => s.kind === 'quiz').map((s) => s.id)).toEqual(['jonas-05']);
+    expect(path.stations.find((s) => s.id === 'jonas-01')).toMatchObject({
+      kind: 'minigame',
+      mechanic: 'reaction',
+      titleKey: 'levels.jonas-01.title',
+      affectedLifeValues: ['budget', 'serenity'],
+    });
+  });
+
+  it('Station mit 0 Sternen nach bestandener Vorgängerin bleibt nächste, auch wenn später gespielt wurde', () => {
+    const path = view({ 'jonas-01': 1, 'jonas-02': 0 });
+    expect(path.nextStationId).toBe('jonas-02');
+    expect(path.stations.find((s) => s.id === 'jonas-03')?.state).toBe('locked');
+  });
+});

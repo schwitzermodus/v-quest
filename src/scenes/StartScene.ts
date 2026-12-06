@@ -1,65 +1,183 @@
 import Phaser from 'phaser';
-import { COLORS, FONT_FAMILY, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, SWITCH_DELAY_MS } from '../config';
+import { getCharacters, type CharacterData } from '../content';
 import { t } from '../i18n';
-import { publishTestState } from '../testHook';
-import { createTapBounce } from '../ui/tapBounce';
+import { publishTestState, resetSceneTestState } from '../testHook';
+import { Hint } from '../ui/hint';
+import { navigationLock } from '../ui/navigation';
+import { addPreviewStrip, SceneUi } from '../ui/sceneUi';
+import { makeTappable } from '../ui/tapTarget';
+import type { GameContext } from './context';
 
+const CARD_WIDTH = 640;
+const CARD_GAP = 8;
+const CARDS_BOTTOM = 1270;
+const CARD_RADIUS = 28;
+const AVATAR_RADIUS = 44;
+/** Textspalte ab Kartenrand + 130, Breite 496 (design.md, Entscheidung 4). */
+const COLUMN_OFFSET = 130;
+const COLUMN_WIDTH = 496;
+const ROW1_HEIGHT = 48;
+const BADGE_PADDING_X = 18;
+const UNAVAILABLE_ALPHA = 0.55;
+
+function hexColor(value: string): number {
+  return Number.parseInt(value.replace('#', ''), 16);
+}
+
+/** Stufenwahl: alle fünf Figuren als Karten, Jonas spielbar, die übrigen „Bald verfügbar“. */
 export class StartScene extends Phaser.Scene {
-  constructor() {
+  private readonly context: GameContext;
+  private ui!: SceneUi;
+  private hint!: Hint;
+  private characters: Array<{ id: string; available: boolean; badge: string }> = [];
+
+  constructor(context: GameContext) {
     super('start');
+    this.context = context;
   }
 
   create(): void {
+    const { preview, session } = this.context;
+    resetSceneTestState({ scene: 'start', preview, save: session.state });
+    this.ui = new SceneUi(this);
+    this.characters = [];
+    const top = addPreviewStrip(this.ui, preview);
     const cx = GAME_WIDTH / 2;
 
     // Freundliche runde Deko-Kreise im Hintergrund
-    this.add.circle(120, 220, 140, 0xffd166, 0.45);
-    this.add.circle(640, 420, 110, 0x8ecae6, 0.45);
-    this.add.circle(90, 1100, 160, 0xb5e48c, 0.5);
-    this.add.circle(660, 1180, 120, 0xffadad, 0.45);
+    this.add.circle(110, top + 120, 120, 0xffd166, 0.4);
+    this.add.circle(650, top + 210, 90, 0x8ecae6, 0.4);
 
-    const title = this.add
-      .text(cx, GAME_HEIGHT * 0.38, t('start.title'), {
-        fontFamily: FONT_FAMILY,
-        fontSize: '120px',
+    const title = this.ui
+      .addText(null, cx, top + 70, t('start.title'), 'screen', {
+        fontSize: '80px',
         fontStyle: 'bold',
         color: COLORS.primaryText,
       })
       .setOrigin(0.5);
-
-    const subtitle = this.add
-      .text(cx, GAME_HEIGHT * 0.5, t('start.subtitle'), {
-        fontFamily: FONT_FAMILY,
-        fontSize: '38px',
-        color: COLORS.text,
+    const subtitle = this.ui
+      .addText(null, cx, Math.max(top + 122, title.y + title.height / 2 + 6), t('start.subtitle'), 'screen', {
         align: 'center',
-        wordWrap: { width: GAME_WIDTH - 120 },
+        wordWrap: { width: CARD_WIDTH, useAdvancedWrap: true },
       })
-      .setOrigin(0.5);
-
-    const badge = this.add.graphics();
-    const badgeW = 420;
-    const badgeH = 96;
-    const badgeY = GAME_HEIGHT * 0.66;
-    badge.fillStyle(COLORS.primary, 1);
-    badge.fillRoundedRect(cx - badgeW / 2, badgeY - badgeH / 2, badgeW, badgeH, badgeH / 2);
-
-    const comingSoon = this.add
-      .text(cx, badgeY, t('start.comingSoon'), {
-        fontFamily: FONT_FAMILY,
-        fontSize: '40px',
+      .setOrigin(0.5, 0);
+    const prompt = this.ui
+      .addText(null, cx, 0, t('stageSelect.prompt'), 'screen', {
         fontStyle: 'bold',
-        color: '#ffffff',
+        align: 'center',
+        wordWrap: { width: CARD_WIDTH, useAdvancedWrap: true },
+      })
+      .setOrigin(0.5, 0);
+    prompt.y = Math.max(top + 228 - prompt.height / 2, subtitle.y + subtitle.height + 10);
+    this.ui.setContainer('screen', { x: 0, y: 0, width: GAME_WIDTH, height: GAME_HEIGHT });
+
+    const cardsTop = Math.max(top + 262, prompt.y + prompt.height + 12);
+    const characters = getCharacters();
+    const cardHeight = (CARDS_BOTTOM - cardsTop - (characters.length - 1) * CARD_GAP) / characters.length;
+    characters.forEach((character, index) => {
+      this.buildCard(character, cardsTop + index * (cardHeight + CARD_GAP) + cardHeight / 2, cardHeight);
+    });
+
+    this.hint = new Hint(this.ui, () => this.publish());
+    const hideHint = (): void => this.hint.hide();
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, hideHint);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.off(Phaser.Input.Events.POINTER_DOWN, hideHint));
+
+    this.publish();
+  }
+
+  private buildCard(character: CharacterData, centerY: number, height: number): void {
+    const id = `character:${character.id}`;
+    const color = hexColor(character.color);
+    const left = -CARD_WIDTH / 2;
+    const card = this.add.container(GAME_WIDTH / 2, centerY);
+
+    const bg = this.add.graphics();
+    bg.fillStyle(COLORS.card, 1);
+    bg.fillRoundedRect(left, -height / 2, CARD_WIDTH, height, CARD_RADIUS);
+    bg.lineStyle(character.available ? 6 : 3, character.available ? color : COLORS.cardMutedBorder, 1);
+    bg.strokeRoundedRect(left, -height / 2, CARD_WIDTH, height, CARD_RADIUS);
+    card.add(bg);
+
+    const name = t(character.nameKey);
+    const avatar = this.add.graphics();
+    avatar.fillStyle(color, 1);
+    avatar.fillCircle(left + 20 + AVATAR_RADIUS, 0, AVATAR_RADIUS);
+    card.add(avatar);
+    this.ui
+      .addText(card, left + 20 + AVATAR_RADIUS, 0, name.charAt(0), id, {
+        fontSize: '44px',
+        fontStyle: 'bold',
+        color: COLORS.whiteText,
       })
       .setOrigin(0.5);
 
-    // Kleines Lebenszeichen auf Tippen/Klicken: Titel hüpft, auch bei schnellem Tippen
-    const bounceTitle = createTapBounce(title, (config) => this.tweens.add(config));
-    this.input.on('pointerdown', bounceTitle);
+    const columnX = left + COLUMN_OFFSET;
+    const columnRight = columnX + COLUMN_WIDTH;
+    const nameText = this.ui
+      .addText(card, columnX, 0, name, id, { fontSize: '40px', fontStyle: 'bold' })
+      .setOrigin(0, 0.5);
 
-    publishTestState({
-      scene: 'start',
-      texts: [title.text, subtitle.text, comingSoon.text],
+    const badgeLabel = t(character.available ? 'stageSelect.play' : 'stageSelect.comingSoon');
+    const badgeText = this.ui
+      .addText(card, 0, 0, badgeLabel, id, {
+        fontStyle: character.available ? 'bold' : 'normal',
+        color: character.available ? COLORS.whiteText : COLORS.text,
+      })
+      .setOrigin(0.5);
+    const badgeWidth = badgeText.width + 2 * BADGE_PADDING_X;
+    const badge = this.add.graphics();
+    badge.fillStyle(character.available ? color : COLORS.starEmpty, 1);
+    badge.fillRoundedRect(-badgeWidth / 2, -ROW1_HEIGHT / 2, badgeWidth, ROW1_HEIGHT, ROW1_HEIGHT / 2);
+    card.addAt(badge, card.getIndex(badgeText));
+
+    const stage = this.ui.addText(
+      card,
+      columnX,
+      0,
+      t('stageSelect.stage', { stage: character.stage, stageName: t(character.stageNameKey) }),
+      id,
+      { color: COLORS.primaryText },
+    );
+    const description = this.ui.addText(card, columnX, 0, t(character.descriptionKey), id, {
+      color: COLORS.textMuted,
+      wordWrap: { width: COLUMN_WIDTH, useAdvancedWrap: true },
     });
+
+    // Inhalt senkrecht zentrieren: Zeile 1 (Name + Plakette), Stufe, Kurzbeschreibung
+    const blockHeight = ROW1_HEIGHT + 4 + stage.height + description.height;
+    const row1Y = -blockHeight / 2 + ROW1_HEIGHT / 2;
+    nameText.y = row1Y;
+    badgeText.setPosition(columnRight - badgeWidth / 2, row1Y);
+    badge.setPosition(badgeText.x, row1Y);
+    stage.y = row1Y + ROW1_HEIGHT / 2 + 4;
+    description.y = stage.y + stage.height;
+
+    if (!character.available) card.setAlpha(UNAVAILABLE_ALPHA);
+    this.ui.setContainer(id, { x: GAME_WIDTH / 2 + left, y: centerY - height / 2, width: CARD_WIDTH, height });
+
+    const { navigation } = this.context;
+    makeTappable(this.ui, card, {
+      id,
+      width: CARD_WIDTH,
+      height,
+      peakFactor: 1.04,
+      lock: character.available ? navigationLock(navigation) : undefined,
+      onTap: () => {
+        if (character.available) {
+          // Verlaufseintrag synchron im Tipp, sichtbarer Wechsel verzögert
+          navigation.open({ view: 'path', characterId: character.id }, SWITCH_DELAY_MS);
+        } else {
+          this.hint.show(t('stageSelect.comingSoonHint', { name }));
+        }
+      },
+    });
+    this.characters.push({ id: character.id, available: character.available, badge: badgeLabel });
+  }
+
+  private publish(): void {
+    this.ui.publish({ characters: this.characters, hint: this.hint.text });
+    publishTestState({ save: this.context.session.state });
   }
 }

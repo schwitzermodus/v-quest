@@ -76,7 +76,44 @@ describe('createBrowserSession', () => {
   });
 
   it('die Modul-Instanz entsteht auch ohne Browser ohne Ausnahme', async () => {
-    const { session } = await loadModule();
+    const { session, previewMode } = await loadModule();
     expect(session.state).toBeDefined();
+    expect(previewMode).toBe(false);
+  });
+
+  it('Vorschau-Sitzung ruft den Speicher-Getter nie auf und speichert nach bookResult nichts', async () => {
+    const { createBrowserSession } = await loadModule();
+    let getterCalls = 0;
+    const session = createBrowserSession(
+      () => {
+        getterCalls += 1;
+        throw new Error('Speicher darf in der Vorschau nicht angefasst werden');
+      },
+      { preview: true },
+    );
+
+    expect(session.state).toEqual(createInitialState());
+    const result = session.bookResult({ characterId: 'jonas', path: ['jonas-01'], stationId: 'jonas-01', stars: 1 });
+    expect(result).toMatchObject({ ok: true });
+    expect(session.getCharacter('jonas').stars['jonas-01']).toBe(1);
+    expect(getterCalls).toBe(0);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('Vorschau-Sitzung mit funktionierendem Speicher lässt ihn unberührt', async () => {
+    const { createBrowserSession } = await loadModule();
+    const storage = new FakeStorage();
+    let getterCalls = 0;
+    const session = createBrowserSession(
+      () => {
+        getterCalls += 1;
+        return storage;
+      },
+      { preview: true },
+    );
+    session.bookResult({ characterId: 'jonas', path: ['jonas-01'], stationId: 'jonas-01', stars: 3 });
+    expect(getterCalls).toBe(0);
+    expect(storage.setCalls).toBe(0);
+    expect(storage.items.size).toBe(0);
   });
 });

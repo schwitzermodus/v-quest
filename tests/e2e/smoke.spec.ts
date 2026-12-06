@@ -21,7 +21,8 @@ test('Startszene lädt fehlerfrei und passt in den Viewport', async ({ page }) =
   // Startszene meldet ihre Texte, und die stammen aus de.json
   await page.waitForFunction(() => window.__VQUEST__?.scene === 'start', null, { timeout: 5_000 });
   const state = await page.evaluate(() => window.__VQUEST__);
-  expect(state?.texts).toEqual([de.start.title, de.start.subtitle, de.start.comingSoon]);
+  expect(state?.texts).toEqual(expect.arrayContaining([de.start.title, de.start.subtitle, de.stageSelect.prompt]));
+  expect(state?.texts).toEqual(expect.arrayContaining(Object.values(de.characters).map((c) => c.name)));
 
   // Canvas sichtbar, unverzerrt (9:16) und vollständig im Viewport
   const canvas = page.locator('canvas');
