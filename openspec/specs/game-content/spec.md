@@ -1,0 +1,74 @@
+# game-content Specification
+
+## Purpose
+
+Figuren und Level des Spiels liegen als geprüfte Datensätze vor, die das Spiel ohne Phaser abfragen kann. So entsteht ein neues Level durch einen neuen Datensatz statt durch neuen Code.
+
+## Requirements
+
+### Requirement: Fünf Figuren, eine je Stufe
+Das Spiel SHALL genau fünf Figuren kennen, je eine für die Stufen 1 bis 5: Tom (1, Allesesser), Mia (2, Vegetarier), Jonas (3, Im Umstieg), Aylin (4, Frisch vegan) und Helga (5, Langjährig vegan). Jede Figur MUST Name, Stufenbezeichnung und Kurzbeschreibung aus `locales/de.json` sowie eine eigene Farbe haben. Die Figurenliste SHALL nach Stufe aufsteigend geordnet sein.
+
+#### Scenario: Alle Figuren abfragen
+- **WHEN** das Spiel die Figurenliste abfragt
+- **THEN** erhält es Tom, Mia, Jonas, Aylin und Helga in dieser Reihenfolge mit den Stufen 1 bis 5
+
+#### Scenario: Texte einer Figur
+- **WHEN** Name, Stufenbezeichnung und Kurzbeschreibung von Jonas über ihre Schlüssel aus `locales/de.json` geladen werden
+- **THEN** lauten sie „Jonas“, „Im Umstieg“ und „31, IT-Berater, plant alles in Listen“
+
+#### Scenario: Unterscheidbare Farben
+- **WHEN** die Farben aller fünf Figuren verglichen werden
+- **THEN** ist jede Farbe ein Hex-Wert der Form `#RRGGBB` und keine zwei Figuren haben dieselbe Farbe
+
+### Requirement: Verfügbarkeit im MVP
+Jede Figur SHALL als verfügbar oder nicht verfügbar gekennzeichnet sein. Im MVP MUST genau Jonas verfügbar sein; die übrigen vier Figuren sind sichtbar, aber nicht verfügbar.
+
+#### Scenario: Nur Jonas verfügbar
+- **WHEN** das Spiel die Verfügbarkeit aller Figuren abfragt
+- **THEN** ist Jonas verfügbar und Tom, Mia, Aylin und Helga sind nicht verfügbar
+
+### Requirement: Level-Pfad von Jonas
+Jonas SHALL einen Level-Pfad mit den fünf Stationen des MVP aus `docs/game-design.md` haben, in der dort genannten Reihenfolge. Jede Station MUST als Level abfragbar sein, mit Titel aus `locales/de.json`, Mechanik, Lebensbereich und betroffenen Lebenswerten.
+
+#### Scenario: Stationen in Reihenfolge
+- **WHEN** das Spiel die Stationen von Jonas’ Pfad abfragt
+- **THEN** erhält es `jonas-01`, `jonas-02`, `jonas-03`, `jonas-04`, `jonas-05` in dieser Reihenfolge
+
+#### Scenario: Daten der Stationen
+- **WHEN** das Spiel die Level `jonas-01` bis `jonas-04` abfragt
+- **THEN** haben sie diese Titel, Mechaniken, Lebensbereiche und betroffenen Lebenswerte:
+  - `jonas-01` „Der große Wocheneinkauf“: Reaktion & Geschick, Einkaufen & Kochen, Budget und Gelassenheit
+  - `jonas-02` „Das Kleingedruckte“: Such- & Wimmelbild, Einkaufen & Kochen, Gelassenheit
+  - `jonas-03` „Kuchen ohne Ei“: Puzzle & Kombinieren, Einkaufen & Kochen, Beziehungen und Budget
+  - `jonas-04` „Sonntagsessen bei Mias Eltern“: Dialog-Duell, Soziales Umfeld, Beziehungen und Gelassenheit
+
+#### Scenario: Quiz-Station
+- **WHEN** das Spiel das Level `jonas-05` abfragt
+- **THEN** hat es den Titel „Die erste Woche“, die Mechanik Quiz, keinen Lebensbereich und keine betroffenen Lebenswerte
+
+#### Scenario: Figur ohne Pfad
+- **WHEN** das Spiel die Stationen von Mias Pfad abfragt
+- **THEN** erhält es eine leere Liste
+
+#### Scenario: Unbekanntes Level
+- **WHEN** das Spiel ein Level mit einer ID abfragt, zu der es keinen Datensatz gibt
+- **THEN** erhält es „nicht vorhanden“ statt eines Fehlers
+
+### Requirement: Pfad passt zum Spielkern
+Die Stationsliste eines Pfads SHALL unverändert als Level-Pfad zum Verbuchen von Ergebnissen im Spielkern verwendbar sein.
+
+#### Scenario: Freischaltung mit echten Daten
+- **WHEN** für Jonas mit seiner Stationsliste ein Ergebnis von 1 Stern an `jonas-01` verbucht wird
+- **THEN** ist `jonas-02` offen und `jonas-03` gesperrt
+
+### Requirement: Neuer Datensatz ohne Code
+Das Spiel SHALL genau die Figuren und Level abfragbar machen, deren Dateien in den Datenordnern liegen, ohne eine handgepflegte Liste im Code. Eine neue gültige Datei MUST damit nach dem nächsten Build abfragbar sein, ohne dass Code geändert wird.
+
+#### Scenario: Level-Ordner bestimmt die Level
+- **WHEN** der Level-Ordner N gültige Level-Dateien enthält
+- **THEN** liefert der Spielzugriff genau diese N Level mit den IDs der Dateinamen, nicht mehr und nicht weniger
+
+#### Scenario: Figuren-Ordner bestimmt die Figuren
+- **WHEN** der Figuren-Ordner N gültige Figuren-Dateien enthält
+- **THEN** liefert der Spielzugriff genau diese N Figuren mit den IDs der Dateinamen

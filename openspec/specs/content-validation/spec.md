@@ -1,0 +1,206 @@
+# content-validation Specification
+
+## Purpose
+
+Alle Inhalte (Figuren, Level, Dialoge, Wissenskarten, Quiz) folgen einem festen, maschinell geprüften Format. Die Prüfung findet Formfehler, kaputte Verweise, fehlende Texte und fehlende Quellen, bevor ein Stand live geht.
+
+## Requirements
+
+### Requirement: Schema je Inhaltstyp
+Für Figuren, Level, Dialoge, Wissenskarten und Quiz SHALL es je ein JSON-Schema geben. Jede Inhaltsdatei MUST gegen das Schema ihres Datenordners geprüft werden. Fehlende Pflichtfelder, falsche Typen, Werte außerhalb erlaubter Listen und unbekannte Felder MUST als Fehler gemeldet werden, mit Datei und betroffenem Feld.
+
+#### Scenario: Gültige Daten
+- **WHEN** alle Inhaltsdateien ihrem Schema entsprechen und alle weiteren Prüfungen bestehen
+- **THEN** meldet die Inhaltsprüfung keinen Fehler
+
+#### Scenario: Pflichtfeld fehlt
+- **WHEN** in der Datei des Levels `jonas-02` das Feld für die Mechanik fehlt
+- **THEN** meldet die Inhaltsprüfung einen Fehler mit dieser Datei und dem fehlenden Feld
+
+#### Scenario: Unbekanntes Feld
+- **WHEN** eine Figurendatei ein Feld enthält, das im Schema nicht vorkommt, etwa einen Tippfehler im Feldnamen
+- **THEN** meldet die Inhaltsprüfung einen Fehler mit Datei und Feldname
+
+#### Scenario: Unbekannte Mechanik
+- **WHEN** ein Level eine Mechanik angibt, die nicht zu Reaktion & Geschick, Puzzle & Kombinieren, Dialog-Duell, Such- & Wimmelbild oder Quiz gehört
+- **THEN** meldet die Inhaltsprüfung einen Fehler
+
+### Requirement: Lebensbereich und Lebenswerte je Level
+Ein Level mit einer Minispiel-Mechanik MUST genau einen der Lebensbereiche Einkaufen & Kochen, Soziales Umfeld, Unterwegs oder Gesellschaft & Konsum angeben. Eine Quiz-Station MUST NOT einen Lebensbereich angeben. Betroffene Lebenswerte MUST aus Beziehungen, Budget und Gelassenheit stammen und dürfen sich nicht wiederholen.
+
+#### Scenario: Minispiel ohne Lebensbereich
+- **WHEN** ein Level mit der Mechanik Dialog-Duell keinen Lebensbereich angibt
+- **THEN** meldet die Inhaltsprüfung einen Fehler
+
+#### Scenario: Quiz mit Lebensbereich
+- **WHEN** ein Level mit der Mechanik Quiz einen Lebensbereich angibt
+- **THEN** meldet die Inhaltsprüfung einen Fehler
+
+#### Scenario: Unbekannter Lebenswert
+- **WHEN** ein Level als betroffenen Lebenswert „Glück“ angibt oder Budget zweimal nennt
+- **THEN** meldet die Inhaltsprüfung einen Fehler
+
+### Requirement: Dateien und IDs
+Jede Inhaltsdatei SHALL gültiges JSON in einem bekannten Typordner sein, und ihr Dateiname ohne Endung MUST der ID des Datensatzes entsprechen. Jede andere Datei unterhalb des Inhaltsordners MUST ein Fehler sein, auch direkt im Inhaltsordner. IDs MUST aus Kleinbuchstaben, Ziffern und einzelnen Bindestrichen bestehen.
+
+#### Scenario: Datei direkt im Inhaltsordner
+- **WHEN** eine Datei wie `b12.json` direkt im Inhaltsordner liegt statt in einem Typordner
+- **THEN** meldet die Inhaltsprüfung einen Fehler mit dieser Datei
+
+#### Scenario: Kaputtes JSON
+- **WHEN** eine Inhaltsdatei kein gültiges JSON enthält
+- **THEN** meldet die Inhaltsprüfung einen Fehler mit dieser Datei
+
+#### Scenario: Dateiname passt nicht zur ID
+- **WHEN** die Datei `jonas-03.json` einen Datensatz mit der ID `jonas-3` enthält
+- **THEN** meldet die Inhaltsprüfung einen Fehler mit dieser Datei
+
+#### Scenario: Unbekannter Ordner
+- **WHEN** im Inhaltsordner eine Datei in einem Ordner liegt, für den es kein Schema gibt
+- **THEN** meldet die Inhaltsprüfung einen Fehler mit dieser Datei
+
+### Requirement: Fehlende Daten schlagen fehl
+Die Inhaltsprüfung MUST fehlschlagen, wenn der Inhaltsordner nicht existiert. Die Prüfung der Spieldaten MUST zusätzlich fehlschlagen, wenn sie weniger als fünf Figuren oder weniger als fünf Level findet, damit ein falscher Pfad nie als „keine Fehler“ durchgeht.
+
+#### Scenario: Inhaltsordner fehlt
+- **WHEN** die Inhaltsprüfung auf einen Ordner zeigt, der nicht existiert
+- **THEN** meldet sie einen Fehler mit dem Ordnerpfad statt einer leeren Fehlerliste
+
+#### Scenario: Zu wenige Spieldaten
+- **WHEN** die Prüfung der Spieldaten nur vier Figuren oder keine Level findet
+- **THEN** schlägt sie fehl und nennt die gefundene Anzahl
+
+### Requirement: Quellenpflicht
+Jede Wissenskarte und jede Quizfrage MUST eine Quelle mit `url`, `title` und `accessed` haben. `url` MUST eine `https`-Adresse sein, `title` MUST nicht leer sein und `accessed` MUST ein gültiges Datum im Format JJJJ-MM-TT sein.
+
+#### Scenario: Karte ohne Quelle
+- **WHEN** eine Wissenskarte kein Feld `source` hat
+- **THEN** meldet die Inhaltsprüfung einen Fehler mit der Datei der Karte
+
+#### Scenario: Quizfrage ohne Quelle
+- **WHEN** die dritte Frage eines Quiz kein Feld `source` hat
+- **THEN** meldet die Inhaltsprüfung einen Fehler mit der Datei des Quiz und der betroffenen Frage
+
+#### Scenario: Unvollständige Quelle
+- **WHEN** die Quelle einer Wissenskarte kein Abrufdatum hat oder einen leeren Titel
+- **THEN** meldet die Inhaltsprüfung einen Fehler
+
+#### Scenario: Falsches Datumsformat
+- **WHEN** das Abrufdatum einer Quelle `05.12.2026` oder `2026-02-30` lautet
+- **THEN** meldet die Inhaltsprüfung einen Fehler
+
+#### Scenario: Keine https-Adresse
+- **WHEN** die Quell-URL `http://example.org` lautet oder keine Adresse ist
+- **THEN** meldet die Inhaltsprüfung einen Fehler
+
+#### Scenario: Vollständige Quelle
+- **WHEN** eine Wissenskarte eine Quelle mit `https`-Adresse, Titel und dem Abrufdatum `2026-12-06` hat
+- **THEN** meldet die Inhaltsprüfung für diese Karte keinen Fehler
+
+### Requirement: Plausible Quellen
+Das Abrufdatum einer Quelle MUST NOT nach dem Prüfdatum liegen (aktuelles Datum in Deutschland). In den Spieldaten MUST NOT eine Quelle auf eine reservierte Beispiel-Adresse zeigen: `example.org`, `example.com`, `example.net`, `localhost` oder deren Unterdomains. Testdaten dürfen Beispiel-Adressen verwenden.
+
+#### Scenario: Abrufdatum in der Zukunft
+- **WHEN** das Prüfdatum der 2026-12-06 ist und eine Quelle das Abrufdatum `2026-12-07` hat
+- **THEN** meldet die Inhaltsprüfung einen Fehler mit Datei und Abrufdatum
+
+#### Scenario: Abrufdatum am Prüftag
+- **WHEN** das Prüfdatum der 2026-12-06 ist und eine Quelle das Abrufdatum `2026-12-06` hat
+- **THEN** meldet die Inhaltsprüfung dazu keinen Fehler
+
+#### Scenario: Beispiel-Adresse in Spieldaten
+- **WHEN** eine Wissenskarte in den Spieldaten die Quelle `https://www.example.org/quelle` oder `https://localhost/quelle` hat
+- **THEN** meldet die Prüfung der Spieldaten einen Fehler mit der Datei der Karte
+
+#### Scenario: Beispiel-Adresse in Testdaten
+- **WHEN** eine Wissenskarte in den Testdaten die Quelle `https://example.org/quelle` hat
+- **THEN** meldet die Inhaltsprüfung der Testdaten dazu keinen Fehler
+
+### Requirement: Texte nur über Schlüssel
+Inhaltsdaten SHALL für Spielende sichtbare Texte nur als Schlüssel enthalten. Jeder verwendete Schlüssel MUST in `locales/de.json` als nicht leerer Text existieren. Ausgenommen sind die Angaben einer Quelle.
+
+#### Scenario: Schlüssel fehlt
+- **WHEN** ein Level auf einen Titel-Schlüssel verweist, der in `locales/de.json` fehlt
+- **THEN** meldet die Inhaltsprüfung einen Fehler mit der Datei und dem fehlenden Schlüssel
+
+#### Scenario: Schlüssel vorhanden
+- **WHEN** alle Schlüssel aller Inhaltsdateien in `locales/de.json` stehen
+- **THEN** meldet die Inhaltsprüfung dazu keinen Fehler
+
+### Requirement: Schemas erlauben keinen Freitext
+Jedes Textfeld in einem Inhaltsschema außerhalb der Quelle MUST entweder die ID sein, als Schlüssel gekennzeichnet sein (Feldname endet auf `Key` oder `Keys`) oder auf feste Werte, ein Muster oder ein Format eingeschränkt sein. Die automatischen Tests MUST jedes Schema darauf prüfen.
+
+#### Scenario: Freitextfeld im Schema
+- **WHEN** ein Schema ein Textfeld `label` ohne Einschränkung erlaubt
+- **THEN** schlagen die automatischen Tests fehl und nennen Schema und Feld
+
+#### Scenario: Eingeschränkte Felder
+- **WHEN** alle Textfelder der Schemas IDs, Schlüssel oder eingeschränkte Werte wie Mechanik, Farbe oder Abrufdatum sind
+- **THEN** besteht die Prüfung der Schemas
+
+### Requirement: Querverweise
+Verweise zwischen Inhalten MUST auf vorhandene Datensätze zeigen: Jede Station eines Pfads auf ein Level und jeder Kartenverweis in Dialogen und Quiz auf eine Wissenskarte. Eine Station MUST in einem Pfad höchstens einmal vorkommen, und jede Stufe von 1 bis 5 MUST höchstens einer Figur gehören.
+
+#### Scenario: Station ohne Level
+- **WHEN** Jonas’ Pfad die Station `jonas-09` enthält, für die es keine Level-Datei gibt
+- **THEN** meldet die Inhaltsprüfung einen Fehler mit der Datei von Jonas und der Station
+
+#### Scenario: Doppelte Station
+- **WHEN** ein Pfad dieselbe Station zweimal enthält
+- **THEN** meldet die Inhaltsprüfung einen Fehler
+
+#### Scenario: Unbekannte Wissenskarte
+- **WHEN** eine Dialog-Antwort auf eine Wissenskarte verweist, die es nicht gibt
+- **THEN** meldet die Inhaltsprüfung einen Fehler mit der Datei des Dialogs und der Karten-ID
+
+#### Scenario: Stufe doppelt vergeben
+- **WHEN** zwei Figuren dieselbe Stufe haben
+- **THEN** meldet die Inhaltsprüfung einen Fehler
+
+### Requirement: Verfügbare Figur hat einen Pfad
+Eine als verfügbar gekennzeichnete Figur MUST einen Pfad mit mindestens einer Station haben.
+
+#### Scenario: Verfügbar ohne Stationen
+- **WHEN** eine Figur als verfügbar gekennzeichnet ist und ihr Pfad leer ist
+- **THEN** meldet die Inhaltsprüfung einen Fehler mit der Datei der Figur
+
+### Requirement: Kurze Wissenskarten
+Der deutsche Text einer Wissenskarte MUST höchstens 40 Wörter haben. Wörter sind durch Leerraum getrennte Zeichenfolgen.
+
+#### Scenario: Karte mit 40 Wörtern
+- **WHEN** der Kartentext in `locales/de.json` genau 40 Wörter hat
+- **THEN** meldet die Inhaltsprüfung dazu keinen Fehler
+
+#### Scenario: Karte mit 41 Wörtern
+- **WHEN** der Kartentext in `locales/de.json` 41 Wörter hat
+- **THEN** meldet die Inhaltsprüfung einen Fehler mit der Datei der Karte und der Wortzahl
+
+### Requirement: Aufbau von Dialogen
+Ein Dialog SHALL aus mindestens einer Runde bestehen. Jede Runde MUST einen Sprecher, eine Frage oder einen Spruch und genau drei Antworten haben. Jede Antwort MUST einen Text und eine ganzzahlige Stimmungsänderung von −100 bis 100 haben und darf auf eine Wissenskarte verweisen.
+
+#### Scenario: Runde mit zwei Antworten
+- **WHEN** eine Dialogrunde nur zwei Antworten hat
+- **THEN** meldet die Inhaltsprüfung einen Fehler
+
+#### Scenario: Gültiger Dialog
+- **WHEN** ein Dialog eine Runde mit Sprecher, Spruch und drei Antworten mit Stimmungsänderungen hat
+- **THEN** meldet die Inhaltsprüfung für diesen Dialog keinen Fehler
+
+### Requirement: Aufbau von Quiz
+Ein Quiz SHALL genau fünf Fragen haben. Jede Frage MUST eines der Formate Multiple Choice (2 bis 4 Optionen, genau eine richtige), Richtig/Falsch oder Zuordnen (2 bis 4 Paare) haben und darf auf eine Wissenskarte verweisen.
+
+#### Scenario: Vier Fragen
+- **WHEN** ein Quiz nur vier Fragen hat
+- **THEN** meldet die Inhaltsprüfung einen Fehler
+
+#### Scenario: Richtige Option fehlt
+- **WHEN** eine Multiple-Choice-Frage drei Optionen hat und als richtige die vierte Option angibt
+- **THEN** meldet die Inhaltsprüfung einen Fehler mit der Datei und der betroffenen Frage
+
+#### Scenario: Unbekanntes Format
+- **WHEN** eine Frage ein Format angibt, das keines der drei erlaubten ist
+- **THEN** meldet die Inhaltsprüfung einen Fehler
+
+#### Scenario: Gültiges Quiz
+- **WHEN** ein Quiz fünf Fragen in den drei Formaten hat, jede mit Quelle
+- **THEN** meldet die Inhaltsprüfung für dieses Quiz keinen Fehler
