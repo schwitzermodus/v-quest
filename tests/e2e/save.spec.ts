@@ -17,7 +17,8 @@ function collectErrors(page: Page): string[] {
 async function expectStartScene(page: Page): Promise<void> {
   await page.waitForFunction(() => window.__VQUEST__?.scene === 'start', null, { timeout: 5_000 });
   const state = await page.evaluate(() => window.__VQUEST__);
-  expect(state?.texts).toEqual([de.start.title, de.start.subtitle, de.start.comingSoon]);
+  expect(state?.texts).toEqual(expect.arrayContaining([de.start.title, de.start.subtitle, de.stageSelect.prompt]));
+  expect(state?.texts).toEqual(expect.arrayContaining(Object.values(de.characters).map((c) => c.name)));
   await expect(page.locator('canvas')).toBeVisible();
 }
 

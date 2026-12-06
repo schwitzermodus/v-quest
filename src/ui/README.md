@@ -1,3 +1,49 @@
 # src/ui
 
-Wiederverwendbare UI-Elemente wie Buttons, Lebenswerte-Leiste und Wissenskarte. Kommt ab dem Change level-path.
+Wiederverwendbare Bausteine für Szenen und Minispiele. Phaser-freie Teile haben Unit-Tests unter `tests/unit/`.
+
+## Bausteine
+
+| Datei | Inhalt | Phaser |
+| --- | --- | --- |
+| `tapGuard.ts` | `tapArea`, `createTapGuard`, `createTapLock`: Mindest-Tippfläche, Auslösen beim Loslassen, Einmal-Sperre | nein |
+| `tapBounce.ts` | `createTapBounce`: Hüpf-Rückmeldung, kehrt immer zur Ausgangsgröße zurück | nein |
+| `tapTarget.ts` | `makeTappable`: macht einen Container antippbar (Fläche, Hüpfen, Auslösen, Meldung an den Test-Hook) | ja |
+| `sceneUi.ts` | `SceneUi`: Texte, Flächen, Tippflächen und Rückmeldungen einer Szene für den Test-Hook; `addPreviewStrip` | ja |
+| `hint.ts` | `Hint`: kurzer Hinweis als Pille in Bildmitte, fängt keine Tipps ab, weg nach 2,5 s oder beim nächsten Tipp | ja |
+| `lifeValuesBar.ts` | `LifeValuesBar`: Lebenswerte-Leiste mit `update(values)` und `report()` | ja |
+| `comingSoonOverlay.ts` | `ComingSoonOverlay`: „Kommt bald!“-Overlay einer offenen Station, im Vorschau-Modus mit Knöpfen 0 ★ bis 3 ★ | ja |
+| `pathView.ts` | `buildPathView`: Ansichtsmodell des Level-Pfads (Zustand, Sterne, nächste Station, Sternesumme) | nein |
+| `navigation.ts` | `Navigation`, `routeFromState`, `resolveNavigation`, `navigationLock`: Zurück und Vorwärts über den Browser-Verlauf | nein |
+
+## Antippbare Elemente
+
+- Jedes antippbare Element läuft über `makeTappable(ui, container, { id, width, height, onTap, lock?, bounce? })`.
+- Die Tippfläche ist mindestens `MIN_TAP_SIZE` × `MIN_TAP_SIZE` (100 Spielpixel, `src/config.ts`), zentriert auf den Container. `tapWidth`/`tapHeight` vergrößern sie, etwa auf 160 × 160 für Stationen.
+- Jede Schrift ist mindestens `MIN_FONT_SIZE` (32 Spielpixel); `SceneUi.addText` setzt das als Standard.
+- Hüpfen beginnt beim Aufsetzen, die Aktion läuft beim Loslassen auf demselben Element. Einzige Ausnahme vom Hüpfen ist der Overlay-Hintergrund (`bounce: false`).
+- Wechsel- und Schließ-Aktionen bekommen `lock: navigationLock(navigation)`. Solange die Navigation beschäftigt ist, hüpfen sie nur und lösen nichts aus.
+
+## Verlauf und Zurück
+
+- **`pushState` nur synchron im Tipp:** `navigation.open(route, SWITCH_DELAY_MS)` wird direkt im `onTap` aufgerufen. Der Verlaufseintrag entsteht sofort, nur der sichtbare Wechsel wartet 120 ms. Nie `pushState` in Timern, Tweens oder `popstate`. `history.pushState` steht ausschließlich in `navigation.ts`.
+- Schließen (Zurück-Schaltfläche, „Alles klar“, Overlay-Hintergrund) ruft `navigation.requestBack(view)` auf: mit eigenem Eintrag einmal `history.back()`, sonst direkt schließen; nach 1 s ohne `popstate` ebenfalls direkt.
+- Der einzige `popstate`-Listener steht in `src/main.ts` und leitet das Ziel nur aus `event.state` ab.
+- Beim Start räumt `navigation.init()` Einträge eines Neuladens per `history.go(-depth)` auf.
+
+## Test-Hook `window.__VQUEST__`
+
+Nur lesend, siehe `src/testHook.ts` (`publishTestState`, `resetSceneTestState`).
+
+- Felder: `scene`, `preview`, `texts`, `textInfo` (Text, Schriftgröße, Rechteck, Fläche), `containers`, `targets` (nur bedienbare Tippflächen), `nav` (`ready`, `pending`, `view`), `feedback` (`count`, `scale`, `baseScale`), `characters`, `stations`, `totalStars`, `lifeValues`, `overlay`, `hint`, `save`.
+- Ziel-IDs: `character:<id>`, `station:<id>`, `back`, `overlay:close`, `overlay:backdrop`, `preview:<0-3>`.
+- Flächen: `character:<id>`, `header`, `lifeValues`, `station:<id>`, `overlay`, `overlay:preview`, `hint`, `previewStrip`, `screen`.
+- **Kopier-Regel:** Veröffentlicht werden nur serialisierbare Daten (Typ `HookData`), per `structuredClone` kopiert und tief eingefroren. Nie `session.state`, ein Ansichtsmodell oder ein Phaser-Objekt selbst. Es gibt keine schreibende Testfunktion.
+- Positionen sind Spielpixel in Ruhelage; Playwright rechnet sie über die Canvas-Box um (`tests/e2e/helpers.ts`).
+
+## Vorschau-Modus
+
+- Aktiv mit `?vorschau` in der Adresse (`isPreviewMode` in `src/preview.ts`).
+- `src/session.ts` nutzt dann einen eigenen Spielstand im Arbeitsspeicher und fasst den lokalen Speicher nicht an.
+- Jede Szene zeigt oben den Streifen „Vorschau“ (`addPreviewStrip`, `PREVIEW_STRIP_HEIGHT`), alles andere rückt nach unten.
+- Das Overlay zeigt Knöpfe 0 ★ bis 3 ★; sie verbuchen `previewResult(...)` über `session.bookResult`.

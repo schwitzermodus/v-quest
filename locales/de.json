@@ -1,11 +1,52 @@
 {
-  "meta": {
-    "title": "V Quest"
-  },
+  "meta": { "title": "V Quest" },
   "start": {
     "title": "V Quest",
-    "subtitle": "Fünf Freunde. Ein Alltag. Viele kleine Abenteuer.",
-    "comingSoon": "Bald geht’s los!"
+    "subtitle": "Fünf Freunde. Ein Alltag. Viele kleine Abenteuer."
+  },
+  "stageSelect": {
+    "prompt": "Wo stehst du gerade? Wähl deine Stufe.",
+    "stage": "Stufe {{stage}} · {{stageName}}",
+    "play": "Los geht’s ›",
+    "comingSoon": "Bald verfügbar",
+    "comingSoonHint": "{{name}} ist noch beim Einkaufen. Bald kannst du hier mitspielen!"
+  },
+  "path": {
+    "back": "‹ Zurück",
+    "stars": "★ {{count}} / {{max}}",
+    "lockedHint": "Noch zu! Hol dir erst bei „{{title}}“ mindestens einen Stern."
+  },
+  "comingSoon": {
+    "title": "Kommt bald!",
+    "mechanic": "Spielart: {{mechanic}}",
+    "affects": "Hier geht’s um: {{values}}",
+    "textMinigame": "Dieses Minispiel ist noch im Ofen. Bald kannst du hier loslegen!",
+    "textQuiz": "Die Quizfragen werden gerade noch gemischt. Bald kannst du hier mitraten!",
+    "close": "Alles klar"
+  },
+  "mechanics": {
+    "reaction": "Reaktion & Geschick",
+    "hidden-object": "Such- & Wimmelbild",
+    "puzzle": "Puzzle & Kombinieren",
+    "dialogue": "Dialog-Duell",
+    "quiz": "Quiz"
+  },
+  "areas": {
+    "shopping-cooking": "Einkaufen & Kochen",
+    "social": "Soziales Umfeld",
+    "on-the-go": "Unterwegs",
+    "society": "Gesellschaft & Konsum"
+  },
+  "lifeValues": {
+    "relationships": "Beziehungen",
+    "budget": "Budget",
+    "serenity": "Gelassenheit"
+  },
+  "preview": {
+    "badge": "Vorschau",
+    "heading": "Vorschau: Ergebnis ausprobieren",
+    "stars": "{{count}} ★",
+    "note": "Wird nicht gespeichert."
   },
   "stages": {
     "omnivore": "Allesesser",

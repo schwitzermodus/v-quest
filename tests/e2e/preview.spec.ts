@@ -1,0 +1,184 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  collectErrors,
+  expectLayoutOk,
+  hookState,
+  openOverlay,
+  openPath,
+  SAVE_KEY,
+  seedSave,
+  station,
+  tapTarget,
+  waitForScene,
+  waitOverlayClosed,
+} from './helpers';
+
+const PREVIEW = './?vorschau';
+const FIELD = { x: 0, y: 0, width: 720, height: 1280 };
+
+let errors: string[] = [];
+
+test.beforeEach(({ page }) => {
+  errors = collectErrors(page);
+});
+
+test.afterEach(() => {
+  expect(errors, 'Konsolenfehler oder fehlende Sprachschlüssel').toEqual([]);
+});
+
+/** Verbucht in der Vorschau per echtem Tipp ein Ergebnis an einer offenen Station. */
+async function bookPreview(page: Page, stationId: string, stars: number): Promise<void> {
+  await openOverlay(page, stationId);
+  await tapTarget(page, `preview:${stars}`);
+  await waitOverlayClosed(page);
+}
+
+async function lifeValues(page: Page): Promise<number[]> {
+  return ((await hookState(page)).lifeValues ?? []).map((v) => v.value);
+}
+
+async function openPreviewPath(page: Page): Promise<void> {
+  await page.goto(PREVIEW);
+  await openPath(page);
+}
+
+test('Normale Adresse: kein Vorschau-Abzeichen und keine Vorschau-Knöpfe', async ({ page }) => {
+  await page.goto('./');
+  await waitForScene(page, 'start');
+  let state = await hookState(page);
+  expect(state.preview).toBe(false);
+  expect(state.texts).not.toContain('Vorschau');
+  await openPath(page);
+  expect((await hookState(page)).texts).not.toContain('Vorschau');
+  await openOverlay(page, 'jonas-01');
+  state = await hookState(page);
+  expect(state.overlay?.previewButtons).toEqual([]);
+  expect(state.targets?.some((t) => t.id.startsWith('preview:'))).toBe(false);
+  expect(state.texts?.some((t) => t.startsWith('Vorschau'))).toBe(false);
+});
+
+test('Vorschau-Adresse: Abzeichen auf Stufenwahl und Pfad, Knöpfe 0 bis 3 im Overlay', async ({ page }) => {
+  await page.goto(PREVIEW);
+  await waitForScene(page, 'start');
+  expect((await hookState(page)).preview).toBe(true);
+  expect((await hookState(page)).texts).toContain('Vorschau');
+  await openPath(page);
+  expect((await hookState(page)).texts).toContain('Vorschau');
+  await openOverlay(page, 'jonas-01');
+  expect((await hookState(page)).overlay?.previewButtons).toEqual([0, 1, 2, 3]);
+});
+
+test('Gespeicherter Spielstand bleibt unberührt', async ({ page }) => {
+  await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 3 } } });
+  const keysBefore = await page.evaluate(() => Object.keys(window.localStorage).sort());
+  const rawBefore = await page.evaluate((key) => window.localStorage.getItem(key), SAVE_KEY);
+
+  await openPreviewPath(page);
+  expect(station(await hookState(page), 'jonas-01').stars).toBe(0);
+  await bookPreview(page, 'jonas-01', 1);
+  expect(station(await hookState(page), 'jonas-01').stars).toBe(1);
+  expect(await page.evaluate((key) => window.localStorage.getItem(key), SAVE_KEY)).toBe(rawBefore);
+  expect(await page.evaluate(() => Object.keys(window.localStorage).sort())).toEqual(keysBefore);
+
+  await page.goto('./');
+  await openPath(page);
+  expect(station(await hookState(page), 'jonas-01').stars).toBe(3);
+});
+
+test('Neuladen in der Vorschau beginnt mit neuem Spielstand', async ({ page }) => {
+  await openPreviewPath(page);
+  await bookPreview(page, 'jonas-01', 2);
+  expect(station(await hookState(page), 'jonas-02').state).toBe('open');
+  await page.reload();
+  await openPath(page);
+  const state = await hookState(page);
+  expect(state.stations?.map((s) => [s.state, s.stars])).toEqual([
+    ['open', 0],
+    ['locked', null],
+    ['locked', null],
+    ['locked', null],
+    ['locked', null],
+  ]);
+});
+
+test('Freischalten mit 1 Stern', async ({ page }) => {
+  await openPreviewPath(page);
+  await bookPreview(page, 'jonas-01', 1);
+  const state = await hookState(page);
+  expect(state.overlay ?? null).toBeNull();
+  expect(station(state, 'jonas-01').stars).toBe(1);
+  expect(station(state, 'jonas-02')).toMatchObject({ state: 'open', next: true });
+  expect(station(state, 'jonas-03').state).toBe('locked');
+  expect(state.totalStars).toEqual({ count: 1, max: 15 });
+  expect(state.texts).toContain('★ 1 / 15');
+});
+
+test('Nicht bestanden: Station 2 bleibt gesperrt, Station 1 bleibt hervorgehoben', async ({ page }) => {
+  await openPreviewPath(page);
+  await bookPreview(page, 'jonas-01', 0);
+  const state = await hookState(page);
+  expect(station(state, 'jonas-02').state).toBe('locked');
+  expect(station(state, 'jonas-01').next).toBe(true);
+});
+
+test('Bestes Ergebnis bleibt', async ({ page }) => {
+  await openPreviewPath(page);
+  await bookPreview(page, 'jonas-01', 3);
+  await bookPreview(page, 'jonas-01', 1);
+  expect(station(await hookState(page), 'jonas-01').stars).toBe(3);
+});
+
+test('3 Sterne im Wocheneinkauf: Leiste ändert sich ohne Neuladen auf 50/60/60', async ({ page }) => {
+  await openPreviewPath(page);
+  await page.evaluate(() => {
+    (window as unknown as { ohneNeuladen: boolean }).ohneNeuladen = true;
+  });
+  expect(await lifeValues(page)).toEqual([50, 50, 50]);
+  await bookPreview(page, 'jonas-01', 3);
+  expect(await lifeValues(page)).toEqual([50, 60, 60]);
+  expect(await page.evaluate(() => (window as unknown as { ohneNeuladen?: boolean }).ohneNeuladen)).toBe(true);
+});
+
+test('0 Sterne im Wocheneinkauf: 50/45/45', async ({ page }) => {
+  await openPreviewPath(page);
+  await bookPreview(page, 'jonas-01', 0);
+  expect(await lifeValues(page)).toEqual([50, 45, 45]);
+});
+
+test('Quiz-Station: 3 Sterne ändern keine Lebenswerte', async ({ page }) => {
+  await openPreviewPath(page);
+  for (const id of ['jonas-01', 'jonas-02', 'jonas-03', 'jonas-04']) await bookPreview(page, id, 1);
+  const before = await lifeValues(page);
+  expect(station(await hookState(page), 'jonas-05').state).toBe('open');
+  await bookPreview(page, 'jonas-05', 3);
+  expect(station(await hookState(page), 'jonas-05').stars).toBe(3);
+  expect(await lifeValues(page)).toEqual(before);
+});
+
+test('Layout im Vorschau-Modus: Stufenwahl, Pfad und Overlay mit Vorschau-Bereich', async ({ page }) => {
+  await page.goto(PREVIEW);
+  await waitForScene(page, 'start');
+  await expectLayoutOk(page);
+  let state = await hookState(page);
+  for (const [id, rect] of Object.entries(state.containers ?? {})) {
+    if (!id.startsWith('character:')) continue;
+    expect(rect.y, id).toBeGreaterThanOrEqual(48);
+    expect(rect.y + rect.height, id).toBeLessThanOrEqual(FIELD.height);
+  }
+
+  await openPath(page);
+  await expectLayoutOk(page);
+  state = await hookState(page);
+  for (const [id, rect] of Object.entries(state.containers ?? {})) {
+    if (!id.startsWith('station:')) continue;
+    expect(rect.y, id).toBeGreaterThanOrEqual(48);
+    expect(rect.x + rect.width, id).toBeLessThanOrEqual(FIELD.width);
+    expect(rect.y + rect.height, id).toBeLessThanOrEqual(FIELD.height);
+  }
+
+  await openOverlay(page, 'jonas-01');
+  await expectLayoutOk(page);
+  state = await hookState(page);
+  expect(state.containers?.['overlay:preview']).toBeDefined();
+  expect((state.textInfo ?? []).some((info) => info.container === 'overlay:preview')).toBe(true);
+});

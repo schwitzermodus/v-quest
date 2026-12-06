@@ -37,3 +37,6 @@ const shared = createI18n({
 });
 
 export const t = (key: string, vars: Record<string, unknown> = {}): string => shared.t(key, vars);
+
+/** Aktive Sprache, z. B. für `Intl.ListFormat`. */
+export const currentLanguage = (): string => shared.language;
