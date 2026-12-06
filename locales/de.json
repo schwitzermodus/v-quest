@@ -6,5 +6,41 @@
     "title": "V Quest",
     "subtitle": "Fünf Freunde. Ein Alltag. Viele kleine Abenteuer.",
     "comingSoon": "Bald geht’s los!"
+  },
+  "stages": {
+    "omnivore": "Allesesser",
+    "vegetarian": "Vegetarier",
+    "transition": "Im Umstieg",
+    "newVegan": "Frisch vegan",
+    "longtimeVegan": "Langjährig vegan"
+  },
+  "characters": {
+    "tom": {
+      "name": "Tom",
+      "description": "38, Hobby-Grillmeister, Kollege von Jonas"
+    },
+    "mia": {
+      "name": "Mia",
+      "description": "29, Grundschullehrerin, Partnerin von Jonas, liebt Käse"
+    },
+    "jonas": {
+      "name": "Jonas",
+      "description": "31, IT-Berater, plant alles in Listen"
+    },
+    "aylin": {
+      "name": "Aylin",
+      "description": "26, Hobby-Foodbloggerin, Begeisterung pur"
+    },
+    "helga": {
+      "name": "Helga",
+      "description": "61, seit 25 Jahren vegan, Gemüsegarten"
+    }
+  },
+  "levels": {
+    "jonas-01": { "title": "Der große Wocheneinkauf" },
+    "jonas-02": { "title": "Das Kleingedruckte" },
+    "jonas-03": { "title": "Kuchen ohne Ei" },
+    "jonas-04": { "title": "Sonntagsessen bei Mias Eltern" },
+    "jonas-05": { "title": "Die erste Woche" }
   }
 }

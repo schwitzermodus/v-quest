@@ -1,0 +1,425 @@
+// Prüfung der Inhaltsdateien (Figuren, Level, Dialoge, Wissenskarten, Quiz).
+// Rein: keine Dateizugriffe, kein aktuelles Datum. Läuft nur in Tests und in der CI, nie im Spiel.
+// Meldungen richten sich an die Entwicklung, nicht an Spielende.
+import Ajv2020, { type ErrorObject, type ValidateFunction } from 'ajv/dist/2020';
+import addFormats from 'ajv-formats';
+import characterSchema from '../../src/content/schemas/character.schema.json';
+import dialogueSchema from '../../src/content/schemas/dialogue.schema.json';
+import knowledgeCardSchema from '../../src/content/schemas/knowledge-card.schema.json';
+import levelSchema from '../../src/content/schemas/level.schema.json';
+import quizSchema from '../../src/content/schemas/quiz.schema.json';
+import sourceSchema from '../../src/content/schemas/source.schema.json';
+
+/** Typordner unterhalb eines Inhaltsordners; der Ordner bestimmt das Schema. */
+export const CONTENT_DIRS = ['characters', 'levels', 'dialogues', 'cards', 'quizzes'] as const;
+export type ContentDir = (typeof CONTENT_DIRS)[number];
+
+export function isContentDir(name: string): name is ContentDir {
+  return (CONTENT_DIRS as readonly string[]).includes(name);
+}
+
+/** Alle Inhaltsschemas; `source` ist das gemeinsame Teilschema. */
+export const SCHEMAS = {
+  source: sourceSchema,
+  character: characterSchema,
+  level: levelSchema,
+  'knowledge-card': knowledgeCardSchema,
+  dialogue: dialogueSchema,
+  quiz: quizSchema,
+} as const;
+
+export type SchemaName = keyof typeof SCHEMAS;
+
+const SCHEMA_BY_DIR: Readonly<Record<ContentDir, SchemaName>> = {
+  characters: 'character',
+  levels: 'level',
+  dialogues: 'dialogue',
+  cards: 'knowledge-card',
+  quizzes: 'quiz',
+};
+
+/** Eine gelesene Inhaltsdatei. `file` ist der Anzeigepfad, der Dateiname ohne `.json` die erwartete ID. */
+export interface ContentFile {
+  readonly dir: ContentDir;
+  readonly file: string;
+  readonly data: unknown;
+}
+
+/** Ein Fehler mit Datei, JSON-Pointer auf die Stelle und Meldung für die Entwicklung. */
+export interface ContentError {
+  readonly file: string;
+  readonly pointer: string;
+  readonly message: string;
+}
+
+export interface ValidateOptions {
+  /** Prüfdatum als ISO-Datum (JJJJ-MM-TT); kein Abrufdatum darf danach liegen. */
+  readonly today: string;
+  /** Spieldaten: Beispiel-Adressen in Quellen sind verboten (in Testdaten erlaubt). */
+  readonly gameData: boolean;
+}
+
+/** Ajv im Strict-Modus mit allen Inhaltsschemas; prüft beim Kompilieren auch die Schemas selbst. */
+export function createContentAjv(): Ajv2020 {
+  const ajv = new Ajv2020({ strict: true, allErrors: true, discriminator: true });
+  addFormats(ajv, ['uri', 'date']);
+  for (const schema of Object.values(SCHEMAS)) ajv.addSchema(schema);
+  return ajv;
+}
+
+function compileValidators(ajv: Ajv2020): Readonly<Record<ContentDir, ValidateFunction>> {
+  const compile = (name: SchemaName): ValidateFunction => {
+    const validate = ajv.getSchema(SCHEMAS[name].$id);
+    if (!validate) throw new Error(`Schema nicht gefunden: ${name}`);
+    return validate;
+  };
+  return {
+    characters: compile(SCHEMA_BY_DIR.characters),
+    levels: compile(SCHEMA_BY_DIR.levels),
+    dialogues: compile(SCHEMA_BY_DIR.dialogues),
+    cards: compile(SCHEMA_BY_DIR.cards),
+    quizzes: compile(SCHEMA_BY_DIR.quizzes),
+  };
+}
+
+let validators: Readonly<Record<ContentDir, ValidateFunction>> | undefined;
+
+function getValidators(): Readonly<Record<ContentDir, ValidateFunction>> {
+  validators ??= compileValidators(createContentAjv());
+  return validators;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hilfsfunktionen
+// ---------------------------------------------------------------------------------------------
+
+type JsonObject = Record<string, unknown>;
+
+function isObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Dateiname ohne Ordner und ohne `.json`. */
+export function idFromFileName(file: string): string {
+  const base = file.split(/[\\/]/).pop() ?? file;
+  return base.replace(/\.json$/, '');
+}
+
+function escapePointer(segment: string | number): string {
+  return String(segment).replace(/~/g, '~0').replace(/\//g, '~1');
+}
+
+function pointerOf(segments: readonly (string | number)[]): string {
+  return segments.map((segment) => `/${escapePointer(segment)}`).join('');
+}
+
+/** Ergänzt bei Stellen in einem Quiz die Fragennummer (1-basiert) für die Lesbarkeit. */
+function questionHint(pointer: string): string {
+  const match = /^\/questions\/(\d+)(\/|$)/.exec(pointer);
+  return match ? ` (Frage ${Number(match[1]) + 1})` : '';
+}
+
+function schemaErrorToContentError(file: string, error: ErrorObject): ContentError {
+  const params = error.params as Record<string, unknown>;
+  let pointer = error.instancePath;
+  let text: string;
+  switch (error.keyword) {
+    case 'required':
+      pointer = `${pointer}/${escapePointer(String(params.missingProperty))}`;
+      text = `Pflichtfeld „${String(params.missingProperty)}“ fehlt`;
+      break;
+    case 'additionalProperties':
+      pointer = `${pointer}/${escapePointer(String(params.additionalProperty))}`;
+      text = `Unbekanntes Feld „${String(params.additionalProperty)}“`;
+      break;
+    case 'enum':
+    case 'const':
+      text = 'Wert nicht erlaubt';
+      break;
+    case 'false schema':
+      text = 'Feld ist hier nicht erlaubt';
+      break;
+    case 'format':
+      text = `Ungültiges Format (${String(params.format)})`;
+      break;
+    case 'discriminator':
+      pointer = `${pointer}/${escapePointer(String(params.tag))}`;
+      text = 'Fehlendes oder unbekanntes Format der Frage';
+      break;
+    default:
+      text = 'Schemafehler';
+  }
+  return {
+    file,
+    pointer,
+    message: `${text}${questionHint(pointer)} [${error.keyword}: ${error.message ?? ''}]`,
+  };
+}
+
+/** Löst einen Sprachschlüssel wie i18next auf (Punkt trennt Ebenen). */
+export function resolveLocaleKey(locale: unknown, key: string): unknown {
+  let current: unknown = locale;
+  for (const part of key.split('.')) {
+    if (!isObject(current) || !Object.hasOwn(current, part)) return undefined;
+    current = current[part];
+  }
+  return current;
+}
+
+/** Wörter sind durch Leerraum getrennte Zeichenfolgen. */
+export function countWords(text: string): number {
+  return text.split(/\s+/).filter((word) => word !== '').length;
+}
+
+/** Reservierte Beispiel-Adressen; in Spieldaten verboten. */
+const RESERVED_HOSTS = ['example.org', 'example.com', 'example.net', 'localhost'] as const;
+
+export function isReservedHost(url: string): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase().replace(/\.$/, '');
+  } catch {
+    return false;
+  }
+  return RESERVED_HOSTS.some((reserved) => host === reserved || host.endsWith(`.${reserved}`));
+}
+
+/** Aktuelles Datum in Deutschland als ISO-Datum (JJJJ-MM-TT); die CI läuft in UTC. */
+export function isoDateInBerlin(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Berlin',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((entry) => entry.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+interface Visit {
+  readonly key: string;
+  readonly value: unknown;
+  readonly path: readonly (string | number)[];
+}
+
+/** Durchläuft alle Felder eines Datensatzes; `skip` bricht den Abstieg unter einem Feld ab. */
+function walk(
+  value: unknown,
+  visit: (entry: Visit) => 'skip' | void,
+  path: readonly (string | number)[] = [],
+): void {
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => walk(item, visit, [...path, index]));
+  } else if (isObject(value)) {
+    for (const [key, child] of Object.entries(value)) {
+      const childPath = [...path, key];
+      if (visit({ key, value: child, path: childPath }) === 'skip') continue;
+      walk(child, visit, childPath);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Prüfung
+// ---------------------------------------------------------------------------------------------
+
+/** Schemagültiger Datensatz für Stufe 2. */
+interface ValidRecord {
+  readonly dir: ContentDir;
+  readonly file: string;
+  readonly data: JsonObject;
+}
+
+/**
+ * Prüft alle Inhaltsdateien und liefert alle Fehler auf einmal.
+ * Stufe 1: Schema des Ordners und Dateiname = `id`.
+ * Stufe 2 (nur schemagültige Datensätze): Querverweise, Stufen, Pfade, Optionen, Textschlüssel,
+ * Kartenlänge und plausible Quellen.
+ */
+export function validateContent(
+  files: readonly ContentFile[],
+  locale: unknown,
+  options: ValidateOptions,
+): ContentError[] {
+  const errors: ContentError[] = [];
+  const valid: ValidRecord[] = [];
+  const validatorsByDir = getValidators();
+
+  // Stufe 1
+  for (const { dir, file, data } of files) {
+    const validate = validatorsByDir[dir];
+    if (!validate(data)) {
+      for (const error of validate.errors ?? []) errors.push(schemaErrorToContentError(file, error));
+      continue;
+    }
+    if (!isObject(data)) continue;
+    const expectedId = idFromFileName(file);
+    if (data.id !== expectedId) {
+      errors.push({
+        file,
+        pointer: '/id',
+        message: `ID „${String(data.id)}“ passt nicht zum Dateinamen „${expectedId}.json“`,
+      });
+    }
+    valid.push({ dir, file, data });
+  }
+
+  // Bekannte IDs je Typ, aus den Dateinamen aller Dateien. So erzeugt ein Formfehler in einem
+  // Level keinen Folgefehler „Station ohne Level“ in der Figur.
+  const idsOf = (dir: ContentDir): ReadonlySet<string> =>
+    new Set(files.filter((entry) => entry.dir === dir).map((entry) => idFromFileName(entry.file)));
+  const levelIds = idsOf('levels');
+  const cardIds = idsOf('cards');
+
+  // Stufe 2
+  const stageOwners = new Map<number, string>();
+  for (const record of valid) {
+    const { dir, file, data } = record;
+
+    if (dir === 'characters') {
+      checkCharacter(file, data, levelIds, stageOwners, errors);
+    }
+    if (dir === 'quizzes') checkQuizOptions(file, data, errors);
+    if (dir === 'cards') checkCardLength(file, data, locale, errors);
+
+    walk(data, ({ key, value, path }) => {
+      if (key === 'source') {
+        checkSource(file, value, path, options, errors);
+        return 'skip';
+      }
+      if (key === 'cardId' && typeof value === 'string' && !cardIds.has(value)) {
+        errors.push({
+          file,
+          pointer: pointerOf(path),
+          message: `Unbekannte Wissenskarte „${value}“${questionHint(pointerOf(path))}`,
+        });
+      }
+      if (key.endsWith('Key') && typeof value === 'string') {
+        checkTextKey(file, value, path, locale, errors);
+      }
+      if (key.endsWith('Keys') && Array.isArray(value)) {
+        value.forEach((entry, index) => {
+          if (typeof entry === 'string') checkTextKey(file, entry, [...path, index], locale, errors);
+        });
+      }
+    });
+  }
+
+  return errors;
+}
+
+function checkCharacter(
+  file: string,
+  data: JsonObject,
+  levelIds: ReadonlySet<string>,
+  stageOwners: Map<number, string>,
+  errors: ContentError[],
+): void {
+  const stations = Array.isArray(data.stations) ? data.stations : [];
+  stations.forEach((station, index) => {
+    if (typeof station === 'string' && !levelIds.has(station)) {
+      errors.push({
+        file,
+        pointer: `/stations/${index}`,
+        message: `Station „${station}“ hat keine Level-Datei`,
+      });
+    }
+  });
+
+  if (data.available === true && stations.length === 0) {
+    errors.push({ file, pointer: '/stations', message: 'Verfügbare Figur ohne Stationen im Pfad' });
+  }
+
+  if (typeof data.stage === 'number') {
+    const owner = stageOwners.get(data.stage);
+    if (owner === undefined) {
+      stageOwners.set(data.stage, file);
+    } else {
+      errors.push({
+        file,
+        pointer: '/stage',
+        message: `Stufe ${data.stage} ist schon an ${owner} vergeben`,
+      });
+    }
+  }
+}
+
+function checkQuizOptions(file: string, data: JsonObject, errors: ContentError[]): void {
+  const questions = Array.isArray(data.questions) ? data.questions : [];
+  questions.forEach((question, index) => {
+    if (!isObject(question) || question.format !== 'multiple-choice') return;
+    const options = Array.isArray(question.optionKeys) ? question.optionKeys.length : 0;
+    const correct = question.correctIndex;
+    if (typeof correct === 'number' && correct >= options) {
+      errors.push({
+        file,
+        pointer: `/questions/${index}/correctIndex`,
+        message: `Richtige Option ${correct} gibt es nicht, die Frage hat ${options} Optionen (Frage ${index + 1})`,
+      });
+    }
+  });
+}
+
+const MAX_CARD_WORDS = 40;
+
+function checkCardLength(file: string, data: JsonObject, locale: unknown, errors: ContentError[]): void {
+  if (typeof data.textKey !== 'string') return;
+  const text = resolveLocaleKey(locale, data.textKey);
+  if (typeof text !== 'string') return; // fehlender Schlüssel wird von checkTextKey gemeldet
+  const words = countWords(text);
+  if (words > MAX_CARD_WORDS) {
+    errors.push({
+      file,
+      pointer: '/textKey',
+      message: `Kartentext „${data.textKey}“ hat ${words} Wörter, erlaubt sind höchstens ${MAX_CARD_WORDS}`,
+    });
+  }
+}
+
+function checkTextKey(
+  file: string,
+  key: string,
+  path: readonly (string | number)[],
+  locale: unknown,
+  errors: ContentError[],
+): void {
+  const text = resolveLocaleKey(locale, key);
+  if (typeof text !== 'string' || text.trim() === '') {
+    errors.push({
+      file,
+      pointer: pointerOf(path),
+      message: `Textschlüssel „${key}“ fehlt in der Sprachdatei oder ist leer${questionHint(pointerOf(path))}`,
+    });
+  }
+}
+
+function checkSource(
+  file: string,
+  source: unknown,
+  path: readonly (string | number)[],
+  options: ValidateOptions,
+  errors: ContentError[],
+): void {
+  if (!isObject(source)) return;
+  const pointer = pointerOf(path);
+  if (typeof source.accessed === 'string' && source.accessed > options.today) {
+    errors.push({
+      file,
+      pointer: `${pointer}/accessed`,
+      message: `Abrufdatum ${source.accessed} liegt nach dem Prüfdatum ${options.today}${questionHint(pointer)}`,
+    });
+  }
+  if (options.gameData && typeof source.url === 'string' && isReservedHost(source.url)) {
+    errors.push({
+      file,
+      pointer: `${pointer}/url`,
+      message: `Beispiel-Adresse ${source.url} ist in Spieldaten nicht erlaubt${questionHint(pointer)}`,
+    });
+  }
+}
+
+/** Lesbare Ausgabe aller Fehler, eine Zeile je Fehler. */
+export function formatContentErrors(errors: readonly ContentError[]): string {
+  return errors.map((error) => `${error.file}${error.pointer ? ` ${error.pointer}` : ''}: ${error.message}`).join('\n');
+}

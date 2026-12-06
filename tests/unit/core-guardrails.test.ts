@@ -52,6 +52,42 @@ describe('Lint-Leitplanken für Spielstand und Spielkern', () => {
     );
   });
 
+  it('Phaser-Import im Inhaltszugriff ist verboten', async () => {
+    const ids = await ruleIds("import Phaser from 'phaser';\nexport const game = Phaser;\n", 'src/content/x.ts');
+    expect(ids.filter((id) => id === 'no-restricted-imports')).toHaveLength(1);
+  });
+
+  it.each(['src/content/x.ts', 'src/core/x.ts', 'src/scenes/x.ts'])(
+    'Ajv-Import in %s ist verboten',
+    async (filePath) => {
+      const ids = await ruleIds("import Ajv from 'ajv';\nexport const validator = Ajv;\n", filePath);
+      expect(ids.filter((id) => id === 'no-restricted-imports')).toHaveLength(1);
+    },
+  );
+
+  it.each(['src/content/x.ts', 'src/scenes/x.ts'])('ajv-formats-Import in %s ist verboten', async (filePath) => {
+    const ids = await ruleIds("import addFormats from 'ajv-formats';\nexport const f = addFormats;\n", filePath);
+    expect(ids.filter((id) => id === 'no-restricted-imports')).toHaveLength(1);
+  });
+
+  it.each(['src/content/x.ts', 'src/scenes/x.ts'])('Import aus scripts/ in %s ist verboten', async (filePath) => {
+    const ids = await ruleIds(
+      "import { validateContent } from '../../scripts/content/validateContent';\nexport const v = validateContent;\n",
+      filePath,
+    );
+    expect(ids.filter((id) => id === 'no-restricted-imports')).toHaveLength(1);
+  });
+
+  it('Ajv-Import unter scripts/ ist erlaubt', async () => {
+    const ids = await ruleIds("import Ajv from 'ajv';\nexport const validator = Ajv;\n", 'scripts/content/x.ts');
+    expect(ids).not.toContain('no-restricted-imports');
+  });
+
+  it('Phaser-Import in einer Szene bleibt erlaubt', async () => {
+    const ids = await ruleIds("import Phaser from 'phaser';\nexport const game = Phaser;\n", 'src/scenes/x.ts');
+    expect(ids).not.toContain('no-restricted-imports');
+  });
+
   it('reiner Code im Spielkern bleibt erlaubt', async () => {
     expect(await ruleIds('export const sum = (a: number, b: number): number => a + b;\n', 'src/core/x.ts')).toEqual(
       [],

@@ -30,6 +30,9 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Inhalte prüfen (Schema und Quellen)
+        run: npm run content:check
+
       - name: Unit-Tests
         run: npm test
 

@@ -1,0 +1,7 @@
+{
+  "id": "jonas-02",
+  "titleKey": "levels.jonas-02.title",
+  "mechanic": "hidden-object",
+  "area": "shopping-cooking",
+  "affectedLifeValues": ["serenity"]
+}

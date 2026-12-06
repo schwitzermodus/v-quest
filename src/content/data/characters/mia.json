@@ -1,0 +1,10 @@
+{
+  "id": "mia",
+  "stage": 2,
+  "nameKey": "characters.mia.name",
+  "stageNameKey": "stages.vegetarian",
+  "descriptionKey": "characters.mia.description",
+  "color": "#F2A541",
+  "available": false,
+  "stations": []
+}

@@ -1,0 +1,42 @@
+{
+  "id": "beispielquiz",
+  "titleKey": "quizzes.beispielquiz.title",
+  "questions": [
+    {
+      "format": "multiple-choice",
+      "promptKey": "quizzes.beispielquiz.q1.prompt",
+      "optionKeys": ["quizzes.beispielquiz.q1.option1", "quizzes.beispielquiz.q1.option2", "quizzes.beispielquiz.q1.option3"],
+      "correctIndex": 2,
+      "cardId": "beispielkarte",
+      "source": { "url": "https://example.org/quelle", "title": "Beispielquelle (nur Testdaten)", "accessed": "2026-12-06" }
+    },
+    {
+      "format": "true-false",
+      "promptKey": "quizzes.beispielquiz.q2.prompt",
+      "correct": true,
+      "source": { "url": "https://example.org/quelle", "title": "Beispielquelle (nur Testdaten)", "accessed": "2026-12-06" }
+    },
+    {
+      "format": "matching",
+      "promptKey": "quizzes.beispielquiz.q3.prompt",
+      "pairs": [
+        { "leftKey": "quizzes.beispielquiz.q3.left1", "rightKey": "quizzes.beispielquiz.q3.right1" },
+        { "leftKey": "quizzes.beispielquiz.q3.left2", "rightKey": "quizzes.beispielquiz.q3.right2" }
+      ],
+      "source": { "url": "https://example.org/quelle", "title": "Beispielquelle (nur Testdaten)", "accessed": "2026-12-06" }
+    },
+    {
+      "format": "true-false",
+      "promptKey": "quizzes.beispielquiz.q4.prompt",
+      "correct": false,
+      "source": { "url": "https://example.org/quelle", "title": "Beispielquelle (nur Testdaten)", "accessed": "2026-12-06" }
+    },
+    {
+      "format": "multiple-choice",
+      "promptKey": "quizzes.beispielquiz.q5.prompt",
+      "optionKeys": ["quizzes.beispielquiz.q5.option1", "quizzes.beispielquiz.q5.option2"],
+      "correctIndex": 0,
+      "source": { "url": "https://example.org/quelle", "title": "Beispielquelle (nur Testdaten)", "accessed": "2026-12-06" }
+    }
+  ]
+}

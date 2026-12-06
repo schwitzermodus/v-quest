@@ -1,0 +1,10 @@
+{
+  "id": "helga",
+  "stage": 5,
+  "nameKey": "characters.helga.name",
+  "stageNameKey": "stages.longtimeVegan",
+  "descriptionKey": "characters.helga.description",
+  "color": "#3BB273",
+  "available": false,
+  "stations": []
+}

@@ -1,3 +1,97 @@
 # src/content
 
-Schemas und Daten für Figuren, Level, Dialoge, Wissenskarten und Quizfragen. Kommt mit dem Change content-pipeline.
+Spielinhalte als JSON-Daten mit JSON-Schema: Figuren, Level, Dialoge, Wissenskarten und Quiz.
+Ein neues Level oder eine neue Karte ist eine neue Datei, kein neuer Code.
+
+## Ordner
+
+```
+src/content/
+  schemas/                       JSON-Schemas (Draft 2020-12), die eine Quelle der Wahrheit für das Format
+    source.schema.json           gemeinsames Teilschema für Quellen (url, title, accessed)
+    character.schema.json        Figur
+    level.schema.json            Level (Station)
+    dialogue.schema.json         Dialog
+    knowledge-card.schema.json   Wissenskarte
+    quiz.schema.json             Quiz
+  data/                          Spieldaten, ein Datensatz pro Datei
+    characters/<id>.json         → character.schema.json
+    levels/<id>.json             → level.schema.json
+    dialogues/<id>.json          → dialogue.schema.json
+    cards/<id>.json              → knowledge-card.schema.json
+    quizzes/<id>.json            → quiz.schema.json
+  types.ts, index.ts             Zugriff im Spiel (ohne Phaser, ohne Validator)
+```
+
+- **Nur Dateien in Typordnern.** Der Ordner bestimmt das Schema. Jede andere Datei unter `data/` ist ein Fehler, auch eine Datei direkt in `data/` (etwa `data/b12.json`), ein unbekannter Ordner, ein Unterordner oder eine Datei ohne `.json`. Ein fehlender Typordner gilt als leer.
+- **Dateiname = `id`.** `levels/jonas-03.json` enthält `"id": "jonas-03"`. IDs bestehen aus Kleinbuchstaben, Ziffern und einzelnen Bindestrichen.
+- Jedes Schema verbietet unbekannte Felder (`additionalProperties: false`). Braucht ein Minispiel neue Felder, wächst das Schema im selben PR mit.
+
+## Texte nur über Schlüssel
+
+- Jedes Feld, dessen Name auf `Key` endet, ist ein Schlüssel in `locales/de.json` (Punkt trennt Ebenen wie bei i18next); jedes Feld auf `Keys` ist eine Liste davon. Die Prüfung findet sie generisch und verlangt einen nicht leeren Text.
+- Namensräume: `characters.<id>.name|description`, `stages.<stufe>`, `levels.<id>.title`; später `cards.<id>.*`, `dialogues.<id>.*`, `quizzes.<id>.*`.
+- Ausnahme: Die Felder unter `source` sind keine Schlüssel. Der Quellentitel ist der Originaltitel.
+- **Meta-Test** (`tests/unit/content/schemas.test.ts`): Jedes Textfeld in einem Schema außerhalb von `source` ist `id`, endet auf `Key`/`Keys` oder ist durch `enum`, `const`, `pattern` oder `format` eingeschränkt. Ein Feld wie `label` mit Klartext lässt die Tests fehlschlagen.
+
+## Quellenpflicht
+
+Jede Wissenskarte und jede Quizfrage hat `source` mit
+- `url`: `https`-Adresse,
+- `title`: nicht leer,
+- `accessed`: Abrufdatum `JJJJ-MM-TT` (es muss den Tag geben, kein 30. Februar).
+
+Plausibilität: Das Abrufdatum liegt nicht nach dem heutigen Datum in Deutschland (`Europe/Berlin`). In Spieldaten sind Beispiel-Adressen verboten (`example.org`, `example.com`, `example.net`, `localhost` und deren Unterdomains); nur Testdaten unter `tests/fixtures/content/` dürfen sie verwenden. Jede geprüfte Aussage steht zusätzlich in `docs/faktencheck.md`.
+
+## Weitere Regeln der Prüfung
+
+- Stationen in `stations` verweisen auf vorhandene Level, ohne Wiederholung; jede Stufe 1–5 gehört höchstens einer Figur; eine Figur mit `"available": true` hat mindestens eine Station.
+- `cardId` in Dialogen und Quizfragen verweist auf eine vorhandene Wissenskarte.
+- Level mit Minispiel-Mechanik haben genau einen Lebensbereich (`area`); eine Quiz-Station hat keinen und keine betroffenen Lebenswerte.
+- Kartentext höchstens 40 Wörter (durch Leerraum getrennt).
+- Dialog: mindestens eine Runde, jede mit genau drei Antworten (`moodChange` ganzzahlig −100…100). Quiz: genau fünf Fragen; `multiple-choice` (2–4 `optionKeys`, `correctIndex` innerhalb der Optionen), `true-false` (`correct`) oder `matching` (2–4 `pairs`).
+- Die Spieldaten enthalten mindestens 5 Figuren und 5 Level, damit ein falscher Ordnerpfad nie als fehlerfrei gilt.
+
+## Neues Level ergänzen
+
+1. Datei `src/content/data/levels/<id>.json` anlegen, zum Beispiel:
+   ```json
+   {
+     "id": "jonas-06",
+     "titleKey": "levels.jonas-06.title",
+     "mechanic": "reaction",
+     "area": "on-the-go",
+     "affectedLifeValues": ["budget", "serenity"]
+   }
+   ```
+   `mechanic`: `reaction`, `hidden-object`, `puzzle`, `dialogue` oder `quiz`. `area`: `shopping-cooking`, `social`, `on-the-go` oder `society` (bei `quiz` weglassen). `affectedLifeValues`: Auswahl aus `relationships`, `budget`, `serenity` (bei `quiz` leer).
+2. Titel unter `levels.<id>.title` in `locales/de.json` eintragen.
+3. Die ID an der richtigen Stelle in `stations` der Figur einfügen.
+4. `npm run content:check` ausführen.
+
+## Neue Wissenskarte ergänzen
+
+1. Datei `src/content/data/cards/<id>.json` mit `id`, `topic` (`product`, `nutrition`, `environment`, `animals`, `practice`), `titleKey`, `textKey` und `source` anlegen.
+2. Titel und Text (höchstens 40 Wörter) unter `cards.<id>.title` und `cards.<id>.text` in `locales/de.json` eintragen.
+3. Quelle tatsächlich aufrufen und die Aussage in `docs/faktencheck.md` festhalten.
+4. `npm run content:check` ausführen.
+
+## Prüfen
+
+```
+npm run content:check
+```
+
+Läuft auch in `npm test` und in der CI als Schritt „Inhalte prüfen (Schema und Quellen)“. Die Prüfung meldet alle Fehler auf einmal, je mit Datei und Stelle (JSON-Pointer). Der Validator (`ajv`, `ajv-formats`) liegt unter `scripts/content/` und gelangt nie ins Spiel; Lint verbietet seinen Import unter `src/`.
+
+## Zugriff im Spiel
+
+Über `src/content/index.ts` (frei von Phaser, Rückgaben eingefroren):
+
+- `getCharacters()`: alle Figuren, nach Stufe aufsteigend
+- `getCharacterData(id)`: Figur oder `undefined`
+- `getLevels()`: alle Level
+- `getLevel(id)`: Level oder `undefined`
+- `getPathStationIds(characterId)`: geordnete Stations-IDs, direkt als `path` für `bookResult` im Spielkern; leer bei unbekannter Figur oder leerem Pfad
+
+Neue Dateien in `data/characters` und `data/levels` sind nach dem nächsten Build ohne Codeänderung abfragbar (`import.meta.glob`). Dialoge, Karten und Quiz lädt das Spiel noch nicht; den Zugriff bauen die Changes, die sie anzeigen.

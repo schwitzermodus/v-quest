@@ -1,0 +1,492 @@
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { loadContentDir } from '../../../scripts/content/loadContentDir';
+import {
+  countWords,
+  formatContentErrors,
+  isoDateInBerlin,
+  validateContent,
+  type ContentDir,
+  type ContentError,
+  type ContentFile,
+  type ValidateOptions,
+} from '../../../scripts/content/validateContent';
+import fixtureLocale from '../../fixtures/content/valid/locale.json';
+
+const FIXTURE_DATA = fileURLToPath(new URL('../../fixtures/content/valid/data', import.meta.url));
+const loaded = loadContentDir(FIXTURE_DATA);
+const TEST_OPTIONS: ValidateOptions = { today: '2026-12-06', gameData: false };
+
+type Json = Record<string, unknown>;
+
+function obj(value: unknown): Json {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('Objekt erwartet');
+  return value as Json;
+}
+
+function arr(value: unknown): unknown[] {
+  if (!Array.isArray(value)) throw new Error('Liste erwartet');
+  return value;
+}
+
+interface MutableFile {
+  dir: ContentDir;
+  file: string;
+  data: unknown;
+}
+
+/** Veränderbare Kopie des Beispielsatzes. */
+function copy(): MutableFile[] {
+  return structuredClone(loaded.files) as MutableFile[];
+}
+
+function fileOf(files: MutableFile[], name: string): MutableFile {
+  const found = files.find((entry) => entry.file.endsWith(`/${name}.json`));
+  if (!found) throw new Error(`Datei ${name} fehlt im Beispielsatz`);
+  return found;
+}
+
+/** Daten einer Datei des Beispielsatzes (zum Verändern). */
+function dataOf(files: MutableFile[], name: string): Json {
+  return obj(fileOf(files, name).data);
+}
+
+function copyLocale(): Json {
+  return structuredClone(fixtureLocale) as Json;
+}
+
+function validate(
+  files: readonly ContentFile[],
+  locale: unknown = fixtureLocale,
+  options: ValidateOptions = TEST_OPTIONS,
+): ContentError[] {
+  return validateContent(files, locale, options);
+}
+
+/** Erwartet mindestens einen Fehler, alle in der genannten Datei. */
+function expectErrorsIn(errors: readonly ContentError[], name: string): void {
+  expect(errors.length, formatContentErrors(errors)).toBeGreaterThan(0);
+  for (const error of errors) expect(error.file).toMatch(new RegExp(`/${name}\\.json$`));
+}
+
+function sourceOf(files: MutableFile[]): Json {
+  return obj(dataOf(files, 'beispielkarte').source);
+}
+
+function questionsOf(files: MutableFile[]): unknown[] {
+  return arr(dataOf(files, 'beispielquiz').questions);
+}
+
+describe('validateContent – Beispielsatz', () => {
+  it('lädt ohne Ladefehler', () => {
+    expect(loaded.errors).toEqual([]);
+    expect(loaded.files).toHaveLength(6);
+  });
+
+  it('Gültige Daten: keine Fehler', () => {
+    expect(validate(loaded.files)).toEqual([]);
+  });
+});
+
+describe('Schema je Inhaltstyp', () => {
+  it('Pflichtfeld fehlt: Fehler mit Datei und fehlendem Feld', () => {
+    const files = copy();
+    const level = structuredClone(dataOf(files, 'test-01'));
+    level.id = 'jonas-02';
+    delete level.mechanic;
+    files.push({ dir: 'levels', file: 'data/levels/jonas-02.json', data: level });
+    const errors = validate(files).filter((error) => error.pointer === '/mechanic');
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.file).toBe('data/levels/jonas-02.json');
+    expect(errors[0]?.message).toContain('mechanic');
+  });
+
+  it('Unbekanntes Feld: Fehler mit Datei und Feldname', () => {
+    const files = copy();
+    dataOf(files, 'testfigur').nmeKey = 'characters.testfigur.name';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'testfigur');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/nmeKey' }));
+    expect(errors[0]?.message).toContain('nmeKey');
+  });
+
+  it('Unbekannte Mechanik ist ein Fehler', () => {
+    const files = copy();
+    dataOf(files, 'test-01').mechanic = 'cooking';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-01');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/mechanic' }));
+  });
+
+  it('Falscher Typ ist ein Fehler', () => {
+    const files = copy();
+    dataOf(files, 'testfigur').stage = '3';
+    expectErrorsIn(validate(files), 'testfigur');
+  });
+});
+
+describe('Lebensbereich und Lebenswerte je Level', () => {
+  it('Minispiel ohne Lebensbereich ist ein Fehler', () => {
+    const files = copy();
+    delete dataOf(files, 'test-01').area;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-01');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/area' }));
+  });
+
+  it('Quiz mit Lebensbereich ist ein Fehler', () => {
+    const files = copy();
+    dataOf(files, 'test-02').area = 'social';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-02');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/area' }));
+  });
+
+  it('Quiz mit betroffenen Lebenswerten ist ein Fehler', () => {
+    const files = copy();
+    dataOf(files, 'test-02').affectedLifeValues = ['budget'];
+    expectErrorsIn(validate(files), 'test-02');
+  });
+
+  it.each([[['happiness']], [['budget', 'budget']]])('Unbekannter oder doppelter Lebenswert %j', (values) => {
+    const files = copy();
+    dataOf(files, 'test-01').affectedLifeValues = values;
+    expectErrorsIn(validate(files), 'test-01');
+  });
+});
+
+describe('Dateien und IDs', () => {
+  it('Dateiname passt nicht zur ID: Fehler mit dieser Datei', () => {
+    const files = copy();
+    const level = structuredClone(dataOf(files, 'test-01'));
+    level.id = 'jonas-3';
+    files.push({ dir: 'levels', file: 'data/levels/jonas-03.json', data: level });
+    const errors = validate(files);
+    expect(errors).toEqual([expect.objectContaining({ file: 'data/levels/jonas-03.json', pointer: '/id' })]);
+  });
+
+  it.each(['Test_01', 'test--01', 'test-'])('ID mit ungültigen Zeichen %s ist ein Fehler', (id) => {
+    const files = copy();
+    dataOf(files, 'test-01').id = id;
+    expectErrorsIn(validate(files), 'test-01');
+  });
+});
+
+describe('Quellenpflicht', () => {
+  it('Karte ohne Quelle: Fehler mit Datei der Karte', () => {
+    const files = copy();
+    delete dataOf(files, 'beispielkarte').source;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'beispielkarte');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/source' }));
+  });
+
+  it('Dritte Quizfrage ohne Quelle: Fehler mit Datei des Quiz und betroffener Frage', () => {
+    const files = copy();
+    delete obj(questionsOf(files)[2]).source;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'beispielquiz');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/questions/2/source' }));
+    expect(errors.find((error) => error.pointer === '/questions/2/source')?.message).toContain('Frage 3');
+  });
+
+  it('Quelle ohne Abrufdatum ist ein Fehler', () => {
+    const files = copy();
+    delete sourceOf(files).accessed;
+    expectErrorsIn(validate(files), 'beispielkarte');
+  });
+
+  it('Quelle mit leerem Titel ist ein Fehler', () => {
+    const files = copy();
+    sourceOf(files).title = '';
+    expectErrorsIn(validate(files), 'beispielkarte');
+  });
+
+  it.each(['05.12.2026', '2026-02-30'])('Falsches Datumsformat %s ist ein Fehler', (accessed) => {
+    const files = copy();
+    sourceOf(files).accessed = accessed;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'beispielkarte');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/source/accessed' }));
+  });
+
+  it.each(['http://example.org', 'keine Adresse'])('Keine https-Adresse %s ist ein Fehler', (url) => {
+    const files = copy();
+    sourceOf(files).url = url;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'beispielkarte');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/source/url' }));
+  });
+
+  it('Vollständige Quelle: kein Fehler für die Karte', () => {
+    const files = copy();
+    Object.assign(sourceOf(files), {
+      url: 'https://example.org/andere-quelle',
+      title: 'Andere Beispielquelle',
+      accessed: '2026-12-06',
+    });
+    expect(validate(files)).toEqual([]);
+  });
+});
+
+describe('Aufbau von Dialogen', () => {
+  it('Runde mit zwei Antworten ist ein Fehler', () => {
+    const files = copy();
+    const round = obj(arr(dataOf(files, 'beispieldialog').rounds)[0]);
+    round.answers = arr(round.answers).slice(0, 2);
+    expectErrorsIn(validate(files), 'beispieldialog');
+  });
+
+  it('Stimmungsänderung außerhalb von −100 bis 100 ist ein Fehler', () => {
+    const files = copy();
+    const round = obj(arr(dataOf(files, 'beispieldialog').rounds)[0]);
+    obj(arr(round.answers)[1]).moodChange = 101;
+    expectErrorsIn(validate(files), 'beispieldialog');
+  });
+
+  it('Gültiger Dialog: kein Fehler', () => {
+    expect(validate(loaded.files).filter((error) => error.file.endsWith('beispieldialog.json'))).toEqual([]);
+  });
+});
+
+describe('Aufbau von Quiz', () => {
+  it('Quiz mit vier Fragen ist ein Fehler', () => {
+    const files = copy();
+    dataOf(files, 'beispielquiz').questions = questionsOf(files).slice(0, 4);
+    expectErrorsIn(validate(files), 'beispielquiz');
+  });
+
+  it('Unbekanntes Format ist ein Fehler', () => {
+    const files = copy();
+    obj(questionsOf(files)[1]).format = 'essay';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'beispielquiz');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/questions/1/format' }));
+  });
+
+  it('Gültiges Quiz: fünf Fragen in drei Formaten, kein Fehler', () => {
+    const formats = new Set(questionsOf(copy()).map((question) => obj(question).format));
+    expect(formats).toEqual(new Set(['multiple-choice', 'true-false', 'matching']));
+    expect(validate(loaded.files).filter((error) => error.file.endsWith('beispielquiz.json'))).toEqual([]);
+  });
+
+  it('Richtige Option fehlt: Fehler mit Datei und betroffener Frage', () => {
+    const files = copy();
+    const question = obj(questionsOf(files)[0]);
+    expect(arr(question.optionKeys)).toHaveLength(3);
+    question.correctIndex = 3;
+    const errors = validate(files);
+    expect(errors).toHaveLength(1);
+    expectErrorsIn(errors, 'beispielquiz');
+    expect(errors[0]?.pointer).toBe('/questions/0/correctIndex');
+    expect(errors[0]?.message).toContain('Frage 1');
+  });
+});
+
+describe('Querverweise', () => {
+  it('Station ohne Level: Fehler mit Datei der Figur und der Station', () => {
+    const files = copy();
+    arr(dataOf(files, 'testfigur').stations).push('jonas-09');
+    const errors = validate(files);
+    expect(errors).toHaveLength(1);
+    expectErrorsIn(errors, 'testfigur');
+    expect(errors[0]?.message).toContain('jonas-09');
+  });
+
+  it('Doppelte Station ist ein Fehler', () => {
+    const files = copy();
+    arr(dataOf(files, 'testfigur').stations).push('test-01');
+    expectErrorsIn(validate(files), 'testfigur');
+  });
+
+  it('Unbekannte Wissenskarte im Dialog: Fehler mit Datei des Dialogs und Karten-ID', () => {
+    const files = copy();
+    const round = obj(arr(dataOf(files, 'beispieldialog').rounds)[0]);
+    obj(arr(round.answers)[0]).cardId = 'gibt-es-nicht';
+    const errors = validate(files);
+    expect(errors).toHaveLength(1);
+    expectErrorsIn(errors, 'beispieldialog');
+    expect(errors[0]?.message).toContain('gibt-es-nicht');
+  });
+
+  it('Unbekannte Wissenskarte im Quiz ist ein Fehler', () => {
+    const files = copy();
+    obj(questionsOf(files)[0]).cardId = 'gibt-es-nicht';
+    expectErrorsIn(validate(files), 'beispielquiz');
+  });
+
+  it('Stufe doppelt vergeben ist ein Fehler', () => {
+    const files = copy();
+    const other = structuredClone(dataOf(files, 'testfigur'));
+    other.id = 'zweitfigur';
+    other.color = '#654321';
+    files.push({ dir: 'characters', file: 'data/characters/zweitfigur.json', data: other });
+    const errors = validate(files);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.pointer).toBe('/stage');
+    expect(errors[0]?.message).toContain('3');
+  });
+});
+
+describe('Verfügbare Figur hat einen Pfad', () => {
+  it('Verfügbar ohne Stationen: Fehler mit Datei der Figur', () => {
+    const files = copy();
+    dataOf(files, 'testfigur').stations = [];
+    const errors = validate(files);
+    expect(errors).toHaveLength(1);
+    expectErrorsIn(errors, 'testfigur');
+  });
+
+  it('Nicht verfügbare Figur ohne Stationen ist erlaubt', () => {
+    const files = copy();
+    Object.assign(dataOf(files, 'testfigur'), { stations: [], available: false });
+    expect(validate(files)).toEqual([]);
+  });
+});
+
+describe('Texte nur über Schlüssel', () => {
+  it('Schlüssel fehlt: Fehler mit Datei und fehlendem Schlüssel', () => {
+    const files = copy();
+    dataOf(files, 'test-01').titleKey = 'levels.test-01.untertitel';
+    const errors = validate(files);
+    expect(errors).toHaveLength(1);
+    expectErrorsIn(errors, 'test-01');
+    expect(errors[0]?.message).toContain('levels.test-01.untertitel');
+  });
+
+  it('Leerer Text gilt als fehlend', () => {
+    const locale = copyLocale();
+    obj(obj(locale.levels)['test-02']).title = '  ';
+    expectErrorsIn(validate(loaded.files, locale), 'test-02');
+  });
+
+  it('Schlüssel in Listen (…Keys) werden geprüft', () => {
+    const locale = copyLocale();
+    delete obj(obj(locale.quizzes).beispielquiz).q5;
+    const errors = validate(loaded.files, locale);
+    expectErrorsIn(errors, 'beispielquiz');
+    expect(errors.map((error) => error.pointer)).toEqual([
+      '/questions/4/promptKey',
+      '/questions/4/optionKeys/0',
+      '/questions/4/optionKeys/1',
+    ]);
+  });
+
+  it('Schlüssel vorhanden: kein Fehler; Angaben der Quelle sind keine Schlüssel', () => {
+    expect(validate(loaded.files)).toEqual([]);
+  });
+});
+
+describe('Kurze Wissenskarten', () => {
+  const words = (count: number): string => Array.from({ length: count }, (_, index) => `Wort${index}`).join(' ');
+
+  function withCardText(text: string): ContentError[] {
+    const locale = copyLocale();
+    obj(obj(locale.cards).beispielkarte).text = text;
+    return validate(loaded.files, locale);
+  }
+
+  it('Karte mit 40 Wörtern: kein Fehler', () => {
+    expect(withCardText(words(40))).toEqual([]);
+  });
+
+  it('Karte mit 41 Wörtern: Fehler mit Datei der Karte und Wortzahl', () => {
+    const errors = withCardText(words(41));
+    expect(errors).toHaveLength(1);
+    expectErrorsIn(errors, 'beispielkarte');
+    expect(errors[0]?.message).toContain('41');
+  });
+
+  it('Wörter sind durch Leerraum getrennt', () => {
+    expect(countWords('  Kuchen   ohne\nEi – lecker ')).toBe(5);
+  });
+});
+
+describe('Keine Folgefehler aus Formfehlern', () => {
+  it('Dialog mit Schemafehler meldet keinen unbekannten Kartenverweis', () => {
+    const files = copy();
+    const dialogue = dataOf(files, 'beispieldialog');
+    dialogue.extra = true;
+    const round = obj(arr(dialogue.rounds)[0]);
+    obj(arr(round.answers)[0]).cardId = 'gibt-es-nicht';
+    const errors = validate(files);
+    expect(errors).toEqual([expect.objectContaining({ pointer: '/extra' })]);
+  });
+
+  it('Level mit Schemafehler erzeugt keinen Fehler „Station ohne Level“ in der Figur', () => {
+    const files = copy();
+    delete dataOf(files, 'test-01').titleKey;
+    const errors = validate(files);
+    expect(errors).toHaveLength(1);
+    expectErrorsIn(errors, 'test-01');
+  });
+});
+
+describe('Plausible Quellen', () => {
+  it('Abrufdatum in der Zukunft: Fehler mit Datei und Abrufdatum', () => {
+    const files = copy();
+    sourceOf(files).accessed = '2026-12-07';
+    const errors = validate(files);
+    expect(errors).toHaveLength(1);
+    expectErrorsIn(errors, 'beispielkarte');
+    expect(errors[0]?.message).toContain('2026-12-07');
+  });
+
+  it('Abrufdatum in der Zukunft in einer Quizfrage nennt die Frage', () => {
+    const files = copy();
+    obj(obj(questionsOf(files)[3]).source).accessed = '2027-01-01';
+    const errors = validate(files);
+    expect(errors).toEqual([expect.objectContaining({ pointer: '/questions/3/source/accessed' })]);
+    expect(errors[0]?.message).toContain('Frage 4');
+  });
+
+  it('Abrufdatum am Prüftag: kein Fehler', () => {
+    const files = copy();
+    sourceOf(files).accessed = '2026-12-06';
+    expect(validate(files)).toEqual([]);
+  });
+
+  it.each(['https://www.example.org/quelle', 'https://localhost/quelle', 'https://EXAMPLE.com/x'])(
+    'Beispiel-Adresse %s in Spieldaten: Fehler mit Datei der Karte',
+    (url) => {
+      const files = copy();
+      // Nur die Karte prüfen, damit die Quiz-Quellen des Beispielsatzes nicht mitzählen
+      const card = files.filter((entry) => entry.dir === 'cards');
+      sourceOf(files).url = url;
+      const errors = validate(card, fixtureLocale, { today: '2026-12-06', gameData: true });
+      expect(errors).toHaveLength(1);
+      expectErrorsIn(errors, 'beispielkarte');
+      expect(errors[0]?.pointer).toBe('/source/url');
+    },
+  );
+
+  it('Echte Adresse in Spieldaten: kein Fehler', () => {
+    const files = copy();
+    sourceOf(files).url = 'https://www.umweltbundesamt.de/';
+    const card = files.filter((entry) => entry.dir === 'cards');
+    expect(validate(card, fixtureLocale, { today: '2026-12-06', gameData: true })).toEqual([]);
+  });
+
+  it('Beispiel-Adresse in Testdaten: kein Fehler', () => {
+    const files = copy();
+    sourceOf(files).url = 'https://example.org/quelle';
+    expect(validate(files, fixtureLocale, { today: '2026-12-06', gameData: false })).toEqual([]);
+  });
+
+  it('heute in Europe/Berlin: 2026-12-06T23:30:00Z ist dort schon der 2026-12-07', () => {
+    expect(isoDateInBerlin(new Date('2026-12-06T23:30:00Z'))).toBe('2026-12-07');
+    expect(isoDateInBerlin(new Date('2026-12-06T22:59:00Z'))).toBe('2026-12-06');
+    expect(isoDateInBerlin(new Date('2026-07-01T22:30:00Z'))).toBe('2026-07-02');
+  });
+});
+
+describe('formatContentErrors', () => {
+  it('gibt je Fehler eine Zeile mit Datei, Stelle und Meldung aus', () => {
+    expect(
+      formatContentErrors([
+        { file: 'a.json', pointer: '/x', message: 'kaputt' },
+        { file: 'b.json', pointer: '', message: 'fehlt' },
+      ]),
+    ).toBe('a.json /x: kaputt\nb.json: fehlt');
+  });
+});

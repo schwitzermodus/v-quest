@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schwitzermodus.github.io/v-quest/schemas/level.schema.json",
+  "title": "Level",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "titleKey", "mechanic", "affectedLifeValues"],
+  "properties": {
+    "id": { "$ref": "#/$defs/id" },
+    "titleKey": { "$ref": "#/$defs/textKey" },
+    "mechanic": { "enum": ["reaction", "hidden-object", "puzzle", "dialogue", "quiz"] },
+    "area": { "enum": ["shopping-cooking", "social", "on-the-go", "society"] },
+    "affectedLifeValues": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["relationships", "budget", "serenity"] }
+    }
+  },
+  "if": {
+    "properties": { "mechanic": { "const": "quiz" } },
+    "required": ["mechanic"]
+  },
+  "then": {
+    "properties": {
+      "area": false,
+      "affectedLifeValues": { "type": "array", "maxItems": 0 }
+    }
+  },
+  "else": {
+    "required": ["area"]
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "textKey": { "type": "string", "pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*$" }
+  }
+}

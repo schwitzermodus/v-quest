@@ -1,0 +1,7 @@
+{
+  "id": "jonas-01",
+  "titleKey": "levels.jonas-01.title",
+  "mechanic": "reaction",
+  "area": "shopping-cooking",
+  "affectedLifeValues": ["budget", "serenity"]
+}
