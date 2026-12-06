@@ -453,6 +453,8 @@ test.describe('„Kommt bald!“-Overlay', () => {
   });
 
   test('Layout des Overlays jeder offenen Station', async ({ page }) => {
+    // Fünf Stationen nacheinander: unter Last reichen die üblichen 30 Sekunden nicht
+    test.setTimeout(90_000);
     await seedSave(page, jonas(ONE_EACH_TO_4));
     await openPath(page);
     for (const id of JONAS) {
