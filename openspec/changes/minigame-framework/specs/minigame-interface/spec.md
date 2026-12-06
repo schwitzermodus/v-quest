@@ -1,0 +1,114 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Gemeinsame Minispiel-Schnittstelle
+Jedes Minispiel SHALL Leveldaten und die aktuellen Lebenswerte der Figur als Eingabe erhalten und genau ein Ergebnis liefern, bestehend aus Sternen (0 bis 3), Lebenswert-Änderungen und den IDs der ausgelösten Wissenskarten (leer erlaubt). Ein Minispiel MUST NOT Spielstand, Speicher oder Navigation selbst ändern; es meldet sein Ergebnis nur an den Rahmen.
+
+#### Scenario: Eingabe
+- **WHEN** der Rahmen ein Minispiel für `jonas-01` startet und Jonas Beziehungen 70, Budget 45 und Gelassenheit 0 hat
+- **THEN** erhält das Minispiel das Level `jonas-01` und die Lebenswerte 70, 45 und 0
+
+#### Scenario: Ergebnis ohne Fehler
+- **WHEN** ein Minispiel mit 3 Sternen, Budget −5 und ohne Karten endet
+- **THEN** erhält der Rahmen genau dieses Ergebnis mit leerer Kartenliste
+
+#### Scenario: Minispiel bucht nicht selbst
+- **WHEN** der Quelltext von `src/minigames` geprüft wird
+- **THEN** importiert er weder `src/session` noch `bookResult` noch den lokalen Speicher
+
+### Requirement: Rahmen prüft und verbucht das Ergebnis
+Der Rahmen SHALL ein gemeldetes Ergebnis vor dem Verbuchen prüfen: gültige Sterne, gültige Lebenswert-Änderungen und nur Karten-IDs, zu denen es einen Datensatz gibt. Ein gültiges Ergebnis MUST über das `bookResult` des Spielkerns mit Sternen, Lebenswert-Änderungen und Karten gemeinsam verbucht werden, sobald das Minispiel endet. Ein ungültiges oder abgelehntes Ergebnis MUST als Ganzes verworfen werden, ohne dass sich Spielstand oder Speicher ändern.
+
+#### Scenario: Verbuchen beim Spielende
+- **WHEN** ein Minispiel für `jonas-01` mit 2 Sternen, Budget −5 und der Karte `whey-is-milk` endet
+- **THEN** hat Jonas an Station 1 2 Sterne und Budget 45
+- **AND** steht `whey-is-milk` im gespeicherten Spielstand unter den gesehenen Karten
+- **AND** das alles, bevor die Karte oder das Ergebnis angezeigt wird
+
+#### Scenario: Unbekannte Karte
+- **WHEN** ein Minispiel mit der Karten-ID `gibt-es-nicht` endet
+- **THEN** wird nichts verbucht und nichts gespeichert
+- **AND** erscheint ein freundlicher Hinweis mit einem Weg zurück zum Pfad
+- **AND** erscheint kein Konsolenfehler, nur eine Warnung für die Entwicklung
+
+#### Scenario: Ungültige Sterne
+- **WHEN** ein Minispiel mit 4 Sternen endet
+- **THEN** wird nichts verbucht und nichts gespeichert, und der freundliche Hinweis erscheint
+
+#### Scenario: Vom Spielkern abgelehnt
+- **WHEN** der Spielkern das Ergebnis ablehnt, etwa weil die Station gesperrt ist
+- **THEN** ändert sich der Spielstand nicht und der freundliche Hinweis erscheint
+
+### Requirement: Abbruch verbucht nichts
+Verlässt jemand ein laufendes Minispiel über die Zurück-Schaltfläche, die Zurück-Taste oder die Zurück-Wischgeste des Browsers, SHALL das Spiel zum Pfad zurückkehren, ohne Sterne, Lebenswerte oder Karten zu verbuchen.
+
+#### Scenario: Zurück im Spiel
+- **WHEN** ein Minispiel läuft und jemand im Browser Zurück wählt
+- **THEN** zeigt das Spiel den Pfad und Sterne, Lebenswerte, gesehene Karten und gespeicherter Spielstand sind unverändert
+
+### Requirement: Registry der Minispiele
+Das Spiel SHALL jeder Mechanik höchstens ein Minispiel zuordnen. Das Antippen einer offenen Station, deren Mechanik ein Minispiel hat, MUST dieses Minispiel direkt starten. Hat die Mechanik keines, MUST das „Kommt bald!“-Overlay erscheinen. In diesem Change ist die Registry leer.
+
+#### Scenario: Station mit Minispiel
+- **WHEN** für die Mechanik Reaktion & Geschick ein Minispiel registriert ist und jemand auf die offene Station 1 tippt
+- **THEN** startet das Minispiel für `jonas-01` ohne Overlay
+
+#### Scenario: Station ohne Minispiel
+- **WHEN** für die Mechanik kein Minispiel registriert ist und jemand auf die offene Station tippt
+- **THEN** erscheint das „Kommt bald!“-Overlay
+
+#### Scenario: Quiz-Station
+- **WHEN** jemand auf die offene Quiz-Station tippt, solange keine Quiz-Station gebaut ist
+- **THEN** erscheint das „Kommt bald!“-Overlay mit dem Quiz-Text
+
+### Requirement: Platzhalter-Minispiel nur in der Vorschau
+Das Spiel SHALL ein Platzhalter-Minispiel enthalten, das die echte Schnittstelle benutzt und nur im Vorschau-Modus erreichbar ist. Es MUST deutlich als Platzhalter gekennzeichnet sein und vier Knöpfe zeigen: 3 Sterne fehlerfrei, 2 Sterne mit einem Fehler, 1 Stern mit zwei Fehlern, 0 Sterne mit drei Fehlern.
+
+#### Scenario: Nicht ohne Vorschau
+- **WHEN** jemand das Spiel ohne `vorschau` in der Adresse öffnet und durch alle Ansichten spielt
+- **THEN** erscheint nirgends ein Platzhalter-Minispiel oder ein Knopf dafür
+
+#### Scenario: Kennzeichnung
+- **WHEN** das Platzhalter-Minispiel läuft
+- **THEN** zeigt es den Hinweis „Platzhalter: nur ein Test des Rahmens, kein echtes Spiel“ sowie das Abzeichen „Vorschau“
+
+#### Scenario: Adresse mit Platzhalter ohne Vorschau
+- **WHEN** ein Verlaufseintrag des Platzhalters im Browser erreicht wird (etwa per Vorwärts), obwohl `vorschau` nicht in der Adresse steht
+- **THEN** zeigt das Spiel den Pfad und startet nichts
+
+### Requirement: Ergebnis des Platzhalter-Minispiels
+Ein Knopf des Platzhalters SHALL das Spiel mit dieser Sternzahl und den Lebenswert-Änderungen (Sterne − 1) × 5 für die betroffenen Lebenswerte der Station beenden. Je Fehler MUST es der Reihe nach eine der vorhandenen Beispielkarten auslösen (`whey-is-milk`, `vegan-label` und, falls vorhanden, `b12-supplement`), höchstens so viele, wie es Beispielkarten gibt.
+
+#### Scenario: Zwei Fehler
+- **WHEN** im Platzhalter für `jonas-01` bei neuem Spielstand „1 Stern, zwei Fehler“ gewählt wird
+- **THEN** werden 1 Stern, Budget 50 und Gelassenheit 50 verbucht und die Karten `whey-is-milk` und `vegan-label` ausgelöst
+
+#### Scenario: Weniger Beispielkarten als Fehler
+- **WHEN** es nur zwei Beispielkarten gibt und im Platzhalter „0 Sterne, drei Fehler“ gewählt wird
+- **THEN** werden genau diese zwei Karten ausgelöst
+
+#### Scenario: Ohne Fehler
+- **WHEN** im Platzhalter „3 Sterne, fehlerfrei“ gewählt wird
+- **THEN** werden keine Karten ausgelöst
+
+### Requirement: Navigation im Spiel
+Das Starten eines Minispiels SHALL einen Verlaufseintrag synchron im Tipp anlegen; beim Platzhalter MUST dieser Eintrag den Eintrag des Overlays ersetzen statt einen weiteren anzulegen. Zurück-Schaltfläche, Zurück-Taste und Zurück-Wischgeste MUST aus dem Spiel, aus Wissenskarte und aus dem Ergebnis-Screen genau einen Schritt zum Pfad führen, ohne Zwischenschritte durch wirkungslose Einträge, auch beim Platzhalter. Nach einem Neuladen im Spiel SHALL das Spiel auf der Stufenwahl starten.
+
+#### Scenario: Wischgeste auf dem Ergebnis
+- **WHEN** der Ergebnis-Screen angezeigt wird und jemand im Browser Zurück wählt
+- **THEN** zeigt das Spiel den Pfad und das Ergebnis bleibt verbucht
+
+#### Scenario: Zurück aus dem Platzhalter
+- **WHEN** jemand in der Vorschau über „Rahmen ausprobieren“ das Platzhalter-Spiel startet und im Browser einmal Zurück wählt
+- **THEN** zeigt das Spiel den Pfad, nicht das Overlay
+- **AND** verlässt ein zweites Zurück das Spiel zur vorher besuchten Seite
+
+#### Scenario: Neuladen im Spiel
+- **WHEN** jemand im laufenden Minispiel die Seite neu lädt und danach im Browser Zurück wählt
+- **THEN** zeigt das Spiel nach dem Neuladen die Stufenwahl
+- **AND** verlässt das erste Zurück das Spiel zur vorher besuchten Seite
+
+#### Scenario: Doppeltes Tippen
+- **WHEN** jemand zweimal schnell auf „Weiter“ des Ergebnis-Screens tippt
+- **THEN** zeigt das Spiel den Pfad, nicht die Stufenwahl
