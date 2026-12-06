@@ -64,7 +64,7 @@ Ein Ergebnis für eine gesperrte Station oder für eine Station, die nicht im ü
 - **THEN** wird das Ergebnis abgelehnt und Sterne und Lebenswerte bleiben unverändert
 
 ### Requirement: Ergebnis als Ganzes verbuchen
-Ein gültiges Ergebnis SHALL Sterne und Lebenswert-Änderungen gemeinsam verbuchen. Die Lebenswert-Änderungen MUST bei jedem verbuchten Versuch wirken, auch bei 0 Sternen und bei Wiederholungen.
+Ein gültiges Ergebnis SHALL Sterne, Lebenswert-Änderungen und gesehene Karten gemeinsam verbuchen. Die Lebenswert-Änderungen MUST bei jedem verbuchten Versuch wirken, auch bei 0 Sternen und bei Wiederholungen.
 
 #### Scenario: Erfolgreicher Versuch
 - **WHEN** für Jonas an Station 1 ein Ergebnis mit 3 Sternen, Budget −5 und Gelassenheit +10 verbucht wird
@@ -84,7 +84,7 @@ Ein gültiges Ergebnis SHALL Sterne und Lebenswert-Änderungen gemeinsam verbuch
 
 #### Scenario: Mehrere Fehler zugleich
 - **WHEN** ein Ergebnis mehrere Fehler enthält, etwa 4 Sterne für eine gesperrte Station
-- **THEN** nennt die Ablehnung genau einen Grund, und zwar den ersten in der festen Reihenfolge Figur, Sterne, Lebenswert-Änderungen, Station im Pfad, Station offen (hier: ungültige Sterne)
+- **THEN** nennt die Ablehnung genau einen Grund, und zwar den ersten in der festen Reihenfolge Figur, Sterne, Lebenswert-Änderungen, Karten, Station im Pfad, Station offen (hier: ungültige Sterne)
 
 ### Requirement: Sternesumme je Figur
 Die Sternesumme einer Figur SHALL die Summe der besten Sternzahlen aller ihrer gespielten Stationen sein.
@@ -96,3 +96,37 @@ Die Sternesumme einer Figur SHALL die Summe der besten Sternzahlen aller ihrer g
 #### Scenario: Neue Figur
 - **WHEN** für Mia noch kein Ergebnis verbucht wurde
 - **THEN** beträgt ihre Sternesumme 0
+
+### Requirement: Gesehene Wissenskarten mit dem Ergebnis verbuchen
+Ein Ergebnis SHALL optional eine Liste von Karten-IDs tragen. Ein gültiges Ergebnis MUST diese IDs zusammen mit Sternen und Lebenswert-Änderungen als gesehene Karten verbuchen, neue IDs hinten angehängt, bereits gesehene nicht erneut. Gesehene Karten gelten für den ganzen Spielstand, nicht je Figur.
+
+#### Scenario: Neue Karte
+- **WHEN** für Jonas an Station 1 ein Ergebnis mit der Karte `whey-is-milk` verbucht wird
+- **THEN** ist `whey-is-milk` als gesehen verbucht
+
+#### Scenario: Wiederholte Karte
+- **WHEN** `whey-is-milk` bereits gesehen wurde und ein Ergebnis mit `whey-is-milk` und `vegan-label` verbucht wird
+- **THEN** sind `whey-is-milk` und `vegan-label` je genau einmal gesehen, in dieser Reihenfolge
+
+#### Scenario: Doppelte Karte im selben Ergebnis
+- **WHEN** ein Ergebnis mit den Karten `whey-is-milk` und `whey-is-milk` verbucht wird
+- **THEN** ist `whey-is-milk` genau einmal als gesehen verbucht
+
+#### Scenario: Ohne Karten
+- **WHEN** ein Ergebnis ohne Kartenliste verbucht wird
+- **THEN** bleiben die gesehenen Karten unverändert
+
+#### Scenario: Abgelehntes Ergebnis nimmt keine Karten auf
+- **WHEN** ein Ergebnis für eine gesperrte Station mit der Karte `whey-is-milk` verbucht werden soll
+- **THEN** wird es abgelehnt und `whey-is-milk` gilt nicht als gesehen
+
+### Requirement: Ungültige Karten ablehnen
+Besteht die Kartenliste eines Ergebnisses nicht aus nicht leeren Zeichenketten, SHALL das Ergebnis als Ganzes mit dem Grund „ungültige Karten“ abgelehnt werden. In der festen Prüfreihenfolge MUST dieser Grund nach den Lebenswert-Änderungen und vor „Station im Pfad“ stehen.
+
+#### Scenario: Ungültige Karten
+- **WHEN** ein Ergebnis mit einer leeren Zeichenkette als Karten-ID oder einer Zahl in der Liste verbucht werden soll
+- **THEN** wird das Ergebnis als Ganzes abgelehnt und Sterne, Lebenswerte und gesehene Karten bleiben unverändert
+
+#### Scenario: Reihenfolge der Gründe
+- **WHEN** ein Ergebnis ungültige Karten und eine unbekannte Station enthält
+- **THEN** nennt die Ablehnung den Grund „ungültige Karten“
