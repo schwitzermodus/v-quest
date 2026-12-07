@@ -281,6 +281,7 @@ export function validateContent(
       checkCharacter(file, data, levelIds, stageOwners, errors);
     }
     if (dir === 'quizzes') checkQuizOptions(file, data, errors);
+    if (dir === 'levels') checkReaction(file, data, errors);
     if (dir === 'cards') checkCardLength(file, data, locale, errors);
 
     walk(data, ({ key, value, path }) => {
@@ -356,6 +357,59 @@ function checkQuizOptions(file: string, data: JsonObject, errors: ContentError[]
         file,
         pointer: `/questions/${index}/correctIndex`,
         message: `Richtige Option ${correct} gibt es nicht, die Frage hat ${options} Optionen (Frage ${index + 1})`,
+      });
+    }
+  });
+}
+
+/**
+ * Reaktions-Level (Spec `content-validation`): eindeutige Produkt-IDs, mindestens ein veganes und ein
+ * nicht veganes Produkt, und kein Erkennungsmerkmal für vegan: Zu jedem nicht veganen Produkt gibt es
+ * ein veganes gleicher Form und Farbe, und jeder seiner Preise kommt auch bei einem veganen vor.
+ * Pflicht bzw. Verbot des Blocks je Mechanik prüft das Schema.
+ */
+function checkReaction(file: string, data: JsonObject, errors: ContentError[]): void {
+  const reaction = data.reaction;
+  if (!isObject(reaction) || !Array.isArray(reaction.products)) return;
+  const products = reaction.products.filter(isObject);
+  const pointer = (index: number, field?: string): string =>
+    `/reaction/products/${index}${field === undefined ? '' : `/${field}`}`;
+
+  const seen = new Set<string>();
+  products.forEach((product, index) => {
+    const id = String(product.id);
+    if (seen.has(id)) {
+      errors.push({ file, pointer: pointer(index, 'id'), message: `Produkt-ID „${id}“ kommt im Level mehrfach vor` });
+    }
+    seen.add(id);
+  });
+
+  const vegan = products.filter((product) => product.vegan === true);
+  const nonVegan = products.filter((product) => product.vegan === false);
+  if (vegan.length === 0 || nonVegan.length === 0) {
+    errors.push({
+      file,
+      pointer: '/reaction/products',
+      message: 'Ein Reaktions-Level braucht mindestens ein veganes und ein nicht veganes Produkt',
+    });
+  }
+
+  products.forEach((product, index) => {
+    if (product.vegan !== false) return;
+    const id = String(product.id);
+    const twin = vegan.some((other) => other.shape === product.shape && other.color === product.color);
+    if (!twin) {
+      errors.push({
+        file,
+        pointer: pointer(index),
+        message: `Nicht veganes Produkt „${id}“ hat kein veganes Gegenstück mit Form „${String(product.shape)}“ und Farbe ${String(product.color)}`,
+      });
+    }
+    if (!vegan.some((other) => other.price === product.price)) {
+      errors.push({
+        file,
+        pointer: pointer(index, 'price'),
+        message: `Preis ${String(product.price)} € von „${id}“ kommt bei keinem veganen Produkt vor und verrät es`,
       });
     }
   });

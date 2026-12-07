@@ -120,7 +120,9 @@ test.describe('Stufenwahl', () => {
 
     const started = Date.now();
     await rapidTaps(page, point, 10);
-    expect(Date.now() - started, 'zehn Tipps in unter 1 s').toBeLessThan(1_000);
+    // Die Tipps gehen ohne Wartezeit raus; unter CI-Last braucht schon das Senden länger als 1 s.
+    // Der eigentliche Beleg ist, dass alle zehn Tipps zählen und die Figur danach ruht.
+    expect(Date.now() - started, 'zehn Tipps in unter 3 s').toBeLessThan(3_000);
     await page.waitForFunction(() => window.__VQUEST__?.feedback?.['character:tom']?.count === 10);
 
     await page.waitForTimeout(1_000);

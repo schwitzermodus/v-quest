@@ -69,6 +69,40 @@ Plausibilität: Das Abrufdatum liegt nicht nach dem heutigen Datum in Deutschlan
 3. Die ID an der richtigen Stelle in `stations` der Figur einfügen.
 4. `npm run content:check` ausführen.
 
+## Reaktions-Level (Mechanik `reaction`)
+
+Ein Level mit `"mechanic": "reaction"` braucht den Block `reaction`; jedes andere Level darf ihn nicht haben (Schema, `if/then`). **Neues Reaktions-Level = neue Datei**: Das Minispiel liest alle Werte aus diesem Block, der Code kennt keine Produktnamen.
+
+| Feld | Inhalt |
+| --- | --- |
+| `goal` | Listenziel: so viele vegane Produkte sollen in den Wagen (ganze Zahl 1–30) |
+| `durationSeconds` | Rundendauer in Sekunden (30–120) |
+| `baseMoney` | Spielgeld ohne Budget-Bonus in ganzen Euro (1–99); im Spiel kommt 1 € je volle 10 Punkte Budget dazu |
+| `tempoIncreasePercent` | Steigerung von Tempo und Takt über die Rundendauer in Prozent (0–50, ganze Zahl) |
+| `products` | 2–40 Produkte, siehe unten |
+
+Je Produkt: `id` (ID-Muster, im Level eindeutig), `nameKey` (Schlüssel `products.<id>` in `locales/de.json`), `vegan` (`true`/`false`), `price` (Spielpreis, ganze Euro 1–9, Fantasiepreis), `shape` (`bottle`, `block`, `box`, `can`, `tub`, `wedge`, `bag`, `round`, `pack`), `color` (`#RRGGBB` in Großbuchstaben), optional `cardId` (Wissenskarte nach einem Fehlgriff auf dieses Produkt). Ein Feld für eine Karte bei durchgerutschten Produkten gibt es bewusst nicht.
+
+```json
+"reaction": {
+  "goal": 15,
+  "durationSeconds": 75,
+  "baseMoney": 20,
+  "tempoIncreasePercent": 20,
+  "products": [
+    { "id": "cow-milk", "nameKey": "products.cow-milk", "vegan": false, "price": 1, "shape": "bottle", "color": "#8EC9E8" },
+    { "id": "oat-drink", "nameKey": "products.oat-drink", "vegan": true, "price": 2, "shape": "bottle", "color": "#8EC9E8" }
+  ]
+}
+```
+
+Regeln der Inhaltsprüfung (damit nichts verrät, ob ein Produkt vegan ist):
+- **Zwillingsregel:** Zu jedem nicht veganen Produkt gibt es ein veganes Produkt mit derselben Form und derselben Farbe.
+- **Preisregel:** Jeder Preis eines nicht veganen Produkts kommt auch bei mindestens einem veganen Produkt vor.
+- Mindestens ein veganes und ein nicht veganes Produkt; Produkt-IDs eindeutig; `nameKey` und `cardId` müssen auflösbar sein.
+
+Produktnamen brechen nur an Leerzeichen um (höchstens zwei Zeilen à 206 Spielpixel). Ist ein einzelnes Wort zu breit, bekommt der Name in `locales/de.json` einen Bindestrich oder einen festen Zeilenumbruch, nie eine kleinere Schrift.
+
 ## Neue Wissenskarte ergänzen
 
 1. Datei `src/content/data/cards/<id>.json` mit `id`, `topic` (`product`, `nutrition`, `environment`, `animals`, `practice`), `titleKey`, `textKey` und `source` anlegen.

@@ -100,3 +100,26 @@ describe('resolveStationAction', () => {
     expect(resolveStationAction(level('puzzle'), registry, { open: false })).toBe('locked');
   });
 });
+
+describe('resolveStationAction mit Vorschau', () => {
+  const level = (mechanic: Mechanic): LevelData => ({
+    id: 'x-01',
+    titleKey: 'levels.jonas-01.title',
+    mechanic,
+    affectedLifeValues: [],
+  });
+  const registry = (mechanic: Mechanic): unknown => (mechanic === 'reaction' ? { mechanic } : undefined);
+
+  it.each([
+    [true, 'reaction', false, 'play'],
+    [true, 'reaction', true, 'previewPlay'],
+    [true, 'puzzle', false, 'comingSoon'],
+    [true, 'puzzle', true, 'comingSoon'],
+    [false, 'reaction', false, 'locked'],
+    [false, 'reaction', true, 'locked'],
+    [false, 'puzzle', false, 'locked'],
+    [false, 'puzzle', true, 'locked'],
+  ] as const)('offen %s, Mechanik %s, Vorschau %s → %s', (open, mechanic, preview, action) => {
+    expect(resolveStationAction(level(mechanic), registry, { open, preview })).toBe(action);
+  });
+});

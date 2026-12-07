@@ -128,12 +128,17 @@ export interface NavContext {
 
 /**
  * Ziel nach den Regeln: unbekannte/nicht verfügbare Figur → Stufenwahl; gesperrte Station, Platzhalter
- * ohne Vorschau und Spiel ohne registriertes Minispiel → Pfad; unbekannte Karte → Lexikon.
+ * ohne Vorschau, Spiel ohne registriertes Minispiel und Overlay einer Station mit Minispiel ohne Vorschau
+ * → Pfad; unbekannte Karte → Lexikon.
  */
 export function effectiveRoute(target: Route, context: NavContext): Route {
   if (target.view === 'start') return START_ROUTE;
   if (!context.isCharacterAvailable(target.characterId)) return START_ROUTE;
   if (target.view === 'overlay' && !context.isStationOpen(target.characterId, target.stationId)) {
+    return { view: 'path', characterId: target.characterId };
+  }
+  // Veralteter Eintrag: Eine Station mit Minispiel hat ohne Vorschau kein Overlay mehr
+  if (target.view === 'overlay' && !context.isPreview() && context.hasMinigame(target.stationId)) {
     return { view: 'path', characterId: target.characterId };
   }
   if (target.view === 'play') {

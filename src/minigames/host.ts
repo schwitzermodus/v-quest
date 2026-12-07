@@ -41,6 +41,43 @@ export interface ButtonOptions {
   readonly onTap: () => void;
 }
 
+/** Produkt im Test-Hook des Reaktionsspiels (Fläche in Spielpixeln). */
+export interface ReactionHookItem {
+  readonly key: string;
+  readonly productId: string;
+  readonly vegan: boolean;
+  readonly price: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly state: 'shelf' | 'taken' | 'rejected';
+}
+
+/** Zustand des Reaktionsspiels im nur lesenden Test-Hook (`play.minigame`). */
+export interface ReactionHookState {
+  readonly kind: 'reaction';
+  readonly phase: 'intro' | 'running' | 'paused' | 'over';
+  readonly seed: number;
+  readonly elapsedMs: number;
+  readonly durationMs: number;
+  readonly moneyLeft: number;
+  readonly inCart: number;
+  readonly goal: number;
+  readonly mistakes: number;
+  readonly missed: number;
+  readonly failedPurchases: number;
+  readonly endReason: 'goal' | 'time' | 'money' | null;
+  /** Aktuelles Tempo in Spielpixeln je Sekunde. */
+  readonly speed: number;
+  /** `performance.now()` beim Erfassen dieses Schnappschusses. */
+  readonly publishedAt: number;
+  readonly items: readonly ReactionHookItem[];
+}
+
+/** Was ein Minispiel dem Test-Hook meldet; nur serialisierbare Daten. */
+export type MinigameHookState = ReactionHookState;
+
 export interface MinigameHost {
   readonly scene: Phaser.Scene;
   readonly ui: SceneUi;
@@ -52,4 +89,9 @@ export interface MinigameHost {
   addButton(options: ButtonOptions): void;
   /** Meldet das Ergebnis genau einmal; weitere Aufrufe werden ignoriert. */
   finish(result: MinigameResult): void;
+  /**
+   * Meldet einen Schnappschuss an den nur lesenden Test-Hook (`play.minigame`), zusammen mit den
+   * Texten und Flächen der Szene im selben Bild. Der Rahmen kopiert; Spielende sehen nichts davon.
+   */
+  publish(state: MinigameHookState): void;
 }

@@ -1,0 +1,18 @@
+{
+  "id": "test-03",
+  "titleKey": "levels.test-03.title",
+  "mechanic": "reaction",
+  "area": "shopping-cooking",
+  "affectedLifeValues": ["budget", "serenity"],
+  "reaction": {
+    "goal": 5,
+    "durationSeconds": 60,
+    "baseMoney": 10,
+    "tempoIncreasePercent": 10,
+    "products": [
+      { "id": "testprodukt-a", "nameKey": "products.testprodukt-a", "vegan": false, "price": 2, "shape": "bottle", "color": "#8EC9E8", "cardId": "beispielkarte" },
+      { "id": "testprodukt-b", "nameKey": "products.testprodukt-b", "vegan": true, "price": 2, "shape": "bottle", "color": "#8EC9E8" },
+      { "id": "testprodukt-c", "nameKey": "products.testprodukt-c", "vegan": true, "price": 1, "shape": "bag", "color": "#C98B5B" }
+    ]
+  }
+}

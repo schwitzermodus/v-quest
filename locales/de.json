@@ -87,7 +87,45 @@
     "jonas-05": { "title": "Die erste Woche" }
   },
   "overlay": {
-    "tryFrame": "Rahmen ausprobieren"
+    "tryFrame": "Rahmen ausprobieren",
+    "playTitle": "Bereit?",
+    "play": "Spiel starten"
+  },
+  "reaction": {
+    "intro": "Jonas’ Liste: {{goal}} vegane Sachen. Tipp sie an, dann landen sie im Wagen. Alles andere bleibt im Regal. Dein Geld: {{money}} €.",
+    "start": "Los geht’s!",
+    "time": "Zeit {{time}}",
+    "money": "Geld {{money}} €",
+    "price": "{{price}} €",
+    "pause": "Pause",
+    "pausedTitle": "Kurze Pause",
+    "pausedText": "Der Einkaufswagen wartet geduldig auf dich.",
+    "resume": "Weiter",
+    "cart": "Im Wagen: {{count}} von {{goal}}",
+    "notVegan": "Huch, {{product}}: nicht vegan. Ab zurück ins Regal!",
+    "noMoney": "Dafür reicht das Geld nicht mehr.",
+    "endGoal": "Liste komplett!",
+    "endTime": "Zeit um!",
+    "endMoney": "Das Geld ist alle!"
+  },
+  "products": {
+    "cow-milk": "Kuhmilch",
+    "oat-drink": "Haferdrink",
+    "butter": "Butter",
+    "tofu": "Tofu",
+    "eggs": "Eier",
+    "oats": "Haferflocken",
+    "gouda": "Gouda",
+    "vegan-cheese": "Veganer Käse",
+    "whey": "Whey-Pulver",
+    "pea-protein": "Erbsen-Protein",
+    "vegan-sausages": "Vegane Würstchen",
+    "lentils": "Linsen",
+    "rice": "Reis",
+    "potatoes": "Kartoffeln",
+    "chickpeas": "Kichererbsen",
+    "onions": "Zwiebeln",
+    "carrots": "Karotten"
   },
   "placeholder": {
     "notice": "Platzhalter: nur ein Test des Rahmens, kein echtes Spiel",

@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getLevel } from '../../src/content';
+
+// Phaser braucht einen Browser; die Registry lädt das Reaktionsspiel, das Phaser erst beim Start nutzt.
+vi.mock('phaser', () => ({ default: {} }));
+import { getLevel, MECHANICS } from '../../src/content';
 import type { ButtonOptions, LabelOptions, MinigameHost, Rect } from '../../src/minigames/host';
 import {
   createPlaceholderMinigame,
@@ -41,7 +44,7 @@ function fakeHost() {
 }
 
 function inputFor(id: string): MinigameInput {
-  return { characterId: 'jonas', level: levelOf(id), lifeValues: { relationships: 70, budget: 45, serenity: 0 } };
+  return { characterId: 'jonas', level: levelOf(id), lifeValues: { relationships: 70, budget: 45, serenity: 0 }, seed: 7 };
 }
 
 function play(stars: number, isCardKnown: (id: string) => boolean = () => true, stationId = 'jonas-01') {
@@ -128,7 +131,9 @@ describe('Platzhalter-Minispiel', () => {
   });
 
   it('ist nicht in der Registry und gehört keiner Station', () => {
-    expect(getMinigame('reaction')).toBeUndefined();
+    for (const mechanic of MECHANICS) expect(getMinigame(mechanic)).not.toBe(createPlaceholderMinigame(mechanic));
+    expect(getMinigame('reaction')?.start).not.toBe(createPlaceholderMinigame('reaction').start);
+    expect(getMinigame('hidden-object')).toBeUndefined();
     expect(createPlaceholderMinigame('reaction').mechanic).toBe('reaction');
   });
 
@@ -140,5 +145,17 @@ describe('Platzhalter-Minispiel', () => {
     expect([...ys].sort((a, b) => a - b)).toEqual(ys);
     expect(Math.min(...ys.slice(1).map((y, i) => y - (ys[i] ?? 0)))).toBeGreaterThanOrEqual(116);
     expect(buttons).toEqual([]);
+  });
+});
+
+describe('Platzhalter und Startwert', () => {
+  it('ignoriert den Startwert: gleiche Knöpfe und gleiches Ergebnis bei verschiedenen Startwerten', () => {
+    const outcome = (seed: number) => {
+      const fake = fakeHost();
+      createPlaceholderMinigame('reaction').start(fake.host, { ...inputFor('jonas-01'), seed });
+      fake.buttons.find((b) => b.id === 'placeholder:option:2')?.onTap();
+      return { labels: fake.labels.map((l) => l.text), buttons: fake.buttons.map((b) => b.id), results: fake.results };
+    };
+    expect(outcome(1)).toEqual(outcome(4294967295));
   });
 });

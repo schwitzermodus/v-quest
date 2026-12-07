@@ -1,4 +1,5 @@
-// „Kommt bald!“-Overlay einer offenen Station, solange es für sie noch kein Minispiel gibt.
+// „Kommt bald!“-Overlay einer offenen Station, solange es für sie noch kein Minispiel gibt; in der
+// Vorschau auch für Stationen mit Minispiel, dann mit Titel „Bereit?“ und „Spiel starten“.
 // Halbtransparenter Hintergrund (antippbar, schließt, hüpft nicht) und eine Karte in der Mitte,
 // die Tipps selbst abfängt. Im Vorschau-Modus zusätzlich Knöpfe 0 ★ bis 3 ★.
 import Phaser from 'phaser';
@@ -25,6 +26,8 @@ const CLOSE_HEIGHT = 100;
 const PREVIEW_BUTTON_WIDTH = 120;
 const PREVIEW_BUTTON_HEIGHT = 100;
 const PREVIEW_BUTTON_GAP = 16;
+const PLAY_WIDTH = 480;
+const PLAY_HEIGHT = 100;
 const TRY_FRAME_WIDTH = 480;
 const TRY_FRAME_HEIGHT = 100;
 const PREVIEW_PADDING = 16;
@@ -41,6 +44,11 @@ export interface ComingSoonOptions {
   readonly onPreviewResult: (stars: Stars) => void;
   /** Nur im Vorschau-Modus: startet das Platzhalter-Minispiel (Rahmen ausprobieren). */
   readonly onTryFrame?: () => void;
+  /**
+   * Nur im Vorschau-Modus für Stationen mit Minispiel: Titel „Bereit?“ und Schaltfläche „Spiel starten“
+   * statt des Kommt-bald-Satzes; startet das echte Minispiel.
+   */
+  readonly onPlay?: () => void;
 }
 
 /** Verbindet Lebenswerte in der Sprache von i18next („Budget und Gelassenheit“). */
@@ -95,7 +103,7 @@ export class ComingSoonOverlay {
       y += text.height + gapAfter;
     };
     stack(
-      ui.addText(card, 0, 0, t('comingSoon.title'), OVERLAY_CONTAINER, {
+      ui.addText(card, 0, 0, t(options.onPlay === undefined ? 'comingSoon.title' : 'overlay.playTitle'), OVERLAY_CONTAINER, {
         ...textStyle,
         fontSize: '44px',
         fontStyle: 'bold',
@@ -113,8 +121,35 @@ export class ComingSoonOverlay {
       stack(ui.addText(card, 0, 0, t('comingSoon.affects', { values }), OVERLAY_CONTAINER, textStyle), 10);
     }
     y += 10;
-    const friendly = station.kind === 'quiz' ? 'comingSoon.textQuiz' : 'comingSoon.textMinigame';
-    stack(ui.addText(card, 0, 0, t(friendly), OVERLAY_CONTAINER, { ...textStyle, color: COLORS.textMuted }), 26);
+    if (options.onPlay === undefined) {
+      const friendly = station.kind === 'quiz' ? 'comingSoon.textQuiz' : 'comingSoon.textMinigame';
+      stack(ui.addText(card, 0, 0, t(friendly), OVERLAY_CONTAINER, { ...textStyle, color: COLORS.textMuted }), 26);
+    } else {
+      // „Spiel starten“: echtes Minispiel, ersetzt den Overlay-Eintrag im Verlauf
+      const onPlay = options.onPlay;
+      y += 10;
+      const play = scene.add.container(0, y + PLAY_HEIGHT / 2);
+      const playBg = scene.add.graphics();
+      playBg.fillStyle(COLORS.primary, 1);
+      playBg.fillRoundedRect(-PLAY_WIDTH / 2, -PLAY_HEIGHT / 2, PLAY_WIDTH, PLAY_HEIGHT, PLAY_HEIGHT / 2);
+      play.add(playBg);
+      ui.addText(play, 0, 0, t('overlay.play'), OVERLAY_CONTAINER, {
+        fontSize: '36px',
+        fontStyle: 'bold',
+        color: COLORS.whiteText,
+      }).setOrigin(0.5);
+      card.add(play);
+      makeTappable(ui, play, {
+        id: 'overlay:play',
+        width: PLAY_WIDTH,
+        height: PLAY_HEIGHT,
+        lock,
+        onTap: () => {
+          if (!this.closing) onPlay();
+        },
+      });
+      y += PLAY_HEIGHT + 24;
+    }
 
     // „Alles klar“
     const close = scene.add.container(0, y + CLOSE_HEIGHT / 2);

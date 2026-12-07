@@ -7,12 +7,16 @@ export {
   AREAS,
   CARD_TOPICS,
   MECHANICS,
+  PRODUCT_SHAPES,
   type Area,
   type CardData,
   type CardTopic,
   type CharacterData,
   type LevelData,
   type Mechanic,
+  type ProductShape,
+  type ReactionLevelData,
+  type ReactionProduct,
   type SourceData,
 } from './types';
 

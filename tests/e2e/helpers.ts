@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { ReactionHookState } from '../../src/minigames/host';
 import type { HookRect, VQuestTestState } from '../../src/testHook';
 
 export const SAVE_KEY = 'vquest.save';
@@ -136,6 +137,8 @@ export interface LayoutOptions {
   readonly minTapCss?: number;
   /** Mindestschriftgröße in Bildschirmpixeln. */
   readonly minFontCss?: number;
+  /** Bereits gelesener Schnappschuss, z. B. von einer kurz sichtbaren Anzeige; sonst liest die Prüfung den Hook selbst. */
+  readonly state?: VQuestTestState;
 }
 
 /**
@@ -144,7 +147,7 @@ export interface LayoutOptions {
  * Mindestgrößen in Bildschirmpixeln über den Canvas-Faktor.
  */
 export async function expectLayoutOk(page: Page, options: LayoutOptions = {}): Promise<void> {
-  const state = await hookState(page);
+  const state = options.state ?? (await hookState(page));
   const { factor } = await canvasScale(page);
   const field: HookRect = { x: 0, y: 0, width: 720, height: 1280 };
   const textInfo = state.textInfo ?? [];
@@ -282,4 +285,170 @@ export async function continueToPath(page: Page): Promise<void> {
 /** Rechtecke schneiden sich. */
 export function rectsOverlap(a: HookRect, b: HookRect): boolean {
   return overlaps(a, b);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Wocheneinkauf (Reaktion & Geschick)
+// ---------------------------------------------------------------------------------------------
+
+export type ReactionPhase = 'intro' | 'running' | 'paused' | 'over';
+
+/** Aktueller Schnappschuss des Reaktionsspiels aus dem Hook. */
+export async function reactionState(page: Page): Promise<ReactionHookState> {
+  const state = (await hookState(page)).play?.minigame;
+  if (state === undefined) throw new Error('Kein Reaktionsspiel im Hook');
+  return state;
+}
+
+/** Wartet auf eine Phase des Reaktionsspiels (Einführung: bis „Los geht’s!“ bedienbar ist). */
+export async function waitForReactionPhase(page: Page, phase: ReactionPhase, timeout = 10_000): Promise<void> {
+  await page.waitForFunction(
+    (name) => {
+      const state = window.__VQUEST__;
+      const game = state?.play?.minigame;
+      if (state?.scene !== 'play' || state.play?.phase !== 'playing' || game?.phase !== name) return false;
+      if (state.nav?.pending !== false) return false;
+      const targets = state.targets ?? [];
+      if (name === 'intro') return targets.some((t) => t.id === 'reaction:start');
+      if (name === 'running') return targets.some((t) => t.id === 'reaction:pause');
+      if (name === 'paused') return targets.some((t) => t.id === 'reaction:resume');
+      return true;
+    },
+    phase,
+    { timeout },
+  );
+}
+
+/**
+ * Startet den Wocheneinkauf: Pfad → Station 1 (bzw. in der Vorschau Overlay → „Spiel starten“) →
+ * Einführung → „Los geht’s!“. `goto: false`, wenn die Seite (etwa nach `seedSave`) schon geladen ist.
+ */
+export async function startReaction(
+  page: Page,
+  options: { readonly seed: number | string; readonly preview?: boolean; readonly goto?: boolean; readonly start?: boolean },
+): Promise<void> {
+  const url = options.preview === true ? `./?vorschau&seed=${options.seed}` : `./?seed=${options.seed}`;
+  if (options.goto !== false) await page.goto(url);
+  await openPath(page);
+  if (options.preview === true) {
+    await openOverlay(page, 'jonas-01');
+    await tapTarget(page, 'overlay:play');
+  } else {
+    await tapTarget(page, 'station:jonas-01');
+  }
+  await waitForScene(page, 'play');
+  await waitForReactionPhase(page, 'intro');
+  if (options.start === false) return;
+  await tapTarget(page, 'reaction:start');
+  await waitForReactionPhase(page, 'running');
+}
+
+/** Vorhalt zwischen Rechnung im Browser und Ankunft des Tipps, zuletzt gemessen (Start 30 ms). */
+let tapLeadMs = 30;
+const CARD_MARGIN = 6;
+
+interface ProductAim {
+  readonly x: number;
+  readonly y: number;
+  readonly now: number;
+}
+
+/** Rechnet die Lage eines Kärtchens zum Tippzeitpunkt hoch; `null`, wenn es dann nicht ganz sichtbar ist. */
+async function aimAt(page: Page, key: string): Promise<ProductAim | null> {
+  return page.evaluate(
+    ([itemKey, lead, margin]) => {
+      const game = window.__VQUEST__?.play?.minigame;
+      const item = game?.items.find((entry) => entry.key === itemKey);
+      const canvas = document.querySelector('canvas');
+      if (game === undefined || item === undefined || canvas === null || game.phase !== 'running' || item.state !== 'shelf') return null;
+      const now = performance.now();
+      const x = item.x - (game.speed * (now - game.publishedAt + lead)) / 1000;
+      if (x < margin || x + item.width > 720 - margin) return null;
+      const box = canvas.getBoundingClientRect();
+      const factor = box.width / 720;
+      return { x: box.left + (x + item.width / 2) * factor, y: box.top + (item.y + item.height / 2) * factor, now };
+    },
+    [key, tapLeadMs, CARD_MARGIN] as const,
+  );
+}
+
+/** Zähler, an denen ein wirksamer Tipp zu erkennen ist. */
+function tapSignature(game: ReactionHookState, key: string): string {
+  const item = game.items.find((entry) => entry.key === key);
+  return `${game.inCart}|${game.mistakes}|${game.failedPurchases}|${item?.state ?? 'gone'}`;
+}
+
+/**
+ * Tippt echt auf ein vorbeiziehendes Produkt (Lage aus Hook-Zeitstempel und Tempo hochgerechnet),
+ * nur solange es ganz sichtbar ist. Prüft über den Hook, ob der Tipp wirkte, und wiederholt einmal.
+ * Liefert `true`, wenn der Tipp wirkte.
+ */
+export async function tapProduct(page: Page, key: string): Promise<boolean> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const before = await reactionState(page).catch(() => undefined);
+    if (before === undefined || before.phase !== 'running') return false;
+    const signature = tapSignature(before, key);
+    const aim = await aimAt(page, key);
+    if (aim === null) return false;
+    await tapAt(page, { x: aim.x, y: aim.y });
+    const arrived = await page.evaluate(() => performance.now());
+    // Vorhalt: Hälfte der Zeit bis nach dem Tipp, in vernünftigen Grenzen
+    tapLeadMs = Math.min(200, Math.max(10, (arrived - aim.now) / 2));
+    const worked = await page
+      .waitForFunction(
+        ([itemKey, sig]) => {
+          const game = window.__VQUEST__?.play?.minigame;
+          if (game === undefined) return false;
+          const item = game.items.find((entry) => entry.key === itemKey);
+          return `${game.inCart}|${game.mistakes}|${game.failedPurchases}|${item?.state ?? 'gone'}` !== sig;
+        },
+        [key, signature] as const,
+        { timeout: 1_000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    if (worked) return true;
+  }
+  return false;
+}
+
+export interface BotOptions {
+  /** Höchstpreis der veganen Produkte, die der Bot nimmt. */
+  readonly maxPrice: number;
+  /** Einmal Whey-Pulver antippen. */
+  readonly tapWhey?: boolean;
+  /** Höchstens so viele Produkte in den Wagen. */
+  readonly maxItems?: number;
+}
+
+/**
+ * Tippt jedes passende Produkt (vegan bis `maxPrice`, optional einmal Whey), sobald es ganz sichtbar
+ * ist, bis die Runde endet oder `maxItems` im Wagen liegen.
+ */
+export async function playReactionBot(page: Page, options: BotOptions): Promise<ReactionHookState> {
+  const tried = new Set<string>();
+  let tappedWhey = false;
+  for (;;) {
+    const game = await reactionState(page);
+    if (game.phase === 'over') return game;
+    if (options.maxItems !== undefined && game.inCart >= options.maxItems) return game;
+    if (game.phase === 'running') {
+      const now = await page.evaluate(() => performance.now());
+      const candidates = game.items
+        .filter((item) => item.state === 'shelf' && !tried.has(item.key))
+        .filter((item) => (item.vegan && item.price <= options.maxPrice) || (options.tapWhey === true && !tappedWhey && item.productId === 'whey'))
+        .map((item) => ({ item, x: item.x - (game.speed * (now - game.publishedAt)) / 1000 }))
+        .filter(({ item, x }) => x >= CARD_MARGIN && x + item.width <= 720 - CARD_MARGIN - 20)
+        .sort((a, b) => a.x - b.x);
+      const next = candidates[0];
+      if (next !== undefined) {
+        tried.add(next.item.key);
+        const worked = await tapProduct(page, next.item.key);
+        if (worked && next.item.productId === 'whey') tappedWhey = true;
+        if (!worked && next.item.productId === 'whey') tried.delete(next.item.key);
+        continue;
+      }
+    }
+    await page.waitForTimeout(40);
+  }
 }

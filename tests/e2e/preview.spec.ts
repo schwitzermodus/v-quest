@@ -9,6 +9,7 @@ import {
   seedSave,
   station,
   tapTarget,
+  waitForReactionPhase,
   waitForScene,
   waitOverlayClosed,
 } from './helpers';
@@ -43,14 +44,14 @@ async function openPreviewPath(page: Page): Promise<void> {
 }
 
 test('Normale Adresse: kein Vorschau-Abzeichen und keine Vorschau-Knöpfe', async ({ page }) => {
-  await page.goto('./');
-  await waitForScene(page, 'start');
+  // 1 Stern an Station 1, damit Station 2 offen ist (Station 1 startet ohne Vorschau direkt das Spiel)
+  await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1 } } });
   let state = await hookState(page);
   expect(state.preview).toBe(false);
   expect(state.texts).not.toContain('Vorschau');
   await openPath(page);
   expect((await hookState(page)).texts).not.toContain('Vorschau');
-  await openOverlay(page, 'jonas-01');
+  await openOverlay(page, 'jonas-02');
   state = await hookState(page);
   expect(state.overlay?.previewButtons).toEqual([]);
   expect(state.targets?.some((t) => t.id.startsWith('preview:'))).toBe(false);
@@ -111,6 +112,9 @@ test('Freischalten mit 1 Stern', async ({ page }) => {
   expect(station(state, 'jonas-03').state).toBe('locked');
   expect(state.totalStars).toEqual({ count: 1, max: 15 });
   expect(state.texts).toContain('★ 1 / 15');
+  // Die Abkürzung startet kein Spiel
+  expect(state.scene).toBe('path');
+  expect(state.play ?? null).toBeNull();
 });
 
 test('Nicht bestanden: Station 2 bleibt gesperrt, Station 1 bleibt hervorgehoben', async ({ page }) => {
@@ -181,4 +185,67 @@ test('Layout im Vorschau-Modus: Stufenwahl, Pfad und Overlay mit Vorschau-Bereic
   state = await hookState(page);
   expect(state.containers?.['overlay:preview']).toBeDefined();
   expect((state.textInfo ?? []).some((info) => info.container === 'overlay:preview')).toBe(true);
+});
+
+test.describe('Wocheneinkauf in der Vorschau', () => {
+  test('Overlay von Station 1: „Bereit?“, Titel, „Spiel starten“, Knöpfe 0 bis 3 und „Rahmen ausprobieren“', async ({ page }) => {
+    await openPreviewPath(page);
+    await openOverlay(page, 'jonas-01');
+    const state = await hookState(page);
+    const overlay = (state.textInfo ?? []).filter((i) => i.container === 'overlay').map((i) => i.text);
+    expect(overlay).toEqual(expect.arrayContaining(['Bereit?', 'Der große Wocheneinkauf', 'Spiel starten']));
+    expect(state.texts).not.toContain('Kommt bald!');
+    expect(state.texts).not.toContain('Dieses Minispiel ist noch im Ofen. Bald kannst du hier loslegen!');
+    expect(state.overlay?.previewButtons).toEqual([0, 1, 2, 3]);
+    const ids = (state.targets ?? []).map((t) => t.id);
+    expect(ids).toEqual(expect.arrayContaining(['overlay:play', 'placeholder:try', 'preview:0', 'preview:3']));
+  });
+
+  test('Spiel starten und zurück: Einführung mit Vorschau-Abzeichen, Zurück führt zum Pfad, nicht zum Overlay', async ({ page }) => {
+    await openPreviewPath(page);
+    await openOverlay(page, 'jonas-01');
+    await tapTarget(page, 'overlay:play');
+    await waitForScene(page, 'play');
+    await waitForReactionPhase(page, 'intro');
+    const state = await hookState(page);
+    expect(state.texts).toEqual(expect.arrayContaining(['Vorschau', 'Los geht’s!']));
+    expect(state.play).toMatchObject({ stationId: 'jonas-01', placeholder: false });
+    await page.goBack();
+    await waitForScene(page, 'path');
+    expect((await hookState(page)).overlay ?? null).toBeNull();
+  });
+
+  test('Zurück aus dem echten Spiel in der Vorschau: ein Zurück → Pfad, ein zweites → Stufenwahl', async ({ page }) => {
+    await openPreviewPath(page);
+    await openOverlay(page, 'jonas-01');
+    await tapTarget(page, 'overlay:play');
+    await waitForScene(page, 'play');
+    await waitForReactionPhase(page, 'intro');
+    await tapTarget(page, 'reaction:start');
+    await waitForReactionPhase(page, 'running');
+    await page.goBack();
+    await waitForScene(page, 'path');
+    const state = await hookState(page);
+    expect(state.overlay ?? null).toBeNull();
+    expect(state.totalStars?.count).toBe(0);
+    await page.goBack();
+    await waitForScene(page, 'start');
+  });
+
+  test('Ohne Vorschau: Station 2 ohne „Spiel starten“, Station 1 ohne Overlay', async ({ page }) => {
+    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1 } } });
+    await openPath(page);
+    await openOverlay(page, 'jonas-02');
+    let state = await hookState(page);
+    expect(state.targets?.some((t) => t.id === 'overlay:play' || t.id === 'placeholder:try')).toBe(false);
+    expect(state.texts).not.toContain('Spiel starten');
+    await tapTarget(page, 'overlay:close');
+    await waitOverlayClosed(page);
+    await tapTarget(page, 'station:jonas-01');
+    await waitForScene(page, 'play');
+    await waitForReactionPhase(page, 'intro');
+    state = await hookState(page);
+    expect(state.overlay ?? null).toBeNull();
+    expect(state.texts).not.toContain('Bereit?');
+  });
 });

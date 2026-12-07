@@ -10,11 +10,15 @@ import {
   playPlaceholder,
   rectsOverlap,
   seedSave,
+  startReaction,
+  tapProduct,
   tapTarget,
+  waitForReactionPhase,
   waitForPhase,
   waitForScene,
   waitOverlayClosed,
 } from './helpers';
+import { allProductsSeed, JONAS_01 } from './reactionSim';
 
 // Sichtbare Fläche von Safari mit Leisten auf einem kleinen iPhone (Faktor ≈ 0,496)
 test.use({ viewport: { width: 375, height: 635 } });
@@ -28,8 +32,8 @@ for (const [name, url] of [
   test(`Touch-Ziele, Schriftgrößen und Texte in ihrer Fläche bei 375 × 635 (${name})`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobil-hochkant', 'nur im Mobil-Projekt');
     const errors = collectErrors(page);
-    await page.goto(url);
-    await waitForScene(page, 'start');
+    // 1 Stern an Station 1: ohne Vorschau startet Station 1 das Spiel, das Overlay zeigt Station 2
+    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1 } } }, url);
     const box = await page.locator('canvas').boundingBox();
     expect(box?.height).toBeLessThanOrEqual(636);
     await expectLayoutOk(page, CSS);
@@ -37,7 +41,7 @@ for (const [name, url] of [
     await openPath(page);
     await expectLayoutOk(page, CSS);
 
-    await openOverlay(page, 'jonas-01');
+    await openOverlay(page, url === './' ? 'jonas-02' : 'jonas-01');
     await expectLayoutOk(page, CSS);
     expect(errors).toEqual([]);
   });
@@ -56,9 +60,10 @@ test('Tippen auf den Rand einer Station bei 375 × 635', async ({ page }, testIn
   await page.waitForFunction(() => window.__VQUEST__?.hint != null);
   expect((await hookState(page)).hint).toBe(center);
 
-  // Offene Station: Tipp neben den Kreis öffnet das Overlay wie ein Tipp in die Mitte
+  // Offene Station: Tipp neben den Kreis startet den Wocheneinkauf wie ein Tipp in die Mitte
   await tapTarget(page, 'station:jonas-01', { dx: 70 });
-  await page.waitForFunction(() => window.__VQUEST__?.overlay?.stationId === 'jonas-01');
+  await waitForScene(page, 'play');
+  await page.waitForFunction(() => window.__VQUEST__?.play?.stationId === 'jonas-01');
 });
 
 const ALL_CARDS = ['whey-is-milk', 'vegan-label', 'b12-supplement'];
@@ -282,6 +287,124 @@ for (const [name, url] of [
       await tapTarget(page, 'card:close');
       await page.waitForFunction(() => window.__VQUEST__?.card == null && window.__VQUEST__?.nav?.view === 'lexicon');
     }
+    expect(errors).toEqual([]);
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Wocheneinkauf bei 375 × 635
+
+const PRODUCTS = JONAS_01.reaction?.products ?? [];
+const PRICE_TEXT = /^\d+ €$/;
+
+/** Prüft einen Schnappschuss der laufenden Runde; liefert die IDs der dabei ganz sichtbar gemessenen Produkte. */
+function checkProductTexts(state: VQuestTestState): string[] {
+  const game = state.play?.minigame;
+  if (game === undefined) throw new Error('Kein Reaktionsspiel im Hook');
+  const measured: string[] = [];
+  for (const item of game.items) {
+    const container = `product:${item.key}`;
+    const texts = (state.textInfo ?? []).filter((info) => info.container === container);
+    const fullyVisible = item.x >= 0 && item.x + item.width <= 720;
+    if (!fullyVisible) {
+      // Teilweise sichtbares Kärtchen: keine Texte
+      expect(texts, `Texte von ${item.productId} am Rand`).toEqual([]);
+      continue;
+    }
+    if (texts.length === 0) continue;
+    const card = state.containers?.[container];
+    expect(card, `Fläche ${container}`).toBeDefined();
+    const price = texts.find((info) => PRICE_TEXT.test(info.text));
+    const name = texts.find((info) => !PRICE_TEXT.test(info.text));
+    if (price === undefined || name === undefined) throw new Error(`Preis oder Name von ${item.productId} fehlt`);
+    // Höchstens zwei Zeilen: Höhe des Namens höchstens zwei Zeilenhöhen (eine Zeile = Höhe des Preises)
+    expect(Math.round(name.bounds.height / price.bounds.height), `Zeilen von „${name.text}“`).toBeLessThanOrEqual(2);
+    // Fester Umbruch nur nach einem Bindestrich; sonst bricht der Name nur an Leerzeichen (ohne useAdvancedWrap)
+    for (const line of name.text.split('\n').slice(0, -1)) expect(line.endsWith('-'), `Umbruch in „${name.text}“`).toBe(true);
+    measured.push(item.productId);
+  }
+  return measured;
+}
+
+for (const [name, url, preview] of [
+  ['ohne Vorschau', './', false],
+  ['mit Vorschau', './?vorschau', true],
+] as const) {
+  test(`Wocheneinkauf: Einführung, jedes Produkt, Hinweise, Pause und Banner bei 375 × 635 (${name})`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobil-hochkant', 'nur im Mobil-Projekt');
+    test.setTimeout(180_000);
+    const errors = collectErrors(page);
+    const seed = allProductsSeed();
+    await page.goto(url === './' ? `./?seed=${seed}` : `./?vorschau&seed=${seed}`);
+    await waitForScene(page, 'start');
+    await startReaction(page, { seed, preview, goto: false, start: false });
+    await expectLayoutOk(page, CSS);
+
+    await tapTarget(page, 'reaction:start');
+    await waitForReactionPhase(page, 'running');
+
+    // Pause zuerst prüfen: Danach bleibt die ganze Rundenzeit für die Messungen, auch unter Last
+    // In der Pause melden nur Tafel und Kopfleiste Texte
+    await tapTarget(page, 'reaction:pause');
+    await waitForReactionPhase(page, 'paused');
+    await expectLayoutOk(page, CSS);
+    const paused = await hookState(page);
+    const reported = new Set((paused.textInfo ?? []).map((info) => info.container).filter((id) => id.startsWith('reaction:') || id.startsWith('product:')));
+    expect([...reported].sort()).toEqual(['reaction:bar', 'reaction:pause']);
+    await tapTarget(page, 'reaction:resume');
+    await waitForReactionPhase(page, 'running');
+
+    const seen = new Set<string>();
+    const hints = { notVegan: false, noMoney: false };
+    const tried = new Set<string>();
+    while (seen.size < PRODUCTS.length || !hints.notVegan || !hints.noMoney) {
+      const state = await hookState(page);
+      const game = state.play?.minigame;
+      if (game?.phase !== 'running') throw new Error(`Runde endete vor allen Messungen (gesehen: ${[...seen].join(', ')})`);
+      const before = seen.size + Number(hints.notVegan) + Number(hints.noMoney);
+      for (const id of checkProductTexts(state)) seen.add(id);
+      const hint = (state.textInfo ?? []).find((info) => info.container === 'reaction:hint')?.text ?? '';
+      if (hint.startsWith('Huch')) hints.notVegan = true;
+      if (hint === 'Dafür reicht das Geld nicht mehr.') hints.noMoney = true;
+      // Die volle Layoutprüfung ist teuer: nur, wenn dieser Schnappschuss etwas Neues zeigt
+      if (seen.size + Number(hints.notVegan) + Number(hints.noMoney) > before) await expectLayoutOk(page, CSS);
+
+      // Hinweise auslösen: einmal nicht vegan; Geld bis unter 4 € ausgeben (nie auf 0), dann zu teuer
+      const visible = game.items.filter((item) => item.state === 'shelf' && item.x >= 20 && item.x + item.width <= 650 && !tried.has(item.key));
+      const info = (id: string) => PRODUCTS.find((entry) => entry.id === id);
+      const target =
+        (!hints.notVegan ? visible.find((item) => info(item.productId)?.vegan === false) : undefined) ??
+        (!hints.noMoney ? visible.find((item) => info(item.productId)?.vegan === true && (info(item.productId)?.price ?? 0) > game.moneyLeft) : undefined) ??
+        (!hints.noMoney
+          ? visible.find((item) => {
+              const product = info(item.productId);
+              return product?.vegan === true && product.price >= 2 && game.moneyLeft - product.price >= 1 && game.inCart < 10;
+            })
+          : undefined);
+      if (target !== undefined) {
+        tried.add(target.key);
+        await tapProduct(page, target.key);
+      } else {
+        await page.waitForTimeout(120);
+      }
+    }
+
+
+    // Abschluss-Banner bei stehender Runde (Zeit läuft ab)
+    await waitForReactionPhase(page, 'over', 90_000);
+    // Das Banner steht nur 1 s und die Meldung ist gedrosselt: den Schnappschuss mit Banner in einem
+    // Schritt lesen und genau diesen prüfen, sonst ist das Banner unter Last schon wieder weg
+    const handle = await page.waitForFunction(
+      () => {
+        const hook = window.__VQUEST__;
+        return hook?.textInfo?.some((info) => info.container === 'reaction:banner') === true ? JSON.stringify(hook) : false;
+      },
+      null,
+      { timeout: 5_000, polling: 50 },
+    );
+    const over = JSON.parse((await handle.jsonValue()) as string) as VQuestTestState;
+    await expectLayoutOk(page, { ...CSS, state: over });
+    expect((over.textInfo ?? []).some((info) => info.container.startsWith('product:'))).toBe(false);
     expect(errors).toEqual([]);
   });
 }

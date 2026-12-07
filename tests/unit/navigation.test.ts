@@ -574,3 +574,60 @@ describe('Navigation', () => {
     expect(seen).toEqual(['start:false', 'path:false', 'path:true']);
   });
 });
+
+describe('Station mit Minispiel: Overlay nur in der Vorschau', () => {
+  it('Veralteter Overlay-Eintrag einer Station mit Minispiel führt ohne Vorschau zum Pfad, startet kein Spiel', () => {
+    flags.preview = false;
+    try {
+      expect(effectiveRoute(OVERLAY_1, context)).toEqual(PATH);
+      expect(resolveNavigation(PATH, OVERLAY_1, context)).toEqual([]);
+      expect(resolveNavigation(START, OVERLAY_1, context)).toEqual([{ type: 'showPath', characterId: 'jonas' }]);
+      // Station ohne Minispiel behält ihr Overlay
+      expect(effectiveRoute(OVERLAY_2, context)).toEqual(OVERLAY_2);
+    } finally {
+      flags.preview = true;
+    }
+  });
+
+  it('in der Vorschau bleibt das Overlay einer Station mit Minispiel', () => {
+    expect(effectiveRoute(OVERLAY_1, context)).toEqual(OVERLAY_1);
+    expect(resolveNavigation(PATH, OVERLAY_1, context)).toEqual([{ type: 'openOverlay', stationId: 'jonas-01' }]);
+  });
+
+  it('Vorwärts zu einem veralteten Overlay-Eintrag ohne Vorschau zeigt den Pfad ohne Overlay', () => {
+    flags.preview = false;
+    try {
+      const { log, nav } = setup();
+      nav.handlePopState({ vq: 1, view: 'overlay', characterId: 'jonas', stationId: 'jonas-01', depth: 2 });
+      expect(log).toEqual(['showPath(jonas)']);
+      expect(nav.route).toEqual(PATH);
+    } finally {
+      flags.preview = true;
+    }
+  });
+
+  it('„Spiel starten“ ersetzt den Overlay-Eintrag durch das echte Spiel: Tiefe bleibt 2, kein zusätzlicher Eintrag', () => {
+    const { history, timers, log, nav } = setup();
+    nav.open(PATH, 0);
+    timers.advance(0);
+    nav.open(OVERLAY_1, 0);
+    timers.advance(0);
+    const entriesBefore = history.entries.length;
+    history.calls = [];
+
+    nav.open(PLAY_1, 120, { replace: true });
+    expect(history.calls).toEqual(['replaceState']);
+    expect(history.entries).toHaveLength(entriesBefore);
+    expect(history.state).toEqual({ vq: 1, view: 'play', characterId: 'jonas', stationId: 'jonas-01', depth: 2 });
+    timers.advance(120);
+    expect(log.at(-1)).toBe('showPlay(jonas,jonas-01)');
+    expect(nav.route).toEqual(PLAY_1);
+
+    // Ein Zurück führt zum Pfad, nicht zum Overlay
+    history.calls = [];
+    nav.requestBack('play');
+    expect(history.calls).toEqual(['go(-1)']);
+    history.flush(nav);
+    expect(nav.route).toEqual(PATH);
+  });
+});

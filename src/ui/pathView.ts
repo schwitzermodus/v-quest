@@ -70,17 +70,18 @@ export function buildPathView(stars: StationStars, stationIds: readonly string[]
   };
 }
 
-export type StationAction = 'play' | 'comingSoon' | 'locked';
+export type StationAction = 'play' | 'previewPlay' | 'comingSoon' | 'locked';
 
 /**
  * Was ein Tipp auf die Station bewirkt: gesperrt → Hinweis, offen mit registriertem Minispiel →
- * Spiel starten, sonst „Kommt bald!“-Overlay.
+ * Spiel starten (in der Vorschau `previewPlay`: Overlay mit „Spiel starten“), sonst „Kommt bald!“-Overlay.
  */
 export function resolveStationAction(
   level: LevelData,
   getMinigame: (mechanic: Mechanic) => unknown,
-  { open }: { readonly open: boolean },
+  { open, preview = false }: { readonly open: boolean; readonly preview?: boolean },
 ): StationAction {
   if (!open) return 'locked';
-  return getMinigame(level.mechanic) === undefined ? 'comingSoon' : 'play';
+  if (getMinigame(level.mechanic) === undefined) return 'comingSoon';
+  return preview ? 'previewPlay' : 'play';
 }

@@ -137,3 +137,46 @@ describe('i18n', () => {
     }
   });
 });
+
+describe('Texte des Wocheneinkaufs', () => {
+  const strict = createI18n({
+    onMissingKey: (key) => {
+      throw new Error(`Fehlender Schlüssel: ${key}`);
+    },
+  });
+
+  it('löst alle neuen Schlüssel samt Platzhaltern auf', () => {
+    const cases: Array<[string, Record<string, unknown>, string]> = [
+      ['reaction.intro', { goal: 15, money: 25 }, 'Jonas’ Liste: 15 vegane Sachen. Tipp sie an, dann landen sie im Wagen. Alles andere bleibt im Regal. Dein Geld: 25 €.'],
+      ['reaction.start', {}, 'Los geht’s!'],
+      ['reaction.time', { time: '1:15' }, 'Zeit 1:15'],
+      ['reaction.money', { money: 23 }, 'Geld 23 €'],
+      ['reaction.price', { price: 2 }, '2 €'],
+      ['reaction.pause', {}, 'Pause'],
+      ['reaction.pausedTitle', {}, 'Kurze Pause'],
+      ['reaction.pausedText', {}, 'Der Einkaufswagen wartet geduldig auf dich.'],
+      ['reaction.resume', {}, 'Weiter'],
+      ['reaction.cart', { count: 1, goal: 15 }, 'Im Wagen: 1 von 15'],
+      ['reaction.notVegan', { product: 'Kuhmilch' }, 'Huch, Kuhmilch: nicht vegan. Ab zurück ins Regal!'],
+      ['reaction.notVegan', { product: 'Eier' }, 'Huch, Eier: nicht vegan. Ab zurück ins Regal!'],
+      ['reaction.noMoney', {}, 'Dafür reicht das Geld nicht mehr.'],
+      ['reaction.endGoal', {}, 'Liste komplett!'],
+      ['reaction.endTime', {}, 'Zeit um!'],
+      ['reaction.endMoney', {}, 'Das Geld ist alle!'],
+      ['overlay.playTitle', {}, 'Bereit?'],
+      ['overlay.play', {}, 'Spiel starten'],
+    ];
+    for (const [key, vars, expected] of cases) {
+      const text = strict.t(key, vars);
+      expect(text, key).toBe(expected);
+      expect(text, key).not.toMatch(/\{\{|\}\}/);
+    }
+  });
+
+  it('jeder Produktname des Wocheneinkaufs ist auflösbar, auch im Hinweis', () => {
+    for (const [id, name] of Object.entries(de.products)) {
+      expect(strict.t(`products.${id}`), id).toBe(name);
+      expect(strict.t('reaction.notVegan', { product: strict.t(`products.${id}`) })).toContain(`Huch, ${name}:`);
+    }
+  });
+});

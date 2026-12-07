@@ -12,6 +12,7 @@ import {
   getLevels,
   getPathStationIds,
   MECHANICS,
+  PRODUCT_SHAPES,
 } from '../../../src/content';
 import cardSchema from '../../../src/content/schemas/knowledge-card.schema.json';
 import levelSchema from '../../../src/content/schemas/level.schema.json';
@@ -152,6 +153,10 @@ describe('Typen passen zum Schema', () => {
     expect([...LIFE_VALUE_KEYS]).toEqual(levelSchema.properties.affectedLifeValues.items.enum);
   });
 
+  it('PRODUCT_SHAPES ist gleich der Aufzählung der Packungsformen im Level-Schema', () => {
+    expect([...PRODUCT_SHAPES]).toEqual(levelSchema.$defs.product.properties.shape.enum);
+  });
+
   it('CARD_TOPICS ist gleich der Aufzählung im Kartenschema', () => {
     expect([...CARD_TOPICS]).toEqual(cardSchema.properties.topic.enum);
   });
@@ -206,5 +211,60 @@ describe('Wissenskarten', () => {
     expect(Object.isFrozen(getCards())).toBe(true);
     expect(Object.isFrozen(getCard('whey-is-milk'))).toBe(true);
     expect(Object.isFrozen(getCard('whey-is-milk')?.source)).toBe(true);
+  });
+});
+
+describe('Daten des Wocheneinkaufs', () => {
+  const reaction = getLevel('jonas-01')?.reaction;
+  const names = (vegan: boolean): string[] =>
+    (reaction?.products ?? []).filter((product) => product.vegan === vegan).map((product) => t(product.nameKey));
+
+  it('Regelwerte abfragen: Ziel 15, 75 s, Steigerung 20 %, Grundgeld 20 €, keine Karte für Durchgerutschtes', () => {
+    expect(reaction).toBeDefined();
+    expect(reaction?.goal).toBe(15);
+    expect(reaction?.durationSeconds).toBe(75);
+    expect(reaction?.tempoIncreasePercent).toBe(20);
+    expect(reaction?.baseMoney).toBe(20);
+    expect(Object.keys(reaction ?? {}).sort()).toEqual(['baseMoney', 'durationSeconds', 'goal', 'products', 'tempoIncreasePercent']);
+  });
+
+  it('Vegane Produkte', () => {
+    expect(names(true).sort()).toEqual(
+      [
+        'Haferflocken',
+        'Linsen',
+        'Reis',
+        'Kartoffeln',
+        'Zwiebeln',
+        'Karotten',
+        'Kichererbsen',
+        'Haferdrink',
+        'Tofu',
+        'Erbsen-Protein',
+        'Veganer Käse',
+        'Vegane Würstchen',
+      ].sort(),
+    );
+  });
+
+  it('Nicht vegane Produkte: nur Whey-Pulver verweist auf eine Karte, nämlich whey-is-milk', () => {
+    expect(names(false).sort()).toEqual(['Kuhmilch', 'Butter', 'Eier', 'Gouda', 'Whey-Pulver'].sort());
+    const withCard = (reaction?.products ?? []).filter((product) => product.cardId !== undefined);
+    expect(withCard.map((product) => [product.id, product.cardId])).toEqual([['whey', 'whey-is-milk']]);
+    expect(withCard.every((product) => !product.vegan)).toBe(true);
+  });
+
+  it('Keine heiklen Produkte: kein Fleisch, Fisch, Wurst ohne „Vegane“, Honig, Äpfel', () => {
+    const forbidden = [/fleisch/i, /fisch/i, /lachs/i, /thunfisch/i, /schinken/i, /speck/i, /hähnchen|huhn|hühn/i, /honig/i, /apfel|äpfel/i, /gelatine/i, /schwein|rind|kalb|lamm/i];
+    for (const product of reaction?.products ?? []) {
+      const name = t(product.nameKey);
+      for (const pattern of forbidden) expect(name, `${product.id}`).not.toMatch(pattern);
+      if (/wurst|würst/i.test(name)) expect(name, product.id).toMatch(/^Vegane /);
+    }
+  });
+
+  it('Rückgaben sind eingefroren', () => {
+    expect(Object.isFrozen(reaction)).toBe(true);
+    expect(Object.isFrozen(reaction?.products[0])).toBe(true);
   });
 });

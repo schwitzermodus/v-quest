@@ -68,3 +68,14 @@ describe('Spielende: Prüfen, Verbuchen, Anzeigemodell', () => {
     expect(error).not.toHaveBeenCalled();
   });
 });
+
+describe('Echtes Spiel in der Vorschau', () => {
+  it('3 Sterne, volle Liste ohne Fehlgriff, 2 € Rest: Budget 50 und Gelassenheit 55 (nicht 60/60)', () => {
+    // Vorschau-Sitzung: Spielstand nur im Arbeitsspeicher
+    const session = new GameSession(new InMemorySaveRepository());
+    const outcome = run(session, { stars: 3, lifeValueChanges: { serenity: 5 }, cardIds: [] });
+    expect(outcome.ok).toBe(true);
+    expect(session.getCharacter('jonas').lifeValues).toEqual({ relationships: 50, budget: 50, serenity: 55 });
+    expect(session.getCharacter('jonas').stars['jonas-01']).toBe(3);
+  });
+});
