@@ -66,10 +66,14 @@ Der Pfad SHALL die erste offene Station ohne mindestens einen Stern als nächste
 ### Requirement: Offene Station antippen
 Das Antippen einer offenen Station SHALL ein Overlay „Kommt bald!“ öffnen, solange es für die Station kein spielbares Minispiel gibt. Das Overlay MUST Titel und Spielart der Station, ihre betroffenen Lebenswerte (falls vorhanden) und einen freundlichen Hinweis zeigen, dass das Spiel bald kommt. Dabei MUST nichts verbucht und nichts gespeichert werden.
 
-#### Scenario: Station 1 antippen
-- **WHEN** jemand auf die offene Station 1 von Jonas tippt
-- **THEN** erscheint das Overlay mit „Der große Wocheneinkauf“, der Spielart „Reaktion & Geschick“ und den Lebenswerten „Budget“ und „Gelassenheit“
+#### Scenario: Station 2 antippen
+- **WHEN** Jonas an Station 1 1 Stern hat und jemand ohne Vorschau-Modus auf die offene Station 2 tippt
+- **THEN** erscheint das Overlay mit „Das Kleingedruckte“, der Spielart „Such- & Wimmelbild“ und dem Lebenswert „Gelassenheit“
 - **AND** spricht der freundliche Hinweis von einem Minispiel
+
+#### Scenario: Station 1 antippen
+- **WHEN** jemand ohne Vorschau-Modus auf die offene Station 1 tippt
+- **THEN** erscheint kein „Kommt bald!“-Overlay, sondern das Spiel „Der große Wocheneinkauf“ startet
 
 #### Scenario: Quiz-Station antippen
 - **WHEN** Station 5 offen ist und jemand darauf tippt
@@ -138,8 +142,8 @@ Zurück und Vorwärts SHALL immer die Ansicht zeigen, zu der der Verlaufsschritt
 - **THEN** erscheint der Pfad von Jonas
 
 #### Scenario: Vorwärts zum Overlay
-- **WHEN** jemand das Overlay von Station 1 mit „Alles klar“ schließt und im Browser Vorwärts wählt
-- **THEN** erscheint das Overlay von Station 1 wieder über dem Pfad
+- **WHEN** Jonas an Station 1 1 Stern hat und jemand das Overlay von Station 2 mit „Alles klar“ schließt und im Browser Vorwärts wählt
+- **THEN** erscheint das Overlay von Station 2 wieder über dem Pfad
 
 #### Scenario: Zurück nach Neuladen auf dem Pfad
 - **WHEN** jemand auf dem Pfad die Seite neu lädt und danach im Browser Zurück wählt
@@ -172,12 +176,29 @@ Zurück und Vorwärts SHALL immer die Ansicht zeigen, zu der der Verlaufsschritt
 - **WHEN** ein Verlaufseintrag zu einem Spiel einer Station erreicht wird, für deren Mechanik kein Minispiel registriert ist, und es ist weder Vorschau noch Platzhalter-Eintrag
 - **THEN** zeigt das Spiel den Pfad
 
+#### Scenario: Veralteter Overlay-Eintrag einer Station mit Minispiel
+- **WHEN** ohne Vorschau-Modus ein Verlaufseintrag zum Overlay von Station 1 erreicht wird (etwa aus einem älteren Stand des Spiels)
+- **THEN** zeigt das Spiel den Pfad ohne Overlay und startet kein Spiel
+
+#### Scenario: Vorwärts zum Wocheneinkauf
+- **WHEN** jemand den Wocheneinkauf mit Zurück abbricht und im Browser Vorwärts wählt
+- **THEN** startet das Spiel frisch mit der Einführung, und vom abgebrochenen Versuch ist nichts verbucht
+
 ### Requirement: Station mit Minispiel starten
-Das Antippen einer offenen Station, für deren Mechanik ein Minispiel registriert ist, SHALL das Minispiel direkt starten, ohne „Kommt bald!“-Overlay. Der Verlaufseintrag MUST synchron im Tipp entstehen. Für gesperrte Stationen und Stationen ohne Minispiel ändert sich nichts.
+Das Antippen einer offenen Station, für deren Mechanik ein Minispiel registriert ist, SHALL ohne Vorschau-Modus das Minispiel direkt starten, ohne Overlay. Im Vorschau-Modus MUST stattdessen das Overlay mit „Spiel starten“ erscheinen (siehe `preview-mode`). Der Verlaufseintrag MUST synchron im Tipp entstehen. Für gesperrte Stationen und Stationen ohne Minispiel ändert sich nichts.
 
 #### Scenario: Minispiel starten
-- **WHEN** für die Mechanik der offenen Station ein Minispiel registriert ist und jemand darauf tippt
+- **WHEN** für die Mechanik der offenen Station ein Minispiel registriert ist und jemand ohne Vorschau-Modus darauf tippt
 - **THEN** läuft das Minispiel und ein Zurück des Browsers führt zum Pfad
+
+#### Scenario: Wocheneinkauf vom Pfad
+- **WHEN** jemand bei neuem Spielstand ohne Vorschau-Modus auf Station 1 tippt und danach im Browser Zurück wählt
+- **THEN** erscheint zuerst die Einführung des Wocheneinkaufs und nach dem Zurück der Pfad, ohne Zwischenschritt
+- **AND** führt ein zweites Zurück zur Stufenwahl
+
+#### Scenario: Gesperrte Station bleibt gesperrt
+- **WHEN** Station 2 gesperrt ist und jemand darauf tippt
+- **THEN** erscheint wie bisher nur der Hinweis auf die nächste Station
 
 ### Requirement: Lexikon-Schaltfläche auf dem Pfad
 Der Level-Pfad SHALL zwischen Lebenswerte-Leiste und Stationen eine große Schaltfläche zum Lexikon mit der Zahl der gesehenen Karten zeigen. Die Zahl MUST die bekannten gesehenen Karten zählen, also dieselbe Zahl wie das Lexikon nennen. Die Schaltfläche MUST bei Zahl 0 ebenfalls erscheinen. Die Stationen, ihre Titel und Sterne MUST dabei weiterhin vollständig im Spielfeld liegen, ohne sich zu überlappen, auch im Vorschau-Modus.
