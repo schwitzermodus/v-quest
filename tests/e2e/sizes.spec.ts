@@ -366,8 +366,8 @@ for (const [name, url, preview] of [
       const hint = (state.textInfo ?? []).find((info) => info.container === 'reaction:hint')?.text ?? '';
       if (hint.startsWith('Huch')) hints.notVegan = true;
       if (hint === 'Dafür reicht das Geld nicht mehr.') hints.noMoney = true;
-      // Die volle Layoutprüfung ist teuer: nur, wenn dieser Schnappschuss etwas Neues zeigt
-      if (seen.size + Number(hints.notVegan) + Number(hints.noMoney) > before) await expectLayoutOk(page, CSS);
+      // Die volle Layoutprüfung ist teuer: nur, wenn dieser Schnappschuss etwas Neues zeigt, und genau an ihm
+      if (seen.size + Number(hints.notVegan) + Number(hints.noMoney) > before) await expectLayoutOk(page, { ...CSS, state });
 
       // Hinweise auslösen: einmal nicht vegan; Geld bis unter 4 € ausgeben (nie auf 0), dann zu teuer
       const visible = game.items.filter((item) => item.state === 'shelf' && item.x >= 20 && item.x + item.width <= 650 && !tried.has(item.key));
