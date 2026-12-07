@@ -56,6 +56,7 @@ export class SceneUi {
   private readonly containers = new Map<string, HookRect>();
   private readonly targets = new Map<string, TargetEntry>();
   private readonly feedback = new Map<string, { count: number; object: Phaser.GameObjects.Container; base: number }>();
+  private readonly unreported = new Set<string>();
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -91,6 +92,15 @@ export class SceneUi {
     for (const [text, id] of this.texts) if (id === container) this.texts.delete(text);
   }
 
+  /**
+   * Nimmt die Texte einer Fläche aus der Meldung (`false`) oder meldet sie wieder (`true`), ohne sie
+   * zu vergessen; etwa für bewegte Kärtchen, die nur ganz sichtbar und unverdeckt gemeldet werden.
+   */
+  setTextsReported(container: string, reported: boolean): void {
+    if (reported) this.unreported.delete(container);
+    else this.unreported.add(container);
+  }
+
   setContainer(id: string, rect: HookRect | null): void {
     if (rect === null) this.containers.delete(id);
     else this.containers.set(id, rect);
@@ -121,7 +131,9 @@ export class SceneUi {
 
   /** Meldet Texte, Flächen, Tippflächen und Rückmeldungen samt weiterer Felder der Szene. */
   publish(extra: VQuestTestState = {}): void {
-    const visible = [...this.texts].filter(([text]) => text.active && text.visible && text.text !== '');
+    const visible = [...this.texts].filter(
+      ([text, container]) => text.active && text.visible && text.text !== '' && !this.unreported.has(container),
+    );
     const textInfo: HookTextInfo[] = visible.map(([text, container]) => ({
       text: text.text,
       fontSize: fontSizeOf(text),

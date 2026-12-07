@@ -24,6 +24,35 @@ export interface CharacterData {
   readonly stations: readonly string[];
 }
 
+/** Gezeichnete Packungsformen der Produkte im Reaktionsspiel; gleiche Wörter wie im Level-Schema. */
+export const PRODUCT_SHAPES = ['bottle', 'block', 'box', 'can', 'tub', 'wedge', 'bag', 'round', 'pack'] as const;
+export type ProductShape = (typeof PRODUCT_SHAPES)[number];
+
+/** Produkt im Reaktionsspiel. Preis in ganzen Spiel-Euro (Fantasiepreis). */
+export interface ReactionProduct {
+  readonly id: string;
+  readonly nameKey: string;
+  readonly vegan: boolean;
+  readonly price: number;
+  readonly shape: ProductShape;
+  /** Hex-Farbe der Form #RRGGBB (Großbuchstaben). */
+  readonly color: string;
+  /** Wissenskarte nach einem Fehlgriff auf dieses Produkt. */
+  readonly cardId?: string;
+}
+
+/** Daten eines Reaktions-Levels (Mechanik `reaction`). */
+export interface ReactionLevelData {
+  /** Listenziel: so viele vegane Produkte sollen in den Wagen. */
+  readonly goal: number;
+  readonly durationSeconds: number;
+  /** Spielgeld ohne Budget-Bonus in ganzen Euro. */
+  readonly baseMoney: number;
+  /** Steigerung von Tempo und Takt über die Rundendauer in Prozent. */
+  readonly tempoIncreasePercent: number;
+  readonly products: readonly ReactionProduct[];
+}
+
 /** Level (Station). Quiz-Stationen haben keinen Lebensbereich und keine betroffenen Lebenswerte. */
 export interface LevelData {
   readonly id: string;
@@ -31,6 +60,8 @@ export interface LevelData {
   readonly mechanic: Mechanic;
   readonly area?: Area;
   readonly affectedLifeValues: readonly LifeValueKey[];
+  /** Pflicht bei Mechanik `reaction`, sonst nie vorhanden. */
+  readonly reaction?: ReactionLevelData;
 }
 
 /** Themen einer Wissenskarte; gleiche Wörter wie im Kartenschema. */

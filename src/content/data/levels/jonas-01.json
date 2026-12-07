@@ -3,5 +3,30 @@
   "titleKey": "levels.jonas-01.title",
   "mechanic": "reaction",
   "area": "shopping-cooking",
-  "affectedLifeValues": ["budget", "serenity"]
+  "affectedLifeValues": ["budget", "serenity"],
+  "reaction": {
+    "goal": 15,
+    "durationSeconds": 75,
+    "baseMoney": 20,
+    "tempoIncreasePercent": 20,
+    "products": [
+      { "id": "cow-milk", "nameKey": "products.cow-milk", "vegan": false, "price": 1, "shape": "bottle", "color": "#8EC9E8" },
+      { "id": "oat-drink", "nameKey": "products.oat-drink", "vegan": true, "price": 2, "shape": "bottle", "color": "#8EC9E8" },
+      { "id": "butter", "nameKey": "products.butter", "vegan": false, "price": 2, "shape": "block", "color": "#F3E3A0" },
+      { "id": "tofu", "nameKey": "products.tofu", "vegan": true, "price": 2, "shape": "block", "color": "#F3E3A0" },
+      { "id": "eggs", "nameKey": "products.eggs", "vegan": false, "price": 2, "shape": "box", "color": "#F2A65A" },
+      { "id": "oats", "nameKey": "products.oats", "vegan": true, "price": 1, "shape": "box", "color": "#F2A65A" },
+      { "id": "gouda", "nameKey": "products.gouda", "vegan": false, "price": 4, "shape": "wedge", "color": "#F7C948" },
+      { "id": "vegan-cheese", "nameKey": "products.vegan-cheese", "vegan": true, "price": 4, "shape": "wedge", "color": "#F7C948" },
+      { "id": "whey", "nameKey": "products.whey", "vegan": false, "price": 4, "shape": "tub", "color": "#9B8FD1", "cardId": "whey-is-milk" },
+      { "id": "pea-protein", "nameKey": "products.pea-protein", "vegan": true, "price": 4, "shape": "tub", "color": "#9B8FD1" },
+      { "id": "vegan-sausages", "nameKey": "products.vegan-sausages", "vegan": true, "price": 4, "shape": "pack", "color": "#E8998D" },
+      { "id": "lentils", "nameKey": "products.lentils", "vegan": true, "price": 1, "shape": "bag", "color": "#C98B5B" },
+      { "id": "rice", "nameKey": "products.rice", "vegan": true, "price": 1, "shape": "bag", "color": "#E9E4D4" },
+      { "id": "potatoes", "nameKey": "products.potatoes", "vegan": true, "price": 2, "shape": "bag", "color": "#B9935A" },
+      { "id": "chickpeas", "nameKey": "products.chickpeas", "vegan": true, "price": 1, "shape": "can", "color": "#D9B26F" },
+      { "id": "onions", "nameKey": "products.onions", "vegan": true, "price": 1, "shape": "round", "color": "#D9A066" },
+      { "id": "carrots", "nameKey": "products.carrots", "vegan": true, "price": 1, "shape": "round", "color": "#F28C38" }
+    ]
+  }
 }

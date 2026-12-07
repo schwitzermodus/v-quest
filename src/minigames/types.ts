@@ -10,6 +10,11 @@ export interface MinigameInput {
   readonly characterId: string;
   readonly level: LevelData;
   readonly lifeValues: LifeValues;
+  /**
+   * Startwert für Zufall, ganze Zahl von 0 bis 4294967295. Jeder Zufall eines Minispiels kommt
+   * allein hieraus (nie aus dem Zufall des Browsers). Mit `seed=<Zahl>` in der Adresse fest, sonst je Runde zufällig.
+   */
+  readonly seed: number;
 }
 
 /** Ergebnis eines Minispiels. Der Rahmen prüft es, bevor er es verbucht. */

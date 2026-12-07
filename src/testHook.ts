@@ -3,6 +3,7 @@
 // Sitzung, ein Ansichtsmodell oder ein Phaser-Objekt selbst. Eine Änderung am Hook von außen wirkt
 // daher nie auf Spiel oder Speicher. Es gibt keine schreibende Testfunktion.
 import type { GameState, LifeValueKey, LifeValues, Stars } from './core';
+import type { MinigameHookState } from './minigames/host';
 import type { ViewName } from './ui/navigation';
 import type { PathStationView } from './ui/pathView';
 
@@ -58,6 +59,8 @@ export interface VQuestTestState {
     readonly placeholder: boolean;
     readonly input?: { readonly levelId: string; readonly lifeValues: LifeValues };
     readonly cardIndex?: number;
+    /** Schnappschuss des laufenden Minispiels (etwa Reaktionsspiel), nur wenn es einen meldet. */
+    readonly minigame?: MinigameHookState;
   };
   /** Gezeigte Wissenskarte (Spiel oder Lexikon). */
   readonly card?: {

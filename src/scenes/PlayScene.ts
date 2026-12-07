@@ -4,8 +4,9 @@ import { getCard, getCards, getLevel, getPathStationIds, type LevelData } from '
 import { t } from '../i18n';
 import { getMinigame } from '../minigames/registry';
 import { createPlaceholderMinigame } from '../minigames/placeholder';
-import type { ButtonOptions, LabelOptions, MinigameHost, Rect } from '../minigames/host';
+import type { ButtonOptions, LabelOptions, MinigameHookState, MinigameHost, Rect } from '../minigames/host';
 import type { MinigameHandle, MinigameInput, MinigameModule } from '../minigames/types';
+import { nextSeed, readSeed } from '../seed';
 import { publishTestState, resetSceneTestState, type VQuestTestState } from '../testHook';
 import { buildKnowledgeCard } from '../ui/knowledgeCardView';
 import { navigationLock } from '../ui/navigation';
@@ -60,6 +61,7 @@ export class PlayScene extends Phaser.Scene {
   private round = 0;
   private finished = false;
   private input_: MinigameInput | null = null;
+  private minigameState: MinigameHookState | null = null;
   private handle: MinigameHandle | null = null;
   private gameLayer: Phaser.GameObjects.Container | null = null;
   private phaseView: { destroy(): void } | null = null;
@@ -84,6 +86,7 @@ export class PlayScene extends Phaser.Scene {
     this.round = 0;
     this.finished = false;
     this.input_ = null;
+    this.minigameState = null;
     this.handle = null;
     this.gameLayer = null;
     this.phaseView = null;
@@ -162,8 +165,11 @@ export class PlayScene extends Phaser.Scene {
       characterId: this.characterId,
       level,
       lifeValues: Object.freeze({ ...this.context.session.getCharacter(this.characterId).lifeValues }),
+      // Je Runde neu: fest mit `seed=<Zahl>` in der Adresse (auch bei „Nochmal“), sonst zufällig
+      seed: readSeed(window.location.search) ?? nextSeed(),
     };
     this.input_ = input;
+    this.minigameState = null;
     const host: MinigameHost = {
       scene: this,
       ui: this.ui,
@@ -171,6 +177,11 @@ export class PlayScene extends Phaser.Scene {
       addLabel: (options) => this.addLabel(options),
       addButton: (options) => this.addButton(options),
       finish: (raw) => this.onFinish(round, raw),
+      publish: (state) => {
+        if (round !== this.round || this.phase !== 'playing') return;
+        this.minigameState = state;
+        this.publish();
+      },
     };
     this.handle = module.start(host, input);
     this.publish();
@@ -179,6 +190,7 @@ export class PlayScene extends Phaser.Scene {
   private teardownGame(): void {
     this.handle?.destroy();
     this.handle = null;
+    this.minigameState = null;
     this.gameLayer?.destroy();
     this.gameLayer = null;
     this.ui.forgetTexts('game');
@@ -371,6 +383,7 @@ export class PlayScene extends Phaser.Scene {
           ? {}
           : { input: { levelId: this.input_.level.id, lifeValues: this.input_.lifeValues } }),
         ...(this.phase === 'card' ? { cardIndex: this.cardIndex } : {}),
+        ...(this.phase === 'playing' && this.minigameState !== null ? { minigame: this.minigameState } : {}),
       },
       card:
         entry === undefined || card === undefined || view === null

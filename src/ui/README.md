@@ -9,10 +9,10 @@ Wiederverwendbare Bausteine für Szenen und Minispiele. Phaser-freie Teile haben
 | `tapGuard.ts` | `tapArea`, `createTapGuard`, `createTapLock`: Mindest-Tippfläche, Auslösen beim Loslassen, Einmal-Sperre | nein |
 | `tapBounce.ts` | `createTapBounce`: Hüpf-Rückmeldung, kehrt immer zur Ausgangsgröße zurück | nein |
 | `tapTarget.ts` | `makeTappable`: macht einen Container antippbar (Fläche, Hüpfen, Auslösen, Meldung an den Test-Hook) | ja |
-| `sceneUi.ts` | `SceneUi`: Texte, Flächen, Tippflächen und Rückmeldungen einer Szene für den Test-Hook; `addPreviewStrip` | ja |
+| `sceneUi.ts` | `SceneUi`: Texte, Flächen, Tippflächen und Rückmeldungen einer Szene für den Test-Hook; `addPreviewStrip`; `setTextsReported(container, reported)` nimmt die Texte einer Fläche vom Melden aus | ja |
 | `hint.ts` | `Hint`: kurzer Hinweis als Pille in Bildmitte, fängt keine Tipps ab, weg nach 2,5 s oder beim nächsten Tipp | ja |
 | `lifeValuesBar.ts` | `LifeValuesBar`: Lebenswerte-Leiste mit `update(values)` und `report()` | ja |
-| `comingSoonOverlay.ts` | `ComingSoonOverlay`: „Kommt bald!“-Overlay einer offenen Station, im Vorschau-Modus mit Knöpfen 0 ★ bis 3 ★ | ja |
+| `comingSoonOverlay.ts` | `ComingSoonOverlay`: „Kommt bald!“-Overlay einer offenen Station, im Vorschau-Modus mit Knöpfen 0 ★ bis 3 ★; mit `onPlay` (Vorschau, Station mit Minispiel) Titel „Bereit?“ und Schaltfläche „Spiel starten“ (`overlay:play`) statt des Kommt-bald-Satzes | ja |
 | `pathView.ts` | `buildPathView`: Ansichtsmodell des Level-Pfads (Zustand, Sterne, nächste Station, Sternesumme) | nein |
 | `navigation.ts` | `Navigation`, `routeFromState`, `resolveNavigation`, `navigationLock`: Zurück und Vorwärts über den Browser-Verlauf | nein |
 
@@ -58,7 +58,7 @@ Nur lesend, siehe `src/testHook.ts` (`publishTestState`, `resetSceneTestState`).
 | `lexiconView.ts` | `buildLexiconPages`, `clampPage`, `LEXICON_LAYOUT`: Seiten des Lexikons | nein |
 | `playFlow.ts` | `finishMinigame`: Prüfen (`validateMinigameResult`), Verbuchen, Anzeigemodell; Fehler nur als `console.warn` | nein |
 | `starShape.ts` | `starPoints`: Sternform | nein |
-| `pathView.ts` | zusätzlich `resolveStationAction(level, getMinigame, { open })` liefert `play`, `comingSoon` oder `locked` | nein |
+| `pathView.ts` | zusätzlich `resolveStationAction(level, getMinigame, { open, preview })` liefert `play`, `previewPlay` (Vorschau und Minispiel registriert: Overlay mit „Spiel starten“), `comingSoon` oder `locked` | nein |
 
 Wissensfläche und Minispiel-Rahmen: `MinigameModule` und `MinigameHost` stehen in `src/minigames/`; die Regel „Minispiele verbuchen nie selbst“ steht in `src/minigames/README.md`.
 
@@ -79,3 +79,11 @@ Wissensfläche und Minispiel-Rahmen: `MinigameModule` und `MinigameHost` stehen 
 ## Platzhalter nur in der Vorschau
 
 „Rahmen ausprobieren“ (`placeholder:try`) und der Platzhalter-Minispiel-Zugang gibt es nur mit `?vorschau`. Im veröffentlichten Spiel bleibt das Lexikon leer, bis ein echtes Minispiel Karten auslöst.
+
+## Echtes Minispiel (Wocheneinkauf)
+
+- Ohne Vorschau startet eine offene Station mit registriertem Minispiel direkt das Spiel (`play`), ohne Overlay. In der Vorschau (`previewPlay`) öffnet sie das Overlay „Bereit?“; „Spiel starten“ (`overlay:play`) ruft synchron `navigation.open({ view: 'play', … }, …, { replace: true })` auf, der Overlay-Eintrag wird ersetzt. Ein Zurück aus dem Spiel führt deshalb immer zum Pfad.
+- **Veralteter Overlay-Eintrag:** Ein Overlay-Eintrag einer Station mit Minispiel ohne Vorschau (etwa aus einem älteren Stand) führt in `effectiveRoute` zum Pfad, ohne Overlay und ohne Spielstart. In der Vorschau bleibt das Overlay.
+- Ziel-IDs: `overlay:play`, `reaction:start`, `reaction:pause`, `reaction:resume`. Flächen: `reaction:intro`, `reaction:bar`, `reaction:hint`, `reaction:cart`, `reaction:pause`, `reaction:banner`, `product:<key>`.
+- Test-Hook: `play.minigame` enthält den letzten Schnappschuss von `host.publish` (Phase, Startwert, Zeit, Geld, Wagen, Fehlgriffe, Tempo, `publishedAt`, Produkte mit Lage), nur während `play.phase = 'playing'`, eingefroren wie alles im Hook.
+- Kärtchentexte (`product:<key>`) werden nur gemeldet, solange das Kärtchen ganz sichtbar und nicht verdeckt ist (nicht im Flug, nicht in der Pause, nicht nach dem Ende); sonst über `setTextsReported(…, false)` ausgenommen. In der Pause meldet das Spiel nur Tafel und Kopfleiste.

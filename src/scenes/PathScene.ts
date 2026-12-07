@@ -134,7 +134,19 @@ export class PathScene extends Phaser.Scene {
     if (station === undefined) return;
     this.overlay?.destroy();
     this.hint.hide();
+    const level = getLevel(station.id);
+    const playable = this.context.preview && level !== undefined && getMinigame(level.mechanic) !== undefined;
     this.overlay = new ComingSoonOverlay(this.ui, {
+      onPlay: playable
+        ? () => {
+            // Echtes Spiel: ersetzt den Eintrag des Overlays (Tiefe bleibt), synchron im Tipp
+            this.context.navigation.open(
+              { view: 'play', characterId: this.characterId, stationId: station.id },
+              SWITCH_DELAY_MS,
+              { replace: true },
+            );
+          }
+        : undefined,
       station,
       preview: this.context.preview,
       top: this.top,
@@ -371,14 +383,16 @@ export class PathScene extends Phaser.Scene {
   private onStationTap(station: PathStationView): void {
     const level = getLevel(station.id);
     const action =
-      level === undefined ? 'locked' : resolveStationAction(level, getMinigame, { open: station.state === 'open' });
+      level === undefined
+        ? 'locked'
+        : resolveStationAction(level, getMinigame, { open: station.state === 'open', preview: this.context.preview });
     if (action === 'play') {
       // Verlaufseintrag synchron im Tipp, das Spiel erscheint verzögert
       this.context.navigation.open({ view: 'play', characterId: this.characterId, stationId: station.id }, SWITCH_DELAY_MS);
       return;
     }
-    if (action === 'comingSoon') {
-      // Verlaufseintrag synchron im Tipp, Overlay erscheint verzögert
+    if (action === 'comingSoon' || action === 'previewPlay') {
+      // Verlaufseintrag synchron im Tipp, Overlay erscheint verzögert (in der Vorschau mit „Spiel starten“)
       this.context.navigation.open(
         { view: 'overlay', characterId: this.characterId, stationId: station.id },
         SWITCH_DELAY_MS,

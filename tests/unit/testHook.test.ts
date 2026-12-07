@@ -84,3 +84,38 @@ describe('Test-Hook veröffentlicht nur Kopien', () => {
     expect(hook().nav).toEqual({ ready: true, pending: false, view: 'start' });
   });
 });
+
+describe('play.minigame im Test-Hook', () => {
+  it('ist eine eingefrorene Kopie: spätere Änderungen an der Quelle wirken nicht', () => {
+    const items = [
+      { key: 'p1', productId: 'oat-drink', vegan: true, price: 2, x: 400, y: 315, width: 230, height: 170, state: 'shelf' as const },
+    ];
+    const minigame = {
+      kind: 'reaction' as const,
+      phase: 'running' as const,
+      seed: 7,
+      elapsedMs: 1200,
+      durationMs: 75_000,
+      moneyLeft: 25,
+      inCart: 0,
+      goal: 15,
+      mistakes: 0,
+      missed: 0,
+      failedPurchases: 0,
+      endReason: null,
+      speed: 170,
+      publishedAt: 1234.5,
+      items,
+    };
+    publishTestState({ play: { phase: 'playing', stationId: 'jonas-01', placeholder: false, minigame } });
+    items[0]!.x = 0;
+    minigame.inCart = 9;
+    const published = hook().play?.minigame;
+    expect(published?.items[0]?.x).toBe(400);
+    expect(published?.inCart).toBe(0);
+    expect(Object.isFrozen(published)).toBe(true);
+    expect(Object.isFrozen(published?.items[0])).toBe(true);
+    expect(published).not.toBe(minigame);
+    expect(JSON.parse(JSON.stringify(published))).toEqual(published);
+  });
+});

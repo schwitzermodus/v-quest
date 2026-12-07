@@ -80,7 +80,7 @@ function questionsOf(files: MutableFile[]): unknown[] {
 describe('validateContent – Beispielsatz', () => {
   it('lädt ohne Ladefehler', () => {
     expect(loaded.errors).toEqual([]);
-    expect(loaded.files).toHaveLength(6);
+    expect(loaded.files).toHaveLength(7);
   });
 
   it('Gültige Daten: keine Fehler', () => {
@@ -488,5 +488,123 @@ describe('formatContentErrors', () => {
         { file: 'b.json', pointer: '', message: 'fehlt' },
       ]),
     ).toBe('a.json /x: kaputt\nb.json: fehlt');
+  });
+});
+
+describe('Aufbau von Reaktions-Leveln', () => {
+  function productsOf(files: MutableFile[]): Json[] {
+    return arr(obj(dataOf(files, 'test-03').reaction).products).map(obj);
+  }
+
+  it('Zwillinge vorhanden: der Beispielsatz mit Reaktions-Level besteht', () => {
+    const files = copy();
+    expect(validate(files)).toEqual([]);
+    expect(productsOf(files).filter((product) => product.vegan === false)).toHaveLength(1);
+  });
+
+  it('Reaktions-Level ohne Block: Fehler mit Datei und fehlendem Feld', () => {
+    const files = copy();
+    delete dataOf(files, 'test-03').reaction;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-03');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/reaction' }));
+    expect(errors.find((error) => error.pointer === '/reaction')?.message).toContain('reaction');
+  });
+
+  it('Block im falschen Level: Puzzle mit Reaktions-Block ist ein Fehler', () => {
+    const files = copy();
+    const level = dataOf(files, 'test-01');
+    level.mechanic = 'puzzle';
+    level.reaction = structuredClone(dataOf(files, 'test-03').reaction);
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-01');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/reaction' }));
+  });
+
+  it('Kein Feld für eine Karte bei durchgerutschten Produkten', () => {
+    const files = copy();
+    obj(dataOf(files, 'test-03').reaction).missedCardId = 'beispielkarte';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-03');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/reaction/missedCardId' }));
+  });
+
+  it('Temposteigerung über 50 % ist ein Fehler', () => {
+    const files = copy();
+    obj(dataOf(files, 'test-03').reaction).tempoIncreasePercent = 51;
+    expectErrorsIn(validate(files), 'test-03');
+  });
+
+  it('Preis außerhalb 1 bis 9 oder nicht ganzzahlig ist ein Fehler', () => {
+    for (const price of [0, 10, 1.5]) {
+      const files = copy();
+      const product = productsOf(files)[1];
+      if (product) product.price = price;
+      expectErrorsIn(validate(files), 'test-03');
+    }
+  });
+
+  it('Doppelte Produkt-ID: Fehler mit Datei und Produkt-ID', () => {
+    const files = copy();
+    const products = productsOf(files);
+    const second = products[2];
+    if (second) second.id = 'testprodukt-b';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-03');
+    const error = errors.find((entry) => entry.pointer === '/reaction/products/2/id');
+    expect(error?.message).toContain('testprodukt-b');
+  });
+
+  it('Unbekannte Karte am Produkt: Fehler mit Datei und Karten-ID', () => {
+    const files = copy();
+    const product = productsOf(files)[0];
+    if (product) product.cardId = 'gibt-es-nicht';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-03');
+    const error = errors.find((entry) => entry.pointer === '/reaction/products/0/cardId');
+    expect(error?.message).toContain('gibt-es-nicht');
+  });
+
+  it('Fehlender Produktname: Fehler mit Datei und Schlüssel', () => {
+    const files = copy();
+    const locale = copyLocale();
+    delete obj(locale.products)['testprodukt-c'];
+    const errors = validate(files, locale);
+    expectErrorsIn(errors, 'test-03');
+    const error = errors.find((entry) => entry.pointer === '/reaction/products/2/nameKey');
+    expect(error?.message).toContain('products.testprodukt-c');
+  });
+
+  it('Nur vegane Produkte ist ein Fehler', () => {
+    const files = copy();
+    const product = productsOf(files)[0];
+    if (product) {
+      product.vegan = true;
+      delete product.cardId;
+    }
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-03');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/reaction/products' }));
+  });
+
+  it('Zwilling fehlt: Kuhmilch als Flasche in Hellblau ohne vegane Flasche in Hellblau', () => {
+    const files = copy();
+    const products = productsOf(files);
+    const twin = products[1];
+    if (twin) twin.color = '#C98B5B';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-03');
+    const error = errors.find((entry) => entry.pointer === '/reaction/products/0');
+    expect(error?.message).toContain('testprodukt-a');
+  });
+
+  it('Preis nur bei nicht veganen Produkten: Fehler mit Datei und Produkt-ID', () => {
+    const files = copy();
+    const product = productsOf(files)[0];
+    if (product) product.price = 3;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-03');
+    const error = errors.find((entry) => entry.pointer === '/reaction/products/0/price');
+    expect(error?.message).toContain('testprodukt-a');
   });
 });

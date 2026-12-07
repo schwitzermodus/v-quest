@@ -5,7 +5,13 @@
   },
   "levels": {
     "test-01": { "title": "Testlevel Eins" },
-    "test-02": { "title": "Testlevel Zwei" }
+    "test-02": { "title": "Testlevel Zwei" },
+    "test-03": { "title": "Testlevel Drei" }
+  },
+  "products": {
+    "testprodukt-a": "Testprodukt A",
+    "testprodukt-b": "Testprodukt B",
+    "testprodukt-c": "Testprodukt C"
   },
   "cards": {
     "beispielkarte": {
