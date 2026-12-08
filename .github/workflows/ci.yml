@@ -45,15 +45,39 @@ jobs:
         with:
           path: dist
 
+  playwright-version:
+    # Version aus dem Lockfile, damit das Container-Image genau zu @playwright/test passt.
+    name: Playwright-Version ermitteln
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        run: echo "version=$(jq -r '.packages["node_modules/@playwright/test"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
+
   e2e:
-    # Die volle Browser-Suite läuft in vier parallelen Teilen statt nacheinander.
-    name: Browser-Tests (Teil ${{ matrix.teil }}/4)
+    # Die volle Browser-Suite läuft parallel im offiziellen Playwright-Image (Chromium und
+    # Systempakete sind schon drin, kein langsamer apt-Spiegel). Die langen Spielläufe gibt
+    # es nur im Touch-Projekt, deshalb bekommt es mehr Teile als das Desktop-Projekt.
+    name: Browser-Tests (${{ matrix.projekt }} ${{ matrix.teil }}/${{ matrix.von }})
+    needs: playwright-version
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-noble
+      options: --user 1001
     strategy:
       fail-fast: false
       matrix:
-        teil: [1, 2, 3, 4]
+        include:
+          - { projekt: mobil-hochkant, teil: 1, von: 4 }
+          - { projekt: mobil-hochkant, teil: 2, von: 4 }
+          - { projekt: mobil-hochkant, teil: 3, von: 4 }
+          - { projekt: mobil-hochkant, teil: 4, von: 4 }
+          - { projekt: desktop, teil: 1, von: 2 }
+          - { projekt: desktop, teil: 2, von: 2 }
     steps:
       - uses: actions/checkout@v7
 
@@ -65,17 +89,14 @@ jobs:
       - name: Abhängigkeiten installieren
         run: npm ci
 
-      - name: Playwright-Browser installieren
-        run: npx playwright install --with-deps chromium
-
-      - name: Build und Browser-Tests (Teil ${{ matrix.teil }})
-        run: npx playwright test --shard=${{ matrix.teil }}/4
+      - name: Build und Browser-Tests
+        run: npx playwright test --project=${{ matrix.projekt }} --shard=${{ matrix.teil }}/${{ matrix.von }}
 
       - name: Testbericht sichern
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-${{ matrix.teil }}
+          name: playwright-report-${{ matrix.projekt }}-${{ matrix.teil }}
           path: |
             playwright-report/
             test-results/
@@ -133,9 +154,12 @@ jobs:
 
   live-smoke:
     name: Live-Smoke-Test
-    needs: deploy
+    needs: [deploy, playwright-version]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-noble
+      options: --user 1001
     steps:
       - uses: actions/checkout@v7
 
@@ -146,9 +170,6 @@ jobs:
 
       - name: Abhängigkeiten installieren
         run: npm ci
-
-      - name: Playwright-Browser installieren
-        run: npx playwright install --with-deps chromium
 
       # Nur die mit @smoke markierten Tests: die volle Suite lief vor dem Deploy gegen denselben Build.
       - name: Smoke-Test gegen die Live-URL

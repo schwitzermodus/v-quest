@@ -47,7 +47,7 @@ flowchart LR
 | --- | --- |
 | Sitzung | Ein Change pro Sitzung, gestartet im Ordner `v-quest`. Danach `/clear` oder neue Sitzung, dann `/vq weiter`. |
 | Modelle | Alle Agenten auf Sonnet. Der Entwickler läuft auf Opus nur bei neuer Minispiel-Mechanik oder nach einem gescheiterten Fix. Das GitHub-Review läuft auf Sonnet. |
-| Tests | Entwickler und QA: statische Prüfungen plus nur die betroffenen Browser-Tests. Volle Suite einmal beim Orchestrator, dann in der CI (vier parallele Teile). Nach dem Deploy nur die `@smoke`-Tests. |
+| Tests | Entwickler und QA: statische Prüfungen plus nur die betroffenen Browser-Tests. Volle Suite einmal beim Orchestrator, dann in der CI (sechs parallele Teile im Playwright-Container, das Touch-Projekt mit den langen Spielläufen in vier davon). Nach dem Deploy nur die `@smoke`-Tests. |
 | Kontext | Root-`CLAUDE.md` ist eine kurze Projektkarte. Regeln je Bereich stehen in `src/core/`, `src/minigames/`, `src/content/` und `tests/e2e/` als `CLAUDE.md` und werden erst geladen, wenn dort gearbeitet wird. Der Skill `vq` liest Details je Phase aus `references/`. |
 | Skripte | `.claude/skills/vq/scripts/`: `check.sh` (Prüfkette, eine Zeile je Schritt), `stand.sh` (Abnahmen, Rückfragen, Backlog), `pr.sh` (Push, PR, Auto-Merge). |
 
