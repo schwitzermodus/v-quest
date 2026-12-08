@@ -40,7 +40,7 @@ async function historyState(page: Page): Promise<unknown> {
   return page.evaluate(() => window.history.state as unknown);
 }
 
-test('Neuer Spielstand: Lexikon öffnen, Leer-Satz und 0 sichtbar, Zurück führt zum Pfad', async ({ page }) => {
+test('Neuer Spielstand: Lexikon öffnen, Leer-Satz und 0 sichtbar, Zurück führt zum Pfad', { tag: '@smoke' }, async ({ page }) => {
   await page.goto(PAGE_BEFORE);
   await page.goto('./');
   await waitForScene(page, 'start');

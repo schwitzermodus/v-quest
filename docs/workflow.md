@@ -39,13 +39,23 @@ flowchart LR
 5. **Prüfung:** Der QA-Agent belegt jedes Spec-Szenario mit einem Test oder Browserlauf. Der Inhalts-Agent prüft Ton und Fakten an den geöffneten Quellen. Höchstens 2 Fix-Runden.
 6. **Archiv:** Der Change wird im selben PR archiviert, die Specs zeigen danach den neuen Stand.
 7. **Merge:** Der PR geht mit Auto-Merge raus. GitHub mergt erst, wenn „Prüfen und bauen“ und „Agenten-Review“ grün sind (Branch-Schutz).
-8. **Live:** Deploy (bei Serverfehler automatisch ein zweiter Versuch), danach Smoke-Test gegen die Live-URL, danach Abnahme-Issue an dich.
+8. **Live:** Deploy (bei Serverfehler automatisch ein zweiter Versuch), danach der Smoke-Test (`@smoke`-Teilmenge) gegen die Live-URL, danach Abnahme-Issue an dich.
+
+## Sparsam arbeiten
+
+| Hebel | Regel |
+| --- | --- |
+| Sitzung | Ein Change pro Sitzung, gestartet im Ordner `v-quest`. Danach `/clear` oder neue Sitzung, dann `/vq weiter`. |
+| Modelle | Alle Agenten auf Sonnet. Der Entwickler läuft auf Opus nur bei neuer Minispiel-Mechanik oder nach einem gescheiterten Fix. Das GitHub-Review läuft auf Sonnet. |
+| Tests | Entwickler und QA: statische Prüfungen plus nur die betroffenen Browser-Tests. Volle Suite einmal beim Orchestrator, dann in der CI (vier parallele Teile). Nach dem Deploy nur die `@smoke`-Tests. |
+| Kontext | Root-`CLAUDE.md` ist eine kurze Projektkarte. Regeln je Bereich stehen in `src/core/`, `src/minigames/`, `src/content/` und `tests/e2e/` als `CLAUDE.md` und werden erst geladen, wenn dort gearbeitet wird. Der Skill `vq` liest Details je Phase aus `references/`. |
+| Skripte | `.claude/skills/vq/scripts/`: `check.sh` (Prüfkette, eine Zeile je Schritt), `stand.sh` (Abnahmen, Rückfragen, Backlog), `pr.sh` (Push, PR, Auto-Merge). |
 
 ## Rollen
 
 | Agent | Datei | Aufgabe | Urteil |
 | --- | --- | --- | --- |
-| Orchestrator | `.claude/skills/vq/SKILL.md` | steuert den Ablauf, eskaliert | – |
+| Orchestrator | `.claude/skills/vq/SKILL.md` (+ `references/`, `scripts/`) | steuert den Ablauf, eskaliert | – |
 | Produkt | `.claude/agents/vq-produkt.md` | Ideation, Refinement zum OpenSpec-Change | – |
 | Kritiker | `.claude/agents/vq-kritiker.md` | ersetzt die Proposal-Freigabe | APPROVE / REVISE |
 | Entwickler | `.claude/agents/vq-entwickler.md` | Code und Tests | – |
@@ -105,6 +115,23 @@ Damit `/vq` nicht bei jedem Routinebefehl nach Erlaubnis fragt, kannst du in `.c
     "deny": [
       "Bash(git push --force:*)", "Bash(git push -f:*)", "Bash(git push origin main:*)",
       "Bash(gh pr merge --admin:*)", "Bash(gh repo delete:*)", "Bash(gh secret:*)"
+    ]
+  }
+}
+```
+
+### 3. Sofort-Prüfung nach jeder Bearbeitung (empfohlen)
+
+Das Skript `.claude/hooks/check-edited.mjs` prüft nach jeder Bearbeitung einer TypeScript-Datei Lint und Typen (≈ 2 s) und meldet Fehler sofort an den Agenten. Claude trägt Hooks nicht selbst ein; du ergänzt in `.claude/settings.json` (gemeinsam mit den Regeln aus Abschnitt 2, falls du sie nutzt):
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-edited.mjs\"", "timeout": 60 }]
+      }
     ]
   }
 }

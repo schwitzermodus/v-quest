@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import de from '../../locales/de.json' with { type: 'json' };
 
-test('Startszene lädt fehlerfrei und passt in den Viewport', async ({ page }) => {
+test('Startszene lädt fehlerfrei und passt in den Viewport', { tag: '@smoke' }, async ({ page }) => {
   const consoleErrors: string[] = [];
   const failedRequests: string[] = [];
   page.on('console', (msg) => {
@@ -49,7 +49,7 @@ test('Startszene lädt fehlerfrei und passt in den Viewport', async ({ page }) =
   expect(failedRequests, 'Fehlgeschlagene Anfragen').toEqual([]);
 });
 
-test('Spielfeld passt sich an geänderte Fenstergröße an', async ({ page }) => {
+test('Spielfeld passt sich an geänderte Fenstergröße an', { tag: '@smoke' }, async ({ page }) => {
   await page.goto('./');
   await page.waitForFunction(() => window.__VQUEST__?.scene === 'start');
   await page.setViewportSize({ width: 812, height: 375 });

@@ -59,7 +59,7 @@ jobs:
 
             Du bist der unabhängige Reviewer von V Quest. Du hast nichts davon geschrieben.
 
-            1. Lies CLAUDE.md (Konventionen, Ton-Leitplanken, Quellenpflicht) und docs/workflow.md.
+            1. Lies CLAUDE.md und die CLAUDE.md-Dateien der Ordner, die das Diff berührt (z. B. src/minigames/, src/content/, tests/e2e/). Dort stehen Konventionen, Ton-Leitplanken und Quellenpflicht.
             2. Lies das Diff: `gh pr diff ${{ github.event.pull_request.number }}` und `gh pr view ${{ github.event.pull_request.number }}`.
             3. Finde den OpenSpec-Change dieses PRs (unter openspec/changes/ oder openspec/changes/archive/) und lies proposal, Specs und tasks.
             4. Prüfe:
@@ -72,7 +72,9 @@ jobs:
             6. Schreibe dein Urteil in die Datei `.vq-review/urteil.txt`. Erste Zeile exakt `URTEIL: APPROVE` oder `URTEIL: BLOCK`, danach die Befunde.
 
             Blockiere nur für echte Fehler, fehlende Tests zu Anforderungen, Verstöße gegen CLAUDE.md oder unbelegte Fakten – nicht für Geschmack oder Stil.
+          # Sonnet genügt für das Review eines Changes und schont das Kontingent.
           claude_args: |
+            --model sonnet
             --allowedTools "Read,Glob,Grep,Write(.vq-review/**),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*)"
 
       - name: Fehlerursache anzeigen

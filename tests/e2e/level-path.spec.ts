@@ -343,7 +343,7 @@ async function goToPathWithStation3(page: Page, before = false): Promise<void> {
 }
 
 test.describe('„Kommt bald!“-Overlay', () => {
-  test('Station 3 antippen: Titel, Spielart, Lebenswerte und Minispiel-Text', async ({ page }) => {
+  test('Station 3 antippen: Titel, Spielart, Lebenswerte und Minispiel-Text', { tag: '@smoke' }, async ({ page }) => {
     await goToPathWithStation3(page);
     await openOverlay(page, 'jonas-03');
     const overlay = ((await hookState(page)).textInfo ?? []).filter((i) => i.container === 'overlay').map((i) => i.text);
