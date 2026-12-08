@@ -1,45 +1,31 @@
-# V Quest – Konventionen für Claude Code
+# V Quest – Projektkarte für Claude Code
 
-Produktvision: [docs/game-design.md](docs/game-design.md). Verbindliche Details: `openspec/specs/`.
-Projektkontext für OpenSpec: `openspec/config.yaml`.
+Browser-Spiel aus Minispielen (Phaser 4, TypeScript strict, Vite, i18next, Vitest, Playwright). Produktvision: [docs/game-design.md](docs/game-design.md) (nur die Abschnitte zum Thema lesen). Verbindliche Details: `openspec/specs/`.
 
 ## Arbeitsweise
 
-- **Agentisch und spec-driven:** Jede Änderung läuft über den Orchestrator `/vq` (`.claude/skills/vq/SKILL.md`) als OpenSpec-Change. Ablauf, Rollen und Gates stehen in [docs/workflow.md](docs/workflow.md) und der Spec `dev-workflow`.
-- **Der Product Owner (Sascha) gibt nur Richtung vor und nimmt live ab.** Keine Rückfragen außerhalb der Eskalationsregeln (Issue mit Label `vq:frage`). Alles andere entscheiden die Agenten und dokumentieren es im PR unter „Annahmen“.
-- **Ein Change pro Pull Request** auf Branch `change/<change-name>`, inklusive Archivierung des Changes. Merge nur per Auto-Merge, wenn „Prüfen und bauen“ und „Agenten-Review“ grün sind sowie QA- und Inhalts-Agent APPROVE gegeben haben. Nie Force-Push, nie direkt auf `main`, nie `--admin`.
-- Backlog = GitHub Issues: `feedback` vor `richtung` vor `roadmap`.
-- Kommunikation, Specs, Commit-Messages und Code-Kommentare auf Deutsch; Bezeichner im Code auf Englisch.
-- Commit-Messages ohne gerade Anführungszeichen (`"`), stattdessen „…“ oder gar keine.
+- Jede Änderung läuft über den Orchestrator `/vq` als OpenSpec-Change, ein Change pro PR auf `change/<name>`, inklusive Archivierung. Ablauf: [docs/workflow.md](docs/workflow.md), Spec `dev-workflow`.
+- Der Product Owner (Sascha) gibt nur Richtung vor und nimmt live ab. Rückfragen nur per Issue `vq:frage`; sonst entscheiden die Agenten und notieren es im PR unter „Annahmen“.
+- Merge nur per Auto-Merge mit grünen Pflicht-Checks „Prüfen und bauen“ und „Agenten-Review“. Nie Force-Push, nie direkt auf `main`, nie `--admin`.
+- Prüfen mit `bash .claude/skills/vq/scripts/check.sh` (`--e2e=<Dateien>` gezielt, `--e2e=all` nur einmal pro Change).
+- Deutsch für Kommunikation, Specs, Commits und Kommentare; Bezeichner auf Englisch. Commit-Messages ohne gerade Anführungszeichen (`"`).
 
-## Leitplanken zum Ton (gilt für alle Texte, Dialoge, Karten)
+## Wo was liegt
 
-- Humorvoll und warmherzig. Witze entstehen aus Situationen, nie auf Kosten von Menschen oder Tieren.
-- Weder Allesesser noch Veganer werden vorgeführt. Das Spiel bewertet keine Lebensentscheidung.
-- In Dialog-Duellen gewinnen freundliche, souveräne Antworten, nicht rechthaberische.
-- Kein Tierleid zeigen oder beschreiben (keine Schlachtung, keine Massentierhaltungsbilder). Probleme dürfen sachlich angesprochen werden. Tiere erscheinen ausschließlich positiv.
-- Aktivismus nur freundlich (Info-Stand, Kostproben), keine Schockbilder.
-- Neue Dialoge und Karten im PR-Beschreibungstext auflisten; der Inhalts-Agent prüft sie, der PO sieht sie bei der Abnahme.
+| Ordner | Inhalt | Eigene Regeln |
+| --- | --- | --- |
+| `src/core/` | Spiellogik ohne Phaser: Lebenswerte, Sterne, Spielstand (`SaveRepository`) | `src/core/CLAUDE.md` |
+| `src/minigames/` | Minispiel-Module hinter gemeinsamer Schnittstelle, Registry, Host | `src/minigames/CLAUDE.md` |
+| `src/content/` | Level, Karten, Figuren als JSON mit Schema, Inhaltsprüfung | `src/content/CLAUDE.md` |
+| `src/ui/`, `src/scenes/` | Szenen, Bausteine, Navigation (`navigation.ts`), Test-Hook | `src/ui/README.md` |
+| `locales/de.json` | alle sichtbaren Texte | Ton: `src/content/CLAUDE.md` |
+| `tests/unit/`, `tests/e2e/` | Vitest, Playwright (Projekte `mobil-hochkant`, `desktop`) | `tests/e2e/CLAUDE.md` |
+| `docs/faktencheck.md` | geprüfte Wissensaussagen | nur `vq-inhalt` |
 
-## Quellenpflicht
+## Übergreifende Regeln
 
-- Jede Wissenskarte und jede Quizfrage mit Faktenaussage hat ein Feld `source` mit `url`, `title`, `accessed` (ISO-Datum). Ohne Quelle schlägt die CI fehl.
-- Gesundheit/Nährstoffe: DGE, BfR oder Fachstudien. Klima/Umwelt-Zahlen: Umweltbundesamt oder begutachtete Studien. Produktwissen: Verbraucherzentrale, Lebensmittelrecht, V-Label. Praxistipps: ProVeg, The Vegan Society. Tiere: zoologische Fachquellen.
-- Quellen tatsächlich aufrufen und prüfen, nie erfinden. Unsichere Aussagen weglassen. Jede geprüfte Aussage steht in `docs/faktencheck.md`.
-- Nährstoff-Karten verweisen auf ärztlichen Rat; das Spiel ersetzt keine Ernährungsberatung.
-
-## Code
-
-- **Keine sichtbaren Texte im Code.** Alles über i18next aus `locales/de.json`. Auch Fallbacks und Fehlermeldungen für Spielende.
-- TypeScript strict, kein `any` ohne Begründung.
-- Inhalte (Level, Dialoge, Karten, Quiz, Figuren) sind JSON-Daten mit JSON-Schema. Ein neues Level ist ein neuer Datensatz, kein neuer Code.
-- Minispiel-Module haben eine gemeinsame Schnittstelle: Eingabe Leveldaten + Lebenswerte, Ausgabe Ergebnis (Sterne, Lebenswert-Änderungen, Wissenskarten).
-- Spielstand nur über `SaveRepository`, nie direkt `localStorage` in Spiellogik oder Szenen.
-- Spiellogik in `core` bleibt frei von Phaser, damit Vitest sie ohne Browser testet.
-- Mobile-first: große Touch-Ziele, Maus muss ebenfalls funktionieren.
-
-## Assets
-
-- Nur CC0 oder CC-BY (Basis Kenney, ergänzt durch itch.io, OpenGameArt).
-- Jede Datei mit Quelle und Lizenz in `assets/CREDITS.md`.
-- Assets klein halten (mobile Performance).
+- **Keine sichtbaren Texte im Code**, alles über `t('…')` aus `locales/de.json`, auch Fallbacks und Fehlermeldungen. ESLint-Regel `no-literal-ui-text` prüft das.
+- Inhalte (Level, Dialoge, Karten, Quiz, Figuren) sind JSON-Daten mit Schema. Ein neues Level ist ein Datensatz, kein Code.
+- TypeScript strict, kein `any` ohne Begründung. Mobile-first: große Touch-Ziele, Maus funktioniert ebenso.
+- Ton in Kürze: humorvoll und warmherzig, nie belehrend, niemand wird vorgeführt, kein Tierleid. Details und Quellenpflicht: `src/content/CLAUDE.md`.
+- Assets nur CC0 oder CC-BY, jede Datei mit Quelle und Lizenz in `assets/CREDITS.md`, klein halten.

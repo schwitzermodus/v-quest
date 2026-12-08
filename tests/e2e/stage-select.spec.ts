@@ -108,7 +108,7 @@ test.describe('Stufenwahl', () => {
     expect(hintTexts[0]?.text).not.toContain('Tom');
   });
 
-  test('Jonas antippen: Level-Pfad innerhalb 1 Sekunde', async ({ page }) => {
+  test('Jonas antippen: Level-Pfad innerhalb 1 Sekunde', { tag: '@smoke' }, async ({ page }) => {
     await tapTarget(page, 'character:jonas');
     await page.waitForFunction(() => window.__VQUEST__?.scene === 'path', null, { timeout: 1_000 });
   });
