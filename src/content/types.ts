@@ -53,6 +53,30 @@ export interface ReactionLevelData {
   readonly products: readonly ReactionProduct[];
 }
 
+/** Zutat im Such-Spiel: eindeutig tierisch (`animal: true`) oder nicht tierisch. */
+export interface HiddenObjectIngredient {
+  readonly id: string;
+  readonly nameKey: string;
+  readonly animal: boolean;
+  /** Wissenskarte, wenn diese Zutat übersehen wird; nur bei tierischen Zutaten. */
+  readonly cardId?: string;
+}
+
+/** Zutatenliste eines fiktiven Produkts; `ingredients` sind Zutaten-IDs in fester Reihenfolge. */
+export interface HiddenObjectList {
+  readonly id: string;
+  readonly nameKey: string;
+  readonly ingredients: readonly string[];
+}
+
+/** Daten eines Such-Levels (Mechanik `hidden-object`). */
+export interface HiddenObjectLevelData {
+  /** Bedenkzeit ohne Gelassenheits-Bonus in Sekunden. */
+  readonly baseSeconds: number;
+  readonly ingredients: readonly HiddenObjectIngredient[];
+  readonly lists: readonly HiddenObjectList[];
+}
+
 /** Level (Station). Quiz-Stationen haben keinen Lebensbereich und keine betroffenen Lebenswerte. */
 export interface LevelData {
   readonly id: string;
@@ -62,6 +86,8 @@ export interface LevelData {
   readonly affectedLifeValues: readonly LifeValueKey[];
   /** Pflicht bei Mechanik `reaction`, sonst nie vorhanden. */
   readonly reaction?: ReactionLevelData;
+  /** Pflicht bei Mechanik `hidden-object`, sonst nie vorhanden. */
+  readonly hiddenObject?: HiddenObjectLevelData;
 }
 
 /** Themen einer Wissenskarte; gleiche Wörter wie im Kartenschema. */

@@ -1,18 +1,24 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { HookRect, VQuestTestState } from '../../src/testHook';
 import {
+  reactionOf,
   collectErrors,
   continueAfterCards,
   expectLayoutOk,
+  expectNoScroll,
+  hiddenOf,
   hookState,
   openOverlay,
   openPath,
   playPlaceholder,
   rectsOverlap,
   seedSave,
+  startHiddenObject,
   startReaction,
+  tapChip,
   tapProduct,
   tapTarget,
+  waitForHidden,
   waitForReactionPhase,
   waitForPhase,
   waitForScene,
@@ -32,8 +38,8 @@ for (const [name, url] of [
   test(`Touch-Ziele, Schriftgrößen und Texte in ihrer Fläche bei 375 × 635 (${name})`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobil-hochkant', 'nur im Mobil-Projekt');
     const errors = collectErrors(page);
-    // 1 Stern an Station 1: ohne Vorschau startet Station 1 das Spiel, das Overlay zeigt Station 2
-    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1 } } }, url);
+    // Je 1 Stern an Station 1 und 2: ohne Vorschau starten beide ihr Spiel, das Overlay zeigt Station 3
+    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1 } } }, url);
     const box = await page.locator('canvas').boundingBox();
     expect(box?.height).toBeLessThanOrEqual(636);
     await expectLayoutOk(page, CSS);
@@ -41,7 +47,7 @@ for (const [name, url] of [
     await openPath(page);
     await expectLayoutOk(page, CSS);
 
-    await openOverlay(page, url === './' ? 'jonas-02' : 'jonas-01');
+    await openOverlay(page, url === './' ? 'jonas-03' : 'jonas-01');
     await expectLayoutOk(page, CSS);
     expect(errors).toEqual([]);
   });
@@ -67,6 +73,8 @@ test('Tippen auf den Rand einer Station bei 375 × 635', async ({ page }, testIn
 });
 
 const ALL_CARDS = ['whey-is-milk', 'vegan-label', 'b12-supplement'];
+/** Alle sieben Karten des Spiels: Seite 1 voll mit 6 Einträgen, Seite 2 mit einem. */
+const GAME_CARDS = [...ALL_CARDS, 'gelatine', 'glazing-agents', 'carmine', 'lactose'];
 const CARD_MAX_HEIGHT = 940;
 const STATIONS = ['jonas-01', 'jonas-02', 'jonas-03', 'jonas-04', 'jonas-05'];
 
@@ -269,23 +277,40 @@ for (const [name, url] of [
       await tapTarget(page, 'result:continue');
       await waitForScene(page, 'path');
     } else {
-      await seedSave(page, {}, './', ALL_CARDS);
+      await seedSave(page, {}, './', GAME_CARDS);
       await openPath(page);
     }
     await tapTarget(page, 'lexicon:open');
     await waitForScene(page, 'lexicon');
     await expectLayoutOk(page, CSS);
-    expect((await hookState(page)).lexicon?.entries).toEqual(ALL_CARDS);
 
-    for (const id of ALL_CARDS) {
-      await tapTarget(page, `lexicon:entry:${id}`);
-      await page.waitForFunction((cardId) => window.__VQUEST__?.card?.id === cardId, id);
-      await page.waitForFunction(() => window.__VQUEST__?.targets?.some((t) => t.id === 'card:close') === true);
+    async function checkCards(ids: readonly string[]): Promise<void> {
+      for (const id of ids) {
+        await tapTarget(page, `lexicon:entry:${id}`);
+        await page.waitForFunction((cardId) => window.__VQUEST__?.card?.id === cardId, id);
+        await page.waitForFunction(() => window.__VQUEST__?.targets?.some((t) => t.id === 'card:close') === true);
+        await expectLayoutOk(page, CSS);
+        const card = rect(await hookState(page), 'card');
+        expect(card.height, `Kartenhöhe ${id}`).toBeLessThanOrEqual(CARD_MAX_HEIGHT);
+        await tapTarget(page, 'card:close');
+        await page.waitForFunction(() => window.__VQUEST__?.card == null && window.__VQUEST__?.nav?.view === 'lexicon');
+      }
+    }
+
+    if (url.includes('vorschau')) {
+      expect((await hookState(page)).lexicon?.entries).toEqual(ALL_CARDS);
+      await checkCards(ALL_CARDS);
+    } else {
+      // Alle sieben Karten: Seite 1 voll, Seite 2 mit einer Karte, Blättern bedienbar
+      expect((await hookState(page)).lexicon).toMatchObject({ total: 7, page: 1, pages: 2, entries: GAME_CARDS.slice(0, 6) });
+      await checkCards(GAME_CARDS.slice(0, 6));
+      await tapTarget(page, 'lexicon:next');
+      await page.waitForFunction(() => window.__VQUEST__?.lexicon?.page === 2);
       await expectLayoutOk(page, CSS);
-      const card = rect(await hookState(page), 'card');
-      expect(card.height, `Kartenhöhe ${id}`).toBeLessThanOrEqual(CARD_MAX_HEIGHT);
-      await tapTarget(page, 'card:close');
-      await page.waitForFunction(() => window.__VQUEST__?.card == null && window.__VQUEST__?.nav?.view === 'lexicon');
+      expect((await hookState(page)).lexicon?.entries).toEqual(GAME_CARDS.slice(6));
+      await checkCards(GAME_CARDS.slice(6));
+      await tapTarget(page, 'lexicon:prev');
+      await page.waitForFunction(() => window.__VQUEST__?.lexicon?.page === 1);
     }
     expect(errors).toEqual([]);
   });
@@ -299,7 +324,7 @@ const PRICE_TEXT = /^\d+ €$/;
 
 /** Prüft einen Schnappschuss der laufenden Runde; liefert die IDs der dabei ganz sichtbar gemessenen Produkte. */
 function checkProductTexts(state: VQuestTestState): string[] {
-  const game = state.play?.minigame;
+  const game = reactionOf(state);
   if (game === undefined) throw new Error('Kein Reaktionsspiel im Hook');
   const measured: string[] = [];
   for (const item of game.items) {
@@ -359,7 +384,7 @@ for (const [name, url, preview] of [
     const tried = new Set<string>();
     while (seen.size < PRODUCTS.length || !hints.notVegan || !hints.noMoney) {
       const state = await hookState(page);
-      const game = state.play?.minigame;
+      const game = reactionOf(state);
       if (game?.phase !== 'running') throw new Error(`Runde endete vor allen Messungen (gesehen: ${[...seen].join(', ')})`);
       const before = seen.size + Number(hints.notVegan) + Number(hints.noMoney);
       for (const id of checkProductTexts(state)) seen.add(id);
@@ -405,6 +430,109 @@ for (const [name, url, preview] of [
     const over = JSON.parse((await handle.jsonValue()) as string) as VQuestTestState;
     await expectLayoutOk(page, { ...CSS, state: over });
     expect((over.textInfo ?? []).some((info) => info.container.startsWith('product:'))).toBe(false);
+    expect(errors).toEqual([]);
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Das Kleingedruckte bei 375 × 635
+
+/** Wackeldauer nach einem Fehlgriff (wie `WOBBLE_MS` in `src/minigames/hiddenObject/labelView.ts`). */
+const WOBBLE_MS = 240;
+const CHIP_COLUMN_GAP = 20;
+
+/** Zeilen eines Textes über seine Höhe, gemessen an einer einzeiligen Referenz derselben Szene. */
+function lineCount(info: { bounds: HookRect; fontSize: number }, reference: { bounds: HookRect; fontSize: number }): number {
+  return Math.round(info.bounds.height / ((reference.bounds.height * info.fontSize) / reference.fontSize));
+}
+
+/** Prüft Etikett und Felder eines Schnappschusses: Zeilen, Umbrüche, Spaltenlücke, dann das ganze Layout. */
+async function checkLabel(page: Page, state: VQuestTestState): Promise<void> {
+  const game = hiddenOf(state);
+  if (game === undefined) throw new Error('Kein Kleingedrucktes im Hook');
+  const infos = state.textInfo ?? [];
+  const label = infos.filter((info) => info.container === 'hidden:label');
+  const reference = label.find((info) => info.text === 'Zutaten:');
+  const title = label.find((info) => info.text !== 'Zutaten:');
+  if (reference === undefined || title === undefined) throw new Error('Produktname oder „Zutaten:“ fehlt');
+  expect(lineCount(title, reference), `Zeilen von „${title.text}“`).toBeLessThanOrEqual(2);
+  for (const chip of game.chips) {
+    const texts = infos.filter((info) => info.container === `hidden:chip:${chip.index}`);
+    expect(texts, `Name im Feld ${chip.ingredientId}`).toHaveLength(1);
+    const name = texts[0];
+    if (name === undefined) continue;
+    expect(lineCount(name, reference), `Zeilen von „${name.text}“`).toBeLessThanOrEqual(2);
+    // Fester Umbruch nur nach einem Bindestrich; sonst bricht der Name nur an Leerzeichen (ohne useAdvancedWrap)
+    for (const line of name.text.split('\n').slice(0, -1)) expect(line.endsWith('-'), `Umbruch in „${name.text}“`).toBe(true);
+  }
+  for (const left of game.chips) {
+    const right = game.chips.find((other) => other.y === left.y && other.x > left.x);
+    if (right !== undefined) expect(right.x - (left.x + left.width), 'Spaltenlücke der Felder').toBeGreaterThanOrEqual(CHIP_COLUMN_GAP);
+  }
+  await expectLayoutOk(page, { ...CSS, state });
+}
+
+for (const [name, preview] of [
+  ['ohne Vorschau', false],
+  ['mit Vorschau', true],
+] as const) {
+  test(`Kleingedrucktes: Einführung, jede Liste, Hinweise, Aufdecken, Pause und Banner bei 375 × 635 (${name})`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobil-hochkant', 'nur im Mobil-Projekt');
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    // Ohne Vorschau Gelassenheit 100 (90 s); die Vorschau startet immer mit 50 (75 s)
+    await startHiddenObject(page, { seed: 7, preview, lifeValues: { relationships: 50, budget: 50, serenity: 100 } });
+    await expectLayoutOk(page, CSS);
+    await expectNoScroll(page);
+    await tapTarget(page, 'hidden:start');
+
+    // Pause zuerst: In der Pause melden nur Tafel und Kopfleiste Texte
+    await waitForHidden(page, { phase: 'running', listIndex: 0 });
+    await tapTarget(page, 'hidden:pause');
+    const paused = await waitForHidden(page, { phase: 'paused' });
+    await expectLayoutOk(page, { ...CSS, state: paused });
+    const reported = new Set((paused.textInfo ?? []).map((info) => info.container).filter((id) => id.startsWith('hidden:')));
+    expect([...reported].sort()).toEqual(['hidden:bar', 'hidden:pause']);
+    await tapTarget(page, 'hidden:resume');
+
+    let reveals = 0;
+    for (let index = 0; index < 6; index++) {
+      const open = await waitForHidden(page, { phase: 'running', listIndex: index, hint: null });
+      await checkLabel(page, open);
+      const game = hiddenOf(open);
+      const animals = game?.chips.filter((chip) => chip.animal) ?? [];
+      const plant = game?.chips.find((chip) => !chip.animal);
+      const [first] = animals;
+      if (plant === undefined) throw new Error(`Liste ${index + 1} ohne pflanzliche Zutat`);
+      // Die Kokos-Curry-Liste hat keine tierische Zutat: dort nur der Fehlgriff
+      if (first !== undefined) await tapChip(page, first.index);
+      const tappedAt = await page.evaluate(() => performance.now());
+      await tapChip(page, plant.index);
+      const wrong = await waitForHidden(page, { listIndex: index, hint: 'notAnimal', publishedAfter: tappedAt + WOBBLE_MS });
+      await checkLabel(page, wrong);
+      await expectNoScroll(page);
+
+      await tapTarget(page, 'hidden:next');
+      if (animals.length > 1) {
+        // Übrige tierische Zutat bleibt liegen: Aufdecken mit Hinweis
+        const reveal = await waitForHidden(page, { phase: 'reveal', listIndex: index, hint: 'missed' });
+        await checkLabel(page, reveal);
+        reveals += 1;
+      }
+    }
+    expect(reveals, 'mindestens ein Aufdecken').toBeGreaterThan(0);
+
+    // Abschluss-Banner: Schnappschuss mit Banner in einem Schritt lesen und genau diesen prüfen
+    const handle = await page.waitForFunction(
+      () => {
+        const hook = window.__VQUEST__;
+        return hook?.textInfo?.some((info) => info.container === 'hidden:banner') === true ? JSON.stringify(hook) : false;
+      },
+      null,
+      { timeout: 10_000, polling: 50 },
+    );
+    const over = JSON.parse((await handle.jsonValue()) as string) as VQuestTestState;
+    await expectLayoutOk(page, { ...CSS, state: over });
     expect(errors).toEqual([]);
   });
 }

@@ -5,7 +5,7 @@
 import type { LevelData, ReactionProduct } from '../../content';
 import type { LifeValueChanges, LifeValues, Stars } from '../../core';
 import type { MinigameResult } from '../types';
-import { nextRandom } from './random';
+import { nextRandom } from '../shared/random';
 
 // ---------------------------------------------------------------------------------------------
 // Mechanik-Konstanten (Werte des Levels stehen in den Leveldaten)
@@ -343,11 +343,8 @@ export function remainingSeconds(state: ReactionState): number {
   return Math.max(0, Math.ceil((state.config.durationMs - state.elapsedMs) / 1000 - 1e-9));
 }
 
-/** Restzeit als m:ss nur aus Zahlen (der Text drumherum kommt aus locales/de.json). */
-export function formatClock(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
-}
+/** Restzeit als m:ss: gemeinsam in ../shared/clock.ts, hier weitergereicht. */
+export { formatClock } from '../shared/clock';
 
 // ---------------------------------------------------------------------------------------------
 // Ergebnis

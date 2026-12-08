@@ -1,0 +1,20 @@
+{
+  "id": "test-04",
+  "titleKey": "levels.test-04.title",
+  "mechanic": "hidden-object",
+  "area": "shopping-cooking",
+  "affectedLifeValues": ["serenity"],
+  "hiddenObject": {
+    "baseSeconds": 60,
+    "ingredients": [
+      { "id": "testzutat-a", "nameKey": "ingredients.testzutat-a", "animal": true, "cardId": "beispielkarte" },
+      { "id": "testzutat-b", "nameKey": "ingredients.testzutat-b", "animal": false },
+      { "id": "testzutat-c", "nameKey": "ingredients.testzutat-c", "animal": false },
+      { "id": "testzutat-d", "nameKey": "ingredients.testzutat-d", "animal": true }
+    ],
+    "lists": [
+      { "id": "testliste-a", "nameKey": "ingredientLists.testliste-a", "ingredients": ["testzutat-a", "testzutat-b", "testzutat-c"] },
+      { "id": "testliste-b", "nameKey": "ingredientLists.testliste-b", "ingredients": ["testzutat-b", "testzutat-c", "testzutat-d"] }
+    ]
+  }
+}

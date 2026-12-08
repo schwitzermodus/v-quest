@@ -103,6 +103,41 @@ Regeln der Inhaltsprüfung (damit nichts verrät, ob ein Produkt vegan ist):
 
 Produktnamen brechen nur an Leerzeichen um (höchstens zwei Zeilen à 206 Spielpixel). Ist ein einzelnes Wort zu breit, bekommt der Name in `locales/de.json` einen Bindestrich oder einen festen Zeilenumbruch, nie eine kleinere Schrift.
 
+## Such-Level (Mechanik `hidden-object`)
+
+Ein Level mit `"mechanic": "hidden-object"` braucht den Block `hiddenObject`; jedes andere Level darf ihn nicht haben (Schema, zweites `if/then` im `allOf`). **Neues Such-Level = neue Datei**: Das Minispiel „Das Kleingedruckte“ liest alle Werte aus diesem Block, der Code kennt keine Zutatennamen.
+
+| Feld | Inhalt |
+| --- | --- |
+| `baseSeconds` | Grundzeit der Bedenkzeit in Sekunden (ganze Zahl 30–120); im Spiel kommen 3 s je volle 10 Punkte Gelassenheit dazu |
+| `ingredients` | Zutatenkatalog, 2–60 Einträge: `id` (ID-Muster, im Level eindeutig), `nameKey` (Schlüssel `ingredients.<id>` in `locales/de.json`), `animal` (`true` tierisch / `false` nicht tierisch, also pflanzlich oder mineralisch), optional `cardId` (Wissenskarte, wenn die Zutat übersehen wird; nur bei tierischen Zutaten) |
+| `lists` | 1–10 Zutatenlisten fiktiver Produkte: `id` (eindeutig), `nameKey` (Schlüssel `ingredientLists.<id>`), `ingredients` (3–8 Zutaten-IDs ohne Wiederholung, in der Reihenfolge der Anzeige) |
+
+```json
+"hiddenObject": {
+  "baseSeconds": 60,
+  "ingredients": [
+    { "id": "gelatine", "nameKey": "ingredients.gelatine", "animal": true, "cardId": "gelatine" },
+    { "id": "pectin", "nameKey": "ingredients.pectin", "animal": false },
+    { "id": "apple-puree", "nameKey": "ingredients.apple-puree", "animal": false }
+  ],
+  "lists": [
+    { "id": "fruit-gums", "nameKey": "ingredientLists.fruit-gums", "ingredients": ["apple-puree", "gelatine", "pectin"] }
+  ]
+}
+```
+
+Regeln der Inhaltsprüfung:
+- Zutaten- und Listen-IDs sind im Level eindeutig; Listen nennen nur Zutaten des Katalogs, keine doppelt, 3–8 je Liste.
+- Jede Zutat des Katalogs kommt in mindestens einer Liste vor.
+- Mindestens eine tierische und eine nicht tierische Zutat; `cardId` nur an tierischen Zutaten und auf vorhandene Karten.
+- `nameKey` muss auflösbar sein (generische Schlüsselprüfung).
+
+Inhaltliche Leitlinien (Unit-Test in `tests/unit/content/gameContent.test.ts`):
+- **Nur eindeutige Zutaten:** Jede Zutat ist klar tierisch oder klar nicht tierisch. Mehrdeutige Zutaten (Mono- und Diglyceride, „Aroma“, Vitamin D3, Lecithin ohne Pflanzenangabe, Glycerin, Magnesiumstearat, Zucker) und Säfte oder Wein (mögliche Klärung mit Gelatine) kommen nicht vor.
+- Felder zeigen Namen, keine E-Nummern; Produktnamen sind fiktiv, ohne Marken und ohne Tiere.
+- Zutatennamen brechen nur an Leerzeichen oder Bindestrich um (höchstens zwei Zeilen à 280 Spielpixel). Ist ein Wort zu breit, bekommt es in `locales/de.json` einen Bindestrich („Sonnenblumen-Lecithin“), nie eine kleinere Schrift.
+
 ## Neue Wissenskarte ergänzen
 
 1. Datei `src/content/data/cards/<id>.json` mit `id`, `topic` (`product`, `nutrition`, `environment`, `animals`, `practice`), `titleKey`, `textKey` und `source` anlegen.

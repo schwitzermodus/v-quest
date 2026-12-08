@@ -8,7 +8,10 @@ import {
   SAVE_KEY,
   seedSave,
   station,
+  hiddenOf,
+  tapChip,
   tapTarget,
+  waitForHiddenPhase,
   waitForReactionPhase,
   waitForScene,
   waitOverlayClosed,
@@ -44,14 +47,14 @@ async function openPreviewPath(page: Page): Promise<void> {
 }
 
 test('Normale Adresse: kein Vorschau-Abzeichen und keine Vorschau-Knöpfe', async ({ page }) => {
-  // 1 Stern an Station 1, damit Station 2 offen ist (Station 1 startet ohne Vorschau direkt das Spiel)
-  await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1 } } });
+  // Je 1 Stern an Station 1 und 2, damit Station 3 offen ist (Station 1 und 2 starten ohne Vorschau direkt ihr Spiel)
+  await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1 } } });
   let state = await hookState(page);
   expect(state.preview).toBe(false);
   expect(state.texts).not.toContain('Vorschau');
   await openPath(page);
   expect((await hookState(page)).texts).not.toContain('Vorschau');
-  await openOverlay(page, 'jonas-02');
+  await openOverlay(page, 'jonas-03');
   state = await hookState(page);
   expect(state.overlay?.previewButtons).toEqual([]);
   expect(state.targets?.some((t) => t.id.startsWith('preview:'))).toBe(false);
@@ -232,13 +235,14 @@ test.describe('Wocheneinkauf in der Vorschau', () => {
     await waitForScene(page, 'start');
   });
 
-  test('Ohne Vorschau: Station 2 ohne „Spiel starten“, Station 1 ohne Overlay', async ({ page }) => {
-    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1 } } });
+  test('Ohne Vorschau: Station 3 ohne „Rahmen ausprobieren“, Station 1 und 2 ohne Overlay', async ({ page }) => {
+    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1 } } });
     await openPath(page);
-    await openOverlay(page, 'jonas-02');
+    await openOverlay(page, 'jonas-03');
     let state = await hookState(page);
     expect(state.targets?.some((t) => t.id === 'overlay:play' || t.id === 'placeholder:try')).toBe(false);
     expect(state.texts).not.toContain('Spiel starten');
+    expect(state.texts).not.toContain('Rahmen ausprobieren');
     await tapTarget(page, 'overlay:close');
     await waitOverlayClosed(page);
     await tapTarget(page, 'station:jonas-01');
@@ -247,5 +251,45 @@ test.describe('Wocheneinkauf in der Vorschau', () => {
     state = await hookState(page);
     expect(state.overlay ?? null).toBeNull();
     expect(state.texts).not.toContain('Bereit?');
+    await tapTarget(page, 'back');
+    await waitForScene(page, 'path');
+    await tapTarget(page, 'station:jonas-02');
+    await waitForScene(page, 'play');
+    await waitForHiddenPhase(page, 'intro');
+    state = await hookState(page);
+    expect(state.overlay ?? null).toBeNull();
+    expect(state.texts).not.toContain('Bereit?');
+    expect(state.texts).not.toContain('Rahmen ausprobieren');
+  });
+});
+
+test.describe('Kleingedrucktes in der Vorschau', () => {
+  test('1 Stern an Station 1 → Station 2 „Bereit?“ ohne „Kommt bald!“ → „Spiel starten“ → Einführung mit Abzeichen; Tipp auf die Mitte eines Feldes trifft genau dieses', async ({ page }) => {
+    test.setTimeout(60_000);
+    await openPreviewPath(page);
+    await bookPreview(page, 'jonas-01', 1);
+    await openOverlay(page, 'jonas-02');
+    let state = await hookState(page);
+    const overlay = (state.textInfo ?? []).filter((i) => i.container === 'overlay').map((i) => i.text);
+    expect(overlay).toEqual(expect.arrayContaining(['Bereit?', 'Das Kleingedruckte', 'Spiel starten']));
+    expect(overlay.some((t) => t.includes('Such- & Wimmelbild'))).toBe(true);
+    expect(overlay.some((t) => t.includes('Gelassenheit'))).toBe(true);
+    expect(state.texts).not.toContain('Kommt bald!');
+    expect(state.overlay?.previewButtons).toEqual([0, 1, 2, 3]);
+    expect((state.targets ?? []).map((t) => t.id)).toEqual(expect.arrayContaining(['overlay:play', 'placeholder:try', 'preview:0', 'preview:3']));
+    await tapTarget(page, 'overlay:play');
+    await waitForScene(page, 'play');
+    await waitForHiddenPhase(page, 'intro');
+    state = await hookState(page);
+    expect(state.texts).toEqual(expect.arrayContaining(['Vorschau', 'Das Kleingedruckte', 'Los geht’s!']));
+    expect(state.play).toMatchObject({ stationId: 'jonas-02', placeholder: false });
+    await tapTarget(page, 'hidden:start');
+    const running = await waitForHiddenPhase(page, 'running');
+    // Feld in der zweiten Spalte, zweite Reihe (oder das letzte), per echtem Tipp auf seine Mitte
+    const chip = running.chips[3] ?? running.chips[running.chips.length - 1];
+    if (chip === undefined) throw new Error('keine Felder');
+    const after = hiddenOf(await tapChip(page, chip.index));
+    expect(after?.chips.filter((c) => c.state !== 'open').map((c) => c.index)).toEqual([chip.index]);
+    expect((after?.found ?? 0) + (after?.mistakes ?? 0)).toBe(1);
   });
 });

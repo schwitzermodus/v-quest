@@ -268,3 +268,111 @@ describe('Daten des Wocheneinkaufs', () => {
     expect(Object.isFrozen(reaction?.products[0])).toBe(true);
   });
 });
+
+describe('Karten zu versteckten tierischen Zutaten', () => {
+  const NEW_CARDS = ['gelatine', 'glazing-agents', 'carmine', 'lactose'] as const;
+
+  it('Neue Karten vorhanden: Produktwissen, Titel, höchstens 40 Wörter, Quelle der Verbraucherzentrale', () => {
+    for (const id of NEW_CARDS) {
+      const card = getCard(id);
+      expect(card, id).toBeDefined();
+      if (!card) continue;
+      expect(card.topic).toBe('product');
+      expect(t(card.titleKey).trim()).not.toBe('');
+      expect(t(card.textKey).trim().split(/\s+/).length).toBeLessThanOrEqual(40);
+      const host = new URL(card.source.url).hostname;
+      expect(host, id).toMatch(/(^|\.)(verbraucherzentrale\.de|verbraucherzentrale\.nrw|vzhh\.de)$/);
+      expect(card.source.accessed).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
+  it('Ton der Karten: keine Begriffe zu Tierleid', () => {
+    const forbidden = [/schlacht/i, /töten|tötung|getötet/i, /lebend/i, /leid/i];
+    for (const id of NEW_CARDS) {
+      const card = getCard(id);
+      const text = card ? `${t(card.titleKey)} ${t(card.textKey)}` : '';
+      for (const pattern of forbidden) expect(text, id).not.toMatch(pattern);
+    }
+  });
+});
+
+describe('Daten des Kleingedruckten', () => {
+  const block = getLevel('jonas-02')?.hiddenObject;
+  const ingredient = (id: string) => block?.ingredients.find((entry) => entry.id === id);
+
+  it('Regelwerte abfragen: Grundzeit 60 s, sechs Listen, zusammen sechs tierische Zutaten', () => {
+    expect(block).toBeDefined();
+    expect(block?.baseSeconds).toBe(60);
+    expect(block?.lists).toHaveLength(6);
+    const animalCount = (block?.lists ?? [])
+      .flatMap((list) => list.ingredients)
+      .filter((id) => ingredient(id)?.animal === true).length;
+    expect(animalCount).toBe(6);
+  });
+
+  it('Listen und tierische Zutaten', () => {
+    const summary = (block?.lists ?? []).map((list) => [
+      t(list.nameKey),
+      list.ingredients.filter((id) => ingredient(id)?.animal === true).map((id) => t(ingredient(id)?.nameKey ?? '')),
+    ]);
+    expect(summary).toEqual([
+      ['Fruchtgummi Regenbogen', ['Gelatine', 'Bienenwachs']],
+      ['Schoko-Knusperkugeln', ['Schellack']],
+      ['Himbeer-Pudding', ['Karmin']],
+      ['Proteinriegel Powerpaket', ['Molkenpulver']],
+      ['Paprika-Chips Knusperwelle', ['Laktose']],
+      ['Kokos-Curry Sonntagstopf', []],
+    ]);
+  });
+
+  it('Karten an den Zutaten', () => {
+    const withCard = (block?.ingredients ?? []).filter((entry) => entry.cardId !== undefined);
+    expect(Object.fromEntries(withCard.map((entry) => [t(entry.nameKey), entry.cardId]))).toEqual({
+      Gelatine: 'gelatine',
+      Bienenwachs: 'glazing-agents',
+      Schellack: 'glazing-agents',
+      Karmin: 'carmine',
+      Molkenpulver: 'whey-is-milk',
+      Laktose: 'lactose',
+    });
+    expect(withCard.every((entry) => entry.animal)).toBe(true);
+    for (const entry of withCard) expect(getCard(entry.cardId ?? '')).toBeDefined();
+  });
+
+  it('Nicht tierische Stolpersteine', () => {
+    const names = (block?.ingredients ?? []).filter((entry) => !entry.animal).map((entry) => t(entry.nameKey));
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'Kakaobutter',
+        'Kokosmilch',
+        'Erdnussbutter',
+        'Sonnenblumen-Lecithin',
+        'Carnaubawachs',
+        'Pektin',
+        'Agar-Agar',
+        'Rote Bete',
+      ]),
+    );
+  });
+
+  it('Keine mehrdeutigen Zutaten, keine Marken- oder Tiernamen in Produktnamen', () => {
+    const ambiguous = [/mono/i, /diglycerid/i, /aroma/i, /vitamin\s*d/i, /glycerin/i, /stearat/i, /zucker/i, /saft/i, /wein/i];
+    for (const entry of block?.ingredients ?? []) {
+      const name = t(entry.nameKey);
+      for (const pattern of ambiguous) expect(name, entry.id).not.toMatch(pattern);
+      // Lecithin nur mit Pflanzenangabe
+      if (/lecithin/i.test(name)) expect(name, entry.id).toMatch(/sonnenblumen|soja|raps/i);
+    }
+    const animals = [/kuh/i, /schwein/i, /rind/i, /huhn|hühn|hähn/i, /fisch/i, /biene/i, /laus|läuse/i, /schaf/i, /ziege/i, /kalb/i, /lamm/i];
+    for (const list of block?.lists ?? []) {
+      const name = t(list.nameKey);
+      for (const pattern of animals) expect(name, list.id).not.toMatch(pattern);
+      for (const pattern of ambiguous) expect(name, list.id).not.toMatch(pattern);
+    }
+  });
+
+  it('Rückgaben sind eingefroren', () => {
+    expect(Object.isFrozen(block)).toBe(true);
+    expect(Object.isFrozen(block?.lists[0]?.ingredients)).toBe(true);
+  });
+});

@@ -186,7 +186,7 @@ toResult(state): MinigameResult                        // nur in 'over'
 | `hiddenObject.next` | Nächste Liste › |
 | `hiddenObject.finish` | Fertig! |
 | `hiddenObject.found` | Gut entdeckt: {{ingredient}} ist tierisch. |
-| `hiddenObject.notAnimal` | {{ingredient}} ist nicht tierisch. Genau hinschauen lohnt sich. |
+| `hiddenObject.notAnimal` | Nicht tierisch: {{ingredient}}. Genau hinschauen lohnt sich. |
 | `hiddenObject.missed` | Übersehen: {{ingredients}} |
 | `hiddenObject.separator` | „, “ (Trenner für `{{ingredients}}`) |
 | `hiddenObject.pause` / `pausedTitle` / `resume` | Pause / Kurze Pause / Weiter |

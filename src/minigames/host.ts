@@ -75,8 +75,45 @@ export interface ReactionHookState {
   readonly items: readonly ReactionHookItem[];
 }
 
-/** Was ein Minispiel dem Test-Hook meldet; nur serialisierbare Daten. */
-export type MinigameHookState = ReactionHookState;
+/** Feld einer Zutatenliste im Test-Hook des Kleingedruckten (Fläche in Spielpixeln). */
+export interface HiddenObjectHookChip {
+  readonly index: number;
+  readonly ingredientId: string;
+  readonly animal: boolean;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly state: 'open' | 'found' | 'notAnimal' | 'missed';
+}
+
+/** Zustand des Kleingedruckten im nur lesenden Test-Hook (`play.minigame`). */
+export interface HiddenObjectHookState {
+  readonly kind: 'hidden-object';
+  readonly phase: 'intro' | 'running' | 'reveal' | 'paused' | 'over';
+  readonly seed: number;
+  readonly elapsedMs: number;
+  readonly durationMs: number;
+  /** Nummer der aktuellen Liste, ab 0. */
+  readonly listIndex: number;
+  readonly listCount: number;
+  readonly listId: string;
+  readonly found: number;
+  readonly mistakes: number;
+  readonly missed: number;
+  /** Maßstab T: tierische Zutaten aller Listen der Runde. */
+  readonly total: number;
+  readonly endReason: 'done' | 'time' | null;
+  /** Art des stehenden Hinweises. */
+  readonly hint: 'found' | 'notAnimal' | 'missed' | null;
+  /** `performance.now()` beim Erfassen dieses Schnappschusses. */
+  readonly publishedAt: number;
+  /** Felder der sichtbaren Liste; leer in Einführung, Pause und nach dem Ende. */
+  readonly chips: readonly HiddenObjectHookChip[];
+}
+
+/** Was ein Minispiel dem Test-Hook meldet; nur serialisierbare Daten, unterschieden über `kind`. */
+export type MinigameHookState = ReactionHookState | HiddenObjectHookState;
 
 export interface MinigameHost {
   readonly scene: Phaser.Scene;

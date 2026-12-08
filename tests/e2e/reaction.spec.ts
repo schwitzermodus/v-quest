@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { ReactionHookState } from '../../src/minigames/host';
 import {
+  reactionOf,
   collectErrors,
   continueAfterCards,
   continueToPath,
@@ -79,7 +80,7 @@ test.describe('Wocheneinkauf: Rauchtests (Touch und Maus)', () => {
     await tapTarget(page, 'reaction:start');
     await waitForReactionPhase(page, 'running');
     state = await hookState(page);
-    const game = state.play?.minigame;
+    const game = reactionOf(state);
     expect(game?.items.length).toBeGreaterThanOrEqual(1);
     if ((game?.elapsedMs ?? 0) < 1000) expect(texts(state)).toContain('Zeit 1:15');
     expect(texts(state)).toContain('Geld 25 €');
@@ -142,7 +143,7 @@ test.describe('Wocheneinkauf: Rauchtests (Touch und Maus)', () => {
     await tapTarget(page, 'reaction:pause');
     await waitForReactionPhase(page, 'paused');
     const paused = await hookState(page);
-    const before = paused.play?.minigame;
+    const before = reactionOf(paused);
     expect(texts(paused)).toEqual(expect.arrayContaining(['Kurze Pause', 'Der Einkaufswagen wartet geduldig auf dich.', 'Weiter']));
     // In der Pause nur Tafel und Kopfleiste, keine Kärtchentexte
     for (const info of paused.textInfo ?? []) {
@@ -302,7 +303,7 @@ test.describe('Wocheneinkauf: vollständige Läufe (Touch)', () => {
     await playReactionBot(page, { maxPrice: 2 });
     await page.waitForFunction(() => window.__VQUEST__?.play?.minigame?.phase === 'over', null, { timeout: ROUND_END_TIMEOUT });
     const end = await hookState(page);
-    const game = end.play?.minigame;
+    const game = reactionOf(end);
     expect(game?.endReason).toBe('goal');
     expect(game?.mistakes).toBe(0);
     expect(texts(end)).toContain('Liste komplett!');
@@ -401,7 +402,7 @@ test.describe('Wocheneinkauf: vollständige Läufe (Touch)', () => {
 test('Nochmal und Startwert: gleiche Abfolge der Produkte bei seed=7', async ({ page }, testInfo) => {
   onlyMobile(testInfo.project.name);
   await startReaction(page, { seed: 7 });
-  await page.waitForFunction(() => (window.__VQUEST__?.play?.minigame?.items.length ?? 0) >= 3, null, { timeout: 10_000 });
+  await page.waitForFunction(() => (window.__VQUEST__?.play?.minigame?.kind === 'reaction' ? window.__VQUEST__.play.minigame.items.length : 0) >= 3, null, { timeout: 10_000 });
   const first = (await reactionState(page)).items.slice(0, 3).map((item) => [item.productId, item.y]);
   await tapTarget(page, 'back');
   await waitForScene(page, 'path');
@@ -410,6 +411,6 @@ test('Nochmal und Startwert: gleiche Abfolge der Produkte bei seed=7', async ({ 
   await waitForReactionPhase(page, 'intro');
   await tapTarget(page, 'reaction:start');
   await waitForReactionPhase(page, 'running');
-  await page.waitForFunction(() => (window.__VQUEST__?.play?.minigame?.items.length ?? 0) >= 3, null, { timeout: 10_000 });
+  await page.waitForFunction(() => (window.__VQUEST__?.play?.minigame?.kind === 'reaction' ? window.__VQUEST__.play.minigame.items.length : 0) >= 3, null, { timeout: 10_000 });
   expect((await reactionState(page)).items.slice(0, 3).map((item) => [item.productId, item.y])).toEqual(first);
 });

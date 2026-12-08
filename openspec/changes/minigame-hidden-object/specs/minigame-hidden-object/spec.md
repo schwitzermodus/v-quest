@@ -50,16 +50,16 @@ Ein Tipp auf das Feld einer tierischen Zutat SHALL sie als gefunden markieren: D
 - **THEN** steigen die Gefundenen genau um 1
 
 ### Requirement: Fehlgriff bei nicht tierischer Zutat
-Ein Tipp auf das Feld einer nicht tierischen Zutat (pflanzlich oder mineralisch, etwa Meersalz) SHALL als Fehlgriff zählen: Das Feld wackelt kurz, wird grau und ist danach nicht mehr antippbar, und der freundliche Hinweis „… ist nicht tierisch. Genau hinschauen lohnt sich.“ steht bis zum nächsten Tipp bzw. Blättern. Ein Fehlgriff MUST keine Wissenskarte auslösen.
+Ein Tipp auf das Feld einer nicht tierischen Zutat (pflanzlich oder mineralisch, etwa Meersalz) SHALL als Fehlgriff zählen: Das Feld wackelt kurz, wird grau und ist danach nicht mehr antippbar, und der freundliche Hinweis „Nicht tierisch: …. Genau hinschauen lohnt sich.“ steht bis zum nächsten Tipp bzw. Blättern. Ein Fehlgriff MUST keine Wissenskarte auslösen.
 
 #### Scenario: Kakaobutter angetippt
 - **WHEN** jemand in „Schoko-Knusperkugeln“ auf „Kakaobutter“ tippt
-- **THEN** zählt ein Fehlgriff, und der Hinweis „Kakaobutter ist nicht tierisch. Genau hinschauen lohnt sich.“ erscheint
+- **THEN** zählt ein Fehlgriff, und der Hinweis „Nicht tierisch: Kakaobutter. Genau hinschauen lohnt sich.“ erscheint
 - **AND** führt ein weiterer Tipp auf dasselbe Feld zu keinem zweiten Fehlgriff
 
 #### Scenario: Meersalz angetippt
 - **WHEN** jemand auf „Meersalz“ tippt
-- **THEN** zählt ein Fehlgriff, und der Hinweis lautet „Meersalz ist nicht tierisch. Genau hinschauen lohnt sich.“
+- **THEN** zählt ein Fehlgriff, und der Hinweis lautet „Nicht tierisch: Meersalz. Genau hinschauen lohnt sich.“
 
 #### Scenario: Liste ohne tierische Zutat
 - **WHEN** jemand auf „Kokos-Curry Sonntagstopf“ kein Feld antippt und „Nächste Liste ›“ wählt

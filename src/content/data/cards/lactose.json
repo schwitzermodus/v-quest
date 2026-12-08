@@ -1,0 +1,11 @@
+{
+  "id": "lactose",
+  "topic": "product",
+  "titleKey": "cards.lactose.title",
+  "textKey": "cards.lactose.text",
+  "source": {
+    "url": "https://www.verbraucherzentrale.nrw/wissen/lebensmittel/nahrungsergaenzungsmittel/vegan-oder-tierisch-woraus-bestehen-vitamintabletten-54944",
+    "title": "Vegan oder tierisch? Woraus bestehen Vitaminkapseln?",
+    "accessed": "2026-12-08"
+  }
+}
