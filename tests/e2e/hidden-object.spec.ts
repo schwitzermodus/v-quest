@@ -83,7 +83,7 @@ async function missIngredient(page: Page, ingredientId: string): Promise<void> {
 }
 
 test.describe('Kleingedrucktes: Rauchtest (Touch und Maus)', () => {
-  test('Station 2: Einführung, ein Fund, ein Fehlgriff, Zurück zum Pfad ohne Verbuchung', async ({ page }) => {
+  test('Station 2: Einführung, ein Fund, ein Fehlgriff, Zurück zum Pfad ohne Verbuchung', { tag: '@smoke' }, async ({ page }) => {
     const errors = collectErrors(page);
     await startHiddenObject(page, { seed: SEED });
     const intro = await hookState(page);
