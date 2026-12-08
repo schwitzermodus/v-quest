@@ -110,7 +110,8 @@ describe('play.minigame im Test-Hook', () => {
     publishTestState({ play: { phase: 'playing', stationId: 'jonas-01', placeholder: false, minigame } });
     items[0]!.x = 0;
     minigame.inCart = 9;
-    const published = hook().play?.minigame;
+    const raw = hook().play?.minigame;
+    const published = raw?.kind === 'reaction' ? raw : undefined;
     expect(published?.items[0]?.x).toBe(400);
     expect(published?.inCart).toBe(0);
     expect(Object.isFrozen(published)).toBe(true);

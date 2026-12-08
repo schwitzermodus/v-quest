@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Phaser braucht einen Browser; die echte Registry lädt die Minispiele, die Phaser erst beim Start nutzen.
+vi.mock('phaser', () => ({ default: {} }));
 import { getLevel, getPathStationIds } from '../../src/content';
 import type { StationStars } from '../../src/core';
 import type { LevelData, Mechanic } from '../../src/content';
@@ -121,5 +124,20 @@ describe('resolveStationAction mit Vorschau', () => {
     [false, 'puzzle', true, 'locked'],
   ] as const)('offen %s, Mechanik %s, Vorschau %s → %s', (open, mechanic, preview, action) => {
     expect(resolveStationAction(level(mechanic), registry, { open, preview })).toBe(action);
+  });
+});
+
+describe('resolveStationAction für Station 2 mit echter Registry', () => {
+  const station2 = getLevel('jonas-02');
+
+  it('Station 2 offen → play, in der Vorschau previewPlay, gesperrt → locked', async () => {
+    const { getMinigame } = await import('../../src/minigames/registry');
+    if (station2 === undefined) throw new Error('jonas-02 fehlt');
+    expect(resolveStationAction(station2, getMinigame, { open: true })).toBe('play');
+    expect(resolveStationAction(station2, getMinigame, { open: true, preview: true })).toBe('previewPlay');
+    expect(resolveStationAction(station2, getMinigame, { open: false })).toBe('locked');
+    const station3 = getLevel('jonas-03');
+    if (station3 === undefined) throw new Error('jonas-03 fehlt');
+    expect(resolveStationAction(station3, getMinigame, { open: true })).toBe('comingSoon');
   });
 });

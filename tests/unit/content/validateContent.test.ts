@@ -80,7 +80,7 @@ function questionsOf(files: MutableFile[]): unknown[] {
 describe('validateContent – Beispielsatz', () => {
   it('lädt ohne Ladefehler', () => {
     expect(loaded.errors).toEqual([]);
-    expect(loaded.files).toHaveLength(7);
+    expect(loaded.files).toHaveLength(8);
   });
 
   it('Gültige Daten: keine Fehler', () => {
@@ -606,5 +606,171 @@ describe('Aufbau von Reaktions-Leveln', () => {
     expectErrorsIn(errors, 'test-03');
     const error = errors.find((entry) => entry.pointer === '/reaction/products/0/price');
     expect(error?.message).toContain('testprodukt-a');
+  });
+});
+
+describe('Aufbau von Such-Leveln', () => {
+  function blockOf(files: MutableFile[]): Json {
+    return obj(dataOf(files, 'test-04').hiddenObject);
+  }
+  function ingredientsOf(files: MutableFile[]): Json[] {
+    return arr(blockOf(files).ingredients).map(obj);
+  }
+  function listsOf(files: MutableFile[]): Json[] {
+    return arr(blockOf(files).lists).map(obj);
+  }
+  function messageAt(errors: readonly ContentError[], pointer: string): string {
+    return errors.find((error) => error.pointer === pointer)?.message ?? '';
+  }
+
+  it('Stimmige Listen: der Beispielsatz mit Such-Level besteht', () => {
+    expect(validate(copy())).toEqual([]);
+  });
+
+  it('Such-Level ohne Block: Fehler mit Datei und fehlendem Feld', () => {
+    const files = copy();
+    delete dataOf(files, 'test-04').hiddenObject;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-04');
+    expect(messageAt(errors, '/hiddenObject')).toContain('hiddenObject');
+  });
+
+  it('Block im falschen Level: Reaktions-Level mit Such-Block ist ein Fehler', () => {
+    const files = copy();
+    dataOf(files, 'test-03').hiddenObject = structuredClone(blockOf(files));
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-03');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/hiddenObject' }));
+  });
+
+  it('Grundzeit außerhalb 30 bis 120 ist ein Fehler', () => {
+    for (const seconds of [29, 121, 60.5]) {
+      const files = copy();
+      blockOf(files).baseSeconds = seconds;
+      expectErrorsIn(validate(files), 'test-04');
+    }
+  });
+
+  it('Doppelte Zutaten-ID: Fehler mit Datei und Zutaten-ID', () => {
+    const files = copy();
+    const third = ingredientsOf(files)[2];
+    if (third) third.id = 'testzutat-b';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-04');
+    expect(messageAt(errors, '/hiddenObject/ingredients/2/id')).toContain('testzutat-b');
+  });
+
+  it('Doppelte Listen-ID: Fehler mit Datei und Listen-ID', () => {
+    const files = copy();
+    const second = listsOf(files)[1];
+    if (second) second.id = 'testliste-a';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-04');
+    expect(messageAt(errors, '/hiddenObject/lists/1/id')).toContain('testliste-a');
+  });
+
+  it('Unbekannte Karte an einer Zutat: Fehler mit Datei und Karten-ID', () => {
+    const files = copy();
+    const first = ingredientsOf(files)[0];
+    if (first) first.cardId = 'gibt-es-nicht';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-04');
+    expect(messageAt(errors, '/hiddenObject/ingredients/0/cardId')).toContain('gibt-es-nicht');
+  });
+
+  it('Fehlender Zutatenname: Fehler mit Datei und Schlüssel', () => {
+    const files = copy();
+    const locale = copyLocale();
+    delete obj(locale.ingredients)['testzutat-c'];
+    const errors = validate(files, locale);
+    expectErrorsIn(errors, 'test-04');
+    expect(messageAt(errors, '/hiddenObject/ingredients/2/nameKey')).toContain('ingredients.testzutat-c');
+  });
+
+  it('Fehlender Listenname: Fehler mit Datei und Schlüssel', () => {
+    const files = copy();
+    const locale = copyLocale();
+    delete obj(locale.ingredientLists)['testliste-b'];
+    const errors = validate(files, locale);
+    expectErrorsIn(errors, 'test-04');
+    expect(messageAt(errors, '/hiddenObject/lists/1/nameKey')).toContain('ingredientLists.testliste-b');
+  });
+
+  it('Unbekannte Zutat in einer Liste: Fehler mit Datei, Liste und Zutaten-ID', () => {
+    const files = copy();
+    const list = listsOf(files)[0];
+    if (list) list.ingredients = ['testzutat-a', 'testzutat-b', 'testzutat-c', 'gibt-es-nicht'];
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-04');
+    const message = messageAt(errors, '/hiddenObject/lists/0/ingredients/3');
+    expect(message).toContain('testliste-a');
+    expect(message).toContain('gibt-es-nicht');
+  });
+
+  it('Zutat doppelt in einer Liste: Fehler mit Datei und Liste', () => {
+    const files = copy();
+    const list = listsOf(files)[0];
+    if (list) list.ingredients = ['testzutat-a', 'testzutat-b', 'testzutat-a'];
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-04');
+    expect(errors.some((error) => error.pointer.startsWith('/hiddenObject/lists/0') && error.message.includes('testliste-a'))).toBe(true);
+  });
+
+  it('Zu lange Liste: 9 Zutaten sind ein Fehler mit Datei und Liste', () => {
+    const files = copy();
+    const block = blockOf(files);
+    const extra = ['e', 'f', 'g', 'h', 'i', 'j'].map((letter) => ({
+      id: `testzutat-${letter}`,
+      nameKey: 'ingredients.testzutat-b',
+      animal: false,
+    }));
+    block.ingredients = [...arr(block.ingredients), ...extra];
+    const list = listsOf(files)[0];
+    if (list) list.ingredients = ['testzutat-a', 'testzutat-b', 'testzutat-c', ...extra.map((entry) => entry.id)];
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-04');
+    expect(errors.some((error) => error.pointer.startsWith('/hiddenObject/lists/0') && error.message.includes('testliste-a'))).toBe(true);
+  });
+
+  it('Zu kurze Liste: 2 Zutaten sind ein Fehler', () => {
+    const files = copy();
+    const list = listsOf(files)[0];
+    if (list) list.ingredients = ['testzutat-a', 'testzutat-b'];
+    expectErrorsIn(validate(files), 'test-04');
+  });
+
+  it('Ungenutzte Zutat: Fehler mit Datei und Zutaten-ID', () => {
+    const files = copy();
+    const block = blockOf(files);
+    block.ingredients = [...arr(block.ingredients), { id: 'testzutat-e', nameKey: 'ingredients.testzutat-b', animal: false }];
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-04');
+    expect(messageAt(errors, '/hiddenObject/ingredients/4')).toContain('testzutat-e');
+  });
+
+  it('Karte an nicht tierischer Zutat: Fehler mit Datei und Zutaten-ID', () => {
+    const files = copy();
+    const second = ingredientsOf(files)[1];
+    if (second) second.cardId = 'beispielkarte';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-04');
+    expect(messageAt(errors, '/hiddenObject/ingredients/1/cardId')).toContain('testzutat-b');
+  });
+
+  it('Nur nicht tierische Zutaten sind ein Fehler', () => {
+    const files = copy();
+    for (const ingredient of ingredientsOf(files)) {
+      ingredient.animal = false;
+      delete ingredient.cardId;
+    }
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-04');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/hiddenObject/ingredients' }));
+  });
+
+  it('Unbekanntes Feld im Such-Block ist ein Fehler', () => {
+    const files = copy();
+    blockOf(files).label = 'Freitext';
+    expectErrorsIn(validate(files), 'test-04');
   });
 });

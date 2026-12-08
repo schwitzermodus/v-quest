@@ -127,6 +127,66 @@
     "onions": "Zwiebeln",
     "carrots": "Karotten"
   },
+  "hiddenObject": {
+    "intro": "Jonas liest das Kleingedruckte: Tipp auf jede tierische Zutat. Ist eine Liste fertig, blätterst du weiter. {{lists}} Listen, {{time}} Bedenkzeit.",
+    "start": "Los geht’s!",
+    "time": "Zeit {{time}}",
+    "list": "Liste {{index}} von {{count}}",
+    "ingredients": "Zutaten:",
+    "next": "Nächste Liste ›",
+    "finish": "Fertig!",
+    "found": "Gut entdeckt: {{ingredient}} ist tierisch.",
+    "notAnimal": "Nicht tierisch: {{ingredient}}. Genau hinschauen lohnt sich.",
+    "missed": "Übersehen: {{ingredients}}",
+    "separator": ", ",
+    "pause": "Pause",
+    "pausedTitle": "Kurze Pause",
+    "pausedText": "Die Zutatenliste läuft nicht weg.",
+    "resume": "Weiter",
+    "endDone": "Alles gelesen!",
+    "endTime": "Zeit um!"
+  },
+  "ingredients": {
+    "gelatine": "Gelatine",
+    "beeswax": "Bienenwachs",
+    "shellac": "Schellack",
+    "carmine": "Karmin",
+    "whey-powder": "Molkenpulver",
+    "lactose": "Laktose",
+    "cocoa-butter": "Kakaobutter",
+    "peanut-butter": "Erdnussbutter",
+    "coconut-milk": "Kokosmilch",
+    "sunflower-lecithin": "Sonnenblumen-Lecithin",
+    "carnauba-wax": "Carnaubawachs",
+    "pectin": "Pektin",
+    "agar-agar": "Agar-Agar",
+    "sea-salt": "Meersalz",
+    "apple-puree": "Apfelmark",
+    "corn-starch": "Maisstärke",
+    "cocoa-mass": "Kakaomasse",
+    "hazelnuts": "Haselnüsse",
+    "rice-flour": "Reismehl",
+    "oat-drink": "Haferdrink",
+    "raspberries": "Himbeeren",
+    "beetroot": "Rote Bete",
+    "dates": "Datteln",
+    "oat-flakes": "Haferflocken",
+    "potatoes": "Kartoffeln",
+    "sunflower-oil": "Sonnenblumenöl",
+    "paprika-powder": "Paprikapulver",
+    "chickpeas": "Kichererbsen",
+    "tomatoes": "Tomaten",
+    "curry-powder": "Currypulver",
+    "rice": "Reis"
+  },
+  "ingredientLists": {
+    "fruit-gums": "Fruchtgummi Regenbogen",
+    "choco-drops": "Schoko-Knusperkugeln",
+    "raspberry-pudding": "Himbeer-Pudding",
+    "protein-bar": "Proteinriegel Powerpaket",
+    "paprika-chips": "Paprika-Chips Knusperwelle",
+    "coconut-curry": "Kokos-Curry Sonntagstopf"
+  },
   "placeholder": {
     "notice": "Platzhalter: nur ein Test des Rahmens, kein echtes Spiel",
     "choose": "Wie soll der Test ausgehen?",
@@ -165,6 +225,22 @@
     "b12-supplement": {
       "title": "Vitamin B12 gehört zum Plan",
       "text": "Laut DGE-Position von 2024 kann vegane Ernährung für gesunde Erwachsene gesundheitsfördernd sein. Eine Voraussetzung: ein Vitamin-B12-Präparat. Wie das für dich passt, besprichst du am besten mit deiner Ärztin oder deinem Arzt."
+    },
+    "gelatine": {
+      "title": "Gelatine kommt vom Tier",
+      "text": "Gelatine wird aus dem Bindegewebe von Tieren gewonnen. Beim Klären von Saft oder Wein kann sie sogar mithelfen, ohne im Zutatenverzeichnis zu stehen. Kleingedruckt ist eben nicht immer alles gedruckt."
+    },
+    "glazing-agents": {
+      "title": "Glanz mit Herkunft",
+      "text": "Bienenwachs (E 901) wird aus Bienenwaben gewonnen, Schellack (E 904) aus Ausscheidungen von Schildläusen. Beide stecken oft in glänzenden Überzügen, etwa auf Süßigkeiten, Nüssen oder Kaffeebohnen."
+    },
+    "carmine": {
+      "title": "Karmin färbt rot",
+      "text": "Der rote Farbstoff Karmin (E 120) wird aus Schildläusen gewonnen. Er steckt zum Beispiel in Bonbons, Marmelade, Softdrinks oder Pudding. Die meisten anderen Farbstoffe enthalten keine tierischen Bestandteile."
+    },
+    "lactose": {
+      "title": "Laktose ist Milchzucker",
+      "text": "Laktose heißt auf Deutsch Milchzucker. Sie wird aus Molke gewonnen und ist deshalb nicht vegan. Früher steckte sie zum Beispiel oft in Tabletten."
     }
   },
   "result": {

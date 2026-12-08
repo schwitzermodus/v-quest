@@ -78,9 +78,9 @@ Im Vorschau-Modus SHALL das Overlay jeder offenen Station („Kommt bald!“ bzw
 - **THEN** zeigt das Spiel den Pfad
 
 #### Scenario: Ohne Vorschau
-- **WHEN** Jonas an Station 1 1 Stern hat und jemand ohne `vorschau` in der Adresse Station 2 antippt
+- **WHEN** Jonas an Station 1 und Station 2 je 1 Stern hat und jemand ohne `vorschau` in der Adresse Station 3 antippt
 - **THEN** zeigt das „Kommt bald!“-Overlay keine Schaltfläche „Rahmen ausprobieren“
-- **AND** erscheint beim Antippen von Station 1 ohne `vorschau` weder ein Overlay noch diese Schaltfläche, sondern das Spiel startet
+- **AND** erscheint beim Antippen von Station 1 oder Station 2 ohne `vorschau` weder ein Overlay noch diese Schaltfläche, sondern das Spiel startet
 
 #### Scenario: Gespeicherter Spielstand bleibt unberührt
 - **WHEN** in der Vorschau das Platzhalter-Spiel mit Karten gespielt wird
@@ -93,6 +93,11 @@ Im Vorschau-Modus SHALL das Antippen einer offenen Station mit registriertem Min
 - **WHEN** jemand mit `?vorschau` bei neuem Spielstand auf Station 1 tippt
 - **THEN** erscheint das Overlay mit „Bereit?“, „Der große Wocheneinkauf“, „Spiel starten“, den Knöpfen 0 bis 3 Sterne und „Rahmen ausprobieren“, ohne den Text „Kommt bald!“
 
+#### Scenario: Kleingedrucktes in der Vorschau
+- **WHEN** jemand mit `?vorschau` bei neuem Spielstand an Station 1 den Knopf für 1 Stern wählt und danach auf Station 2 tippt
+- **THEN** erscheint das Overlay mit „Bereit?“, „Das Kleingedruckte“, „Such- & Wimmelbild“, „Gelassenheit“, „Spiel starten“, den Knöpfen 0 bis 3 Sterne und „Rahmen ausprobieren“, ohne den Text „Kommt bald!“
+- **AND** startet „Spiel starten“ die Einführung des Kleingedruckten mit Abzeichen „Vorschau“, und ein Tipp auf die Mitte eines Zutatenfeldes wirkt auf genau dieses Feld
+
 #### Scenario: Spiel starten und zurück
 - **WHEN** jemand im Overlay der Vorschau „Spiel starten“ wählt und danach im Browser Zurück wählt
 - **THEN** erscheint zuerst die Einführung des Wocheneinkaufs mit Abzeichen „Vorschau“ und nach dem Zurück der Pfad, nicht das Overlay
@@ -103,5 +108,5 @@ Im Vorschau-Modus SHALL das Antippen einer offenen Station mit registriertem Min
 - **AND** sind der gespeicherte Spielstand und der lokale Speicher unverändert
 
 #### Scenario: Layout des Overlays
-- **WHEN** das Overlay von Station 1 in der Vorschau in einem Fenster von 375 × 635 Pixeln erscheint
+- **WHEN** das Overlay von Station 1 oder Station 2 in der Vorschau in einem Fenster von 375 × 635 Pixeln erscheint
 - **THEN** ist die Overlay-Karte höchstens 1100 Spielpixel hoch, lässt oben mindestens 80 Spielpixel freien Hintergrund, und die Layout-Prüfungen bestehen

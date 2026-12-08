@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { ReactionHookState } from '../../src/minigames/host';
+import type { HiddenObjectHookState, ReactionHookState } from '../../src/minigames/host';
 import type { HookRect, VQuestTestState } from '../../src/testHook';
 
 export const SAVE_KEY = 'vquest.save';
@@ -293,10 +293,16 @@ export function rectsOverlap(a: HookRect, b: HookRect): boolean {
 
 export type ReactionPhase = 'intro' | 'running' | 'paused' | 'over';
 
+/** Reaktionsspiel aus einem Hook-Schnappschuss (`kind === 'reaction'`), sonst `undefined`. */
+export function reactionOf(state: VQuestTestState): ReactionHookState | undefined {
+  const game = state.play?.minigame;
+  return game?.kind === 'reaction' ? game : undefined;
+}
+
 /** Aktueller Schnappschuss des Reaktionsspiels aus dem Hook. */
 export async function reactionState(page: Page): Promise<ReactionHookState> {
   const state = (await hookState(page)).play?.minigame;
-  if (state === undefined) throw new Error('Kein Reaktionsspiel im Hook');
+  if (state?.kind !== 'reaction') throw new Error('Kein Reaktionsspiel im Hook');
   return state;
 }
 
@@ -357,7 +363,8 @@ interface ProductAim {
 async function aimAt(page: Page, key: string): Promise<ProductAim | null> {
   return page.evaluate(
     ([itemKey, lead, margin]) => {
-      const game = window.__VQUEST__?.play?.minigame;
+      const raw = window.__VQUEST__?.play?.minigame;
+      const game = raw?.kind === 'reaction' ? raw : undefined;
       const item = game?.items.find((entry) => entry.key === itemKey);
       const canvas = document.querySelector('canvas');
       if (game === undefined || item === undefined || canvas === null || game.phase !== 'running' || item.state !== 'shelf') return null;
@@ -397,7 +404,8 @@ export async function tapProduct(page: Page, key: string): Promise<boolean> {
     const worked = await page
       .waitForFunction(
         ([itemKey, sig]) => {
-          const game = window.__VQUEST__?.play?.minigame;
+          const raw = window.__VQUEST__?.play?.minigame;
+          const game = raw?.kind === 'reaction' ? raw : undefined;
           if (game === undefined) return false;
           const item = game.items.find((entry) => entry.key === itemKey);
           return `${game.inCart}|${game.mistakes}|${game.failedPurchases}|${item?.state ?? 'gone'}` !== sig;
@@ -451,4 +459,162 @@ export async function playReactionBot(page: Page, options: BotOptions): Promise<
     }
     await page.waitForTimeout(40);
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Das Kleingedruckte (Such- & Wimmelbild)
+// ---------------------------------------------------------------------------------------------
+
+export type HiddenPhase = HiddenObjectHookState['phase'];
+
+/** Kleingedrucktes aus einem Hook-Schnappschuss (`kind === 'hidden-object'`), sonst `undefined`. */
+export function hiddenOf(state: VQuestTestState): HiddenObjectHookState | undefined {
+  const game = state.play?.minigame;
+  return game?.kind === 'hidden-object' ? game : undefined;
+}
+
+/** Aktueller Schnappschuss des Kleingedruckten aus dem Hook. */
+export async function hiddenState(page: Page): Promise<HiddenObjectHookState> {
+  const game = hiddenOf(await hookState(page));
+  if (game === undefined) throw new Error('Kein Kleingedrucktes im Hook');
+  return game;
+}
+
+/** Bedingungen für einen Schnappschuss des Kleingedruckten (alle optional). */
+export interface HiddenWait {
+  readonly phase?: HiddenPhase;
+  readonly listIndex?: number;
+  readonly hint?: HiddenObjectHookState['hint'];
+  /** Meldung frühestens zu diesem `performance.now()` (etwa nach dem Wackeln). */
+  readonly publishedAfter?: number;
+  readonly found?: number;
+  readonly mistakes?: number;
+}
+
+/**
+ * Wartet auf einen Schnappschuss, der alle Bedingungen erfüllt, und liefert genau diesen ganzen
+ * Hook-Stand atomar (JSON im Browser gelesen), damit Layout-Prüfungen am selben Bild messen.
+ * Für `intro`/`running`/`paused` wartet es zusätzlich, bis die passende Schaltfläche bedienbar ist.
+ */
+export async function waitForHidden(page: Page, wait: HiddenWait, timeout = 15_000): Promise<VQuestTestState> {
+  const handle = await page.waitForFunction(
+    (w) => {
+      const state = window.__VQUEST__;
+      const game = state?.play?.minigame;
+      if (state?.scene !== 'play' || state.play?.phase !== 'playing' || game?.kind !== 'hidden-object') return false;
+      if (state.nav?.pending !== false) return false;
+      if (w.phase !== undefined && game.phase !== w.phase) return false;
+      if (w.listIndex !== undefined && game.listIndex !== w.listIndex) return false;
+      if (w.hint !== undefined && game.hint !== w.hint) return false;
+      if (w.publishedAfter !== undefined && game.publishedAt < w.publishedAfter) return false;
+      if (w.found !== undefined && game.found !== w.found) return false;
+      if (w.mistakes !== undefined && game.mistakes !== w.mistakes) return false;
+      const targets = state.targets ?? [];
+      const has = (id: string): boolean => targets.some((t) => t.id === id);
+      if (game.phase === 'intro' && !has('hidden:start')) return false;
+      if (game.phase === 'running' && !(has('hidden:pause') && has('hidden:next'))) return false;
+      if (game.phase === 'paused' && !has('hidden:resume')) return false;
+      return JSON.stringify(state);
+    },
+    wait,
+    { timeout, polling: 50 },
+  );
+  return JSON.parse((await handle.jsonValue()) as string) as VQuestTestState;
+}
+
+/** Wartet auf eine Phase des Kleingedruckten. */
+export async function waitForHiddenPhase(page: Page, phase: HiddenPhase, timeout = 15_000): Promise<HiddenObjectHookState> {
+  const state = await waitForHidden(page, { phase }, timeout);
+  const game = hiddenOf(state);
+  if (game === undefined) throw new Error('Kein Kleingedrucktes im Hook');
+  return game;
+}
+
+/**
+ * Startet das Kleingedruckte. Ohne Vorschau mit gespeichertem Spielstand (Station 1: 1 Stern,
+ * Lebenswerte nach `lifeValues`) → Pfad → Station 2; in der Vorschau Station 1 per 1-Stern-Knopf
+ * freischalten → Overlay von Station 2 → „Spiel starten“. Endet in der Einführung oder (mit
+ * `start`) in der ersten laufenden Liste.
+ */
+export async function startHiddenObject(
+  page: Page,
+  options: {
+    readonly seed?: number;
+    readonly preview?: boolean;
+    readonly start?: boolean;
+    readonly lifeValues?: { readonly relationships: number; readonly budget: number; readonly serenity: number };
+  } = {},
+): Promise<void> {
+  const query = options.seed === undefined ? '' : `seed=${options.seed}`;
+  if (options.preview === true) {
+    await page.goto(`./?vorschau${query === '' ? '' : `&${query}`}`);
+    await openPath(page);
+    await openOverlay(page, 'jonas-01');
+    await tapTarget(page, 'preview:1');
+    await waitOverlayClosed(page);
+    await openOverlay(page, 'jonas-02');
+    await tapTarget(page, 'overlay:play');
+  } else {
+    const lifeValues = options.lifeValues ?? { relationships: 50, budget: 50, serenity: 50 };
+    await seedSave(page, { jonas: { lifeValues, stars: { 'jonas-01': 1 } } }, query === '' ? './' : `./?${query}`);
+    await openPath(page);
+    await tapTarget(page, 'station:jonas-02');
+  }
+  await waitForScene(page, 'play');
+  await waitForHiddenPhase(page, 'intro');
+  if (options.start !== true) return;
+  await tapTarget(page, 'hidden:start');
+  await waitForHiddenPhase(page, 'running');
+}
+
+/** Tippt das Feld `index` an und wartet, bis der Hook den Tipp zeigt (Zustand nicht mehr offen). */
+export async function tapChip(page: Page, index: number): Promise<VQuestTestState> {
+  const before = await hiddenState(page);
+  await tapTarget(page, `hidden:chip:${index}`);
+  const handle = await page.waitForFunction(
+    ([i, list]) => {
+      const game = window.__VQUEST__?.play?.minigame;
+      if (game?.kind !== 'hidden-object' || game.listIndex !== list) return false;
+      const chip = game.chips.find((c) => c.index === i);
+      return chip !== undefined && chip.state !== 'open' ? JSON.stringify(window.__VQUEST__) : false;
+    },
+    [index, before.listIndex] as const,
+    { timeout: 10_000, polling: 50 },
+  );
+  return JSON.parse((await handle.jsonValue()) as string) as VQuestTestState;
+}
+
+/**
+ * Bot nach Hook: tippt je Liste die als tierisch gemeldeten Felder außer `skip`, dazu die Felder
+ * aus `tapNotAnimal`, wartet je Tipp auf den passenden Hinweis, blättert und wartet ein Aufdecken ab.
+ * Endet, wenn die Runde vorbei ist.
+ */
+export async function playHiddenBot(
+  page: Page,
+  options: { readonly skip?: readonly string[]; readonly tapNotAnimal?: readonly string[] } = {},
+): Promise<HiddenObjectHookState> {
+  for (let guard = 0; guard < 20; guard++) {
+    const game = await hiddenState(page);
+    if (game.phase === 'over') return game;
+    if (game.phase !== 'running') {
+      await waitForHidden(page, { phase: 'running' }).catch(() => undefined);
+      continue;
+    }
+    for (const chip of game.chips) {
+      const wanted = chip.animal ? !(options.skip ?? []).includes(chip.ingredientId) : (options.tapNotAnimal ?? []).includes(chip.ingredientId);
+      if (!wanted || chip.state !== 'open') continue;
+      await tapChip(page, chip.index);
+      await waitForHidden(page, { listIndex: game.listIndex, hint: chip.animal ? 'found' : 'notAnimal' });
+    }
+    await tapTarget(page, 'hidden:next');
+    await page.waitForFunction(
+      (list) => {
+        const g = window.__VQUEST__?.play?.minigame;
+        return g?.kind === 'hidden-object' && (g.phase === 'over' || g.listIndex > list);
+      },
+      game.listIndex,
+      { timeout: 15_000 },
+    );
+  }
+  throw new Error('Bot kam nicht ans Ende der Runde');
 }

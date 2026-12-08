@@ -6,12 +6,23 @@
   "levels": {
     "test-01": { "title": "Testlevel Eins" },
     "test-02": { "title": "Testlevel Zwei" },
-    "test-03": { "title": "Testlevel Drei" }
+    "test-03": { "title": "Testlevel Drei" },
+    "test-04": { "title": "Testlevel Vier" }
   },
   "products": {
     "testprodukt-a": "Testprodukt A",
     "testprodukt-b": "Testprodukt B",
     "testprodukt-c": "Testprodukt C"
+  },
+  "ingredients": {
+    "testzutat-a": "Testzutat A",
+    "testzutat-b": "Testzutat B",
+    "testzutat-c": "Testzutat C",
+    "testzutat-d": "Testzutat D"
+  },
+  "ingredientLists": {
+    "testliste-a": "Testliste A",
+    "testliste-b": "Testliste B"
   },
   "cards": {
     "beispielkarte": {

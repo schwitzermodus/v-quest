@@ -5,8 +5,9 @@ import Phaser from 'phaser';
 import { COLORS } from '../../config';
 import type { ReactionProduct } from '../../content';
 import { t } from '../../i18n';
-import { makeTappable, type Tappable } from '../../ui/tapTarget';
+import type { Tappable } from '../../ui/tapTarget';
 import type { MinigameHost, ReactionHookItem } from '../host';
+import { addRoundButton as addButton, bindAutoPause, drawPill as pill, showEndBanner, showPausePanel } from '../shared/roundUi';
 import type { MinigameHandle, MinigameInput, MinigameModule } from '../types';
 import { createProductCard, type ProductCard } from './productView';
 import {
@@ -39,7 +40,7 @@ const HINT = { top: 745, height: 90, wrap: 680 } as const;
 const CART = { top: 840, height: 260, width: 440 } as const;
 const INTRO = { top: 150, height: 620, titleY: 190, textY: 270, textWrap: 600, buttonY: 640 } as const;
 const START_BUTTON = { width: 400, height: 100 } as const;
-const PANEL = { width: 560, height: 380 } as const;
+const PANEL = { width: 560, height: 380, radius: 32 } as const;
 const RESUME_BUTTON = { width: 320, height: 100 } as const;
 
 /** Dauer des Abschluss-Banners, danach das Ergebnis. */
@@ -50,6 +51,10 @@ const FLY_MS = 280;
 const WOBBLE_MS = 240;
 const WOBBLE_PX = 8;
 const REJECTED_ALPHA = 0.5;
+/** Deckkraft der Abdeckung über dem Regal in der Pause (Regal scheint durch). */
+const PAUSE_DIM_ALPHA = 0.45;
+/** Die Abdeckung ragt so weit über das Regal hinaus (oben und unten je die Hälfte). */
+const PAUSE_DIM_EXTRA = 20;
 /** Meldung an den Test-Hook in der Runde spätestens nach so viel Spielzeit. */
 const PUBLISH_EVERY_MS = 80;
 
@@ -71,33 +76,6 @@ interface CardView {
   /** Fliegt gerade in den Wagen (Lage nicht mehr aus dem Zustand). */
   flying: boolean;
   rejected: boolean;
-}
-
-/** Antippbare Schaltfläche mit eigenem Container, damit sie wieder verschwinden kann. */
-function addButton(
-  host: MinigameHost,
-  parent: Phaser.GameObjects.Container,
-  options: { id: string; x: number; y: number; width: number; height: number; label: string; container: string; fill: number; onTap: () => void },
-): { readonly object: Phaser.GameObjects.Container; readonly tappable: Tappable } {
-  const { scene, ui } = host;
-  const object = scene.add.container(options.x, options.y);
-  const bg = scene.add.graphics();
-  bg.fillStyle(options.fill, 1);
-  bg.fillRoundedRect(-options.width / 2, -options.height / 2, options.width, options.height, 28);
-  object.add(bg);
-  ui.addText(object, 0, 0, options.label, options.container, { fontStyle: 'bold', color: COLORS.whiteText }).setOrigin(0.5);
-  parent.add(object);
-  const tappable = makeTappable(ui, object, { id: options.id, width: options.width, height: options.height, onTap: options.onTap });
-  return { object, tappable };
-}
-
-function pill(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, left: number, top: number, width: number, height: number): void {
-  const g = scene.add.graphics();
-  g.fillStyle(COLORS.card, 1);
-  g.fillRoundedRect(left, top, width, height, height / 2);
-  g.lineStyle(3, COLORS.cardMutedBorder, 1);
-  g.strokeRoundedRect(left, top, width, height, height / 2);
-  parent.add(g);
 }
 
 function drawCart(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, top: number): void {
@@ -214,9 +192,6 @@ export const reactionMinigame: MinigameModule = {
 
     // --- Pause-Tafel ---------------------------------------------------------------------------
     let panel: Phaser.GameObjects.Container | null = null;
-
-    // --- Abschluss-Banner ----------------------------------------------------------------------
-    let banner: Phaser.GameObjects.Container | null = null;
 
     const barRect = { x: 0, y: top + BAR.top, width: 720, height: BAR.height };
     const hintRect = { x: CENTER_X - HINT.wrap / 2, y: top + HINT.top, width: HINT.wrap, height: HINT.height };
@@ -398,36 +373,25 @@ export const reactionMinigame: MinigameModule = {
       state = pause(state);
       pauseButton?.setEnabled(false);
       const shelfMid = top + (SHELF.top + SHELF.bottom) / 2;
-      panel = scene.add.container(0, 0);
-      uiLayer.add(panel);
-      const dim = scene.add.rectangle(CENTER_X, shelfMid, 720, SHELF.bottom - SHELF.top + 20, COLORS.backdrop, 0.45);
-      // Die Fläche fängt Tipps ab, damit in der Pause kein Produkt angetippt wird
-      dim.setInteractive();
-      panel.add(dim);
-      const panelTop = shelfMid - PANEL.height / 2;
-      const board = scene.add.graphics();
-      board.fillStyle(COLORS.panel, 1);
-      board.fillRoundedRect(CENTER_X - PANEL.width / 2, panelTop, PANEL.width, PANEL.height, 32);
-      panel.add(board);
-      setContainer(PAUSE_CONTAINER, { x: CENTER_X - PANEL.width / 2, y: panelTop, width: PANEL.width, height: PANEL.height });
-      ui.addText(panel, CENTER_X, panelTop + 36, t('reaction.pausedTitle'), PAUSE_CONTAINER, {
-        fontSize: '44px',
-        fontStyle: 'bold',
-        color: COLORS.primaryText,
-      }).setOrigin(0.5, 0);
-      ui.addText(panel, CENTER_X, panelTop + 110, t('reaction.pausedText'), PAUSE_CONTAINER, {
-        align: 'center',
-        wordWrap: { width: PANEL.width - 80, useAdvancedWrap: false },
-      }).setOrigin(0.5, 0);
-      addButton(host, panel, {
-        id: 'reaction:resume',
-        x: CENTER_X,
-        y: panelTop + PANEL.height - 40 - RESUME_BUTTON.height / 2,
-        ...RESUME_BUTTON,
-        label: t('reaction.resume'),
+      const dimHeight = SHELF.bottom - SHELF.top + PAUSE_DIM_EXTRA;
+      panel = showPausePanel(host, uiLayer, {
+        rect: { x: 0, y: shelfMid - dimHeight / 2, width: 720, height: dimHeight },
+        dimColor: COLORS.backdrop,
+        dimAlpha: PAUSE_DIM_ALPHA,
+        panelWidth: PANEL.width,
+        panelHeight: PANEL.height,
+        panelColor: COLORS.panel,
+        panelRadius: PANEL.radius,
+        title: t('reaction.pausedTitle'),
+        text: t('reaction.pausedText'),
+        resumeId: 'reaction:resume',
+        resumeLabel: t('reaction.resume'),
+        resumeWidth: RESUME_BUTTON.width,
+        resumeHeight: RESUME_BUTTON.height,
+        resumeFill: COLORS.primary,
         container: PAUSE_CONTAINER,
-        fill: COLORS.primary,
-        onTap: () => onResume(),
+        setContainer,
+        onResume: () => onResume(),
       });
       publish();
     }
@@ -445,28 +409,21 @@ export const reactionMinigame: MinigameModule = {
     function onEnd(): void {
       pauseButton?.setEnabled(false);
       const reason = state.endReason ?? 'time';
-      banner = scene.add.container(0, 0);
-      uiLayer.add(banner);
-      const text = ui
-        .addText(banner, CENTER_X, top + (SHELF.top + SHELF.bottom) / 2, t(END_KEYS[reason]), BANNER_CONTAINER, {
-          fontSize: '44px',
-          fontStyle: 'bold',
-          color: COLORS.whiteText,
-        })
-        .setOrigin(0.5);
-      const width = text.width + 80;
-      const height = text.height + 40;
-      const bg = scene.add.graphics();
-      bg.fillStyle(COLORS.primary, 1);
-      bg.fillRoundedRect(CENTER_X - width / 2, text.y - height / 2, width, height, height / 2);
-      banner.addAt(bg, 0);
-      setContainer(BANNER_CONTAINER, { x: CENTER_X - width / 2, y: text.y - height / 2, width, height });
-      publish();
-      scene.time.delayedCall(BANNER_MS, () => {
-        if (destroyed || finished) return;
-        finished = true;
-        host.finish(toResult(state));
+      showEndBanner(host, uiLayer, {
+        x: CENTER_X,
+        y: top + (SHELF.top + SHELF.bottom) / 2,
+        text: t(END_KEYS[reason]),
+        fill: COLORS.primary,
+        container: BANNER_CONTAINER,
+        setContainer,
+        durationMs: BANNER_MS,
+        onDone: () => {
+          if (destroyed || finished) return;
+          finished = true;
+          host.finish(toResult(state));
+        },
       });
+      publish();
     }
 
     function onPointerDown(pointer: Phaser.Input.Pointer): void {
@@ -504,8 +461,7 @@ export const reactionMinigame: MinigameModule = {
 
     scene.input.on(Phaser.Input.Events.POINTER_DOWN, onPointerDown);
     scene.events.on(Phaser.Scenes.Events.UPDATE, onUpdate);
-    scene.game.events.on(Phaser.Core.Events.HIDDEN, onAutoPause);
-    scene.game.events.on(Phaser.Core.Events.BLUR, onAutoPause);
+    const unbindAutoPause = bindAutoPause(scene, onAutoPause);
 
     publish();
 
@@ -515,8 +471,7 @@ export const reactionMinigame: MinigameModule = {
         destroyed = true;
         scene.input.off(Phaser.Input.Events.POINTER_DOWN, onPointerDown);
         scene.events.off(Phaser.Scenes.Events.UPDATE, onUpdate);
-        scene.game.events.off(Phaser.Core.Events.HIDDEN, onAutoPause);
-        scene.game.events.off(Phaser.Core.Events.BLUR, onAutoPause);
+        unbindAutoPause();
         hintTimer?.remove(false);
         for (const key of [...cards.keys()]) removeCard(key);
         for (const id of [...ownContainers]) ui.setContainer(id, null);

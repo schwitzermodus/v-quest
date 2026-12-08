@@ -631,3 +631,27 @@ describe('Station mit Minispiel: Overlay nur in der Vorschau', () => {
     expect(nav.route).toEqual(PATH);
   });
 });
+
+describe('Station 2 mit Minispiel (Kleingedrucktes)', () => {
+  /** Eigene Attrappe: Minispiele für jonas-01 und jonas-02 registriert. */
+  const withHiddenObject: NavContext = {
+    ...context,
+    isPreview: () => false,
+    hasMinigame: (stationId) => stationId === 'jonas-01' || stationId === 'jonas-02',
+  };
+
+  it('Veralteter Overlay-Eintrag von Station 2 führt ohne Vorschau zum Pfad, ohne Overlay und ohne Spielstart', () => {
+    expect(effectiveRoute(OVERLAY_2, withHiddenObject)).toEqual(PATH);
+    expect(resolveNavigation(PATH, OVERLAY_2, withHiddenObject)).toEqual([]);
+    expect(resolveNavigation(START, OVERLAY_2, withHiddenObject)).toEqual([{ type: 'showPath', characterId: 'jonas' }]);
+  });
+
+  it('Spiel von Station 2 bleibt ein Spiel, wenn die Station offen ist', () => {
+    expect(effectiveRoute(PLAY_2, withHiddenObject)).toEqual(PLAY_2);
+  });
+
+  it('in der Vorschau bleibt das Overlay von Station 2', () => {
+    const preview: NavContext = { ...withHiddenObject, isPreview: () => true };
+    expect(effectiveRoute(OVERLAY_2, preview)).toEqual(OVERLAY_2);
+  });
+});

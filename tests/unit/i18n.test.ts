@@ -180,3 +180,60 @@ describe('Texte des Wocheneinkaufs', () => {
     }
   });
 });
+
+describe('Texte des Kleingedruckten', () => {
+  const strict = createI18n({
+    onMissingKey: (key) => {
+      throw new Error(`Fehlender Schlüssel: ${key}`);
+    },
+  });
+
+  it('löst alle neuen Schlüssel samt Platzhaltern auf', () => {
+    const cases: Array<[string, Record<string, unknown>, string]> = [
+      [
+        'hiddenObject.intro',
+        { lists: 6, time: '1:15' },
+        'Jonas liest das Kleingedruckte: Tipp auf jede tierische Zutat. Ist eine Liste fertig, blätterst du weiter. 6 Listen, 1:15 Bedenkzeit.',
+      ],
+      ['hiddenObject.start', {}, 'Los geht’s!'],
+      ['hiddenObject.time', { time: '1:15' }, 'Zeit 1:15'],
+      ['hiddenObject.list', { index: 2, count: 6 }, 'Liste 2 von 6'],
+      ['hiddenObject.ingredients', {}, 'Zutaten:'],
+      ['hiddenObject.next', {}, 'Nächste Liste ›'],
+      ['hiddenObject.finish', {}, 'Fertig!'],
+      ['hiddenObject.found', { ingredient: 'Gelatine' }, 'Gut entdeckt: Gelatine ist tierisch.'],
+      ['hiddenObject.notAnimal', { ingredient: 'Kakaobutter' }, 'Nicht tierisch: Kakaobutter. Genau hinschauen lohnt sich.'],
+      ['hiddenObject.notAnimal', { ingredient: 'Meersalz' }, 'Nicht tierisch: Meersalz. Genau hinschauen lohnt sich.'],
+      // Pluralnamen: der Satz passt ohne Verbform
+      ['hiddenObject.notAnimal', { ingredient: 'Haselnüsse' }, 'Nicht tierisch: Haselnüsse. Genau hinschauen lohnt sich.'],
+      ['hiddenObject.missed', { ingredients: 'Bienenwachs' }, 'Übersehen: Bienenwachs'],
+      ['hiddenObject.pause', {}, 'Pause'],
+      ['hiddenObject.pausedTitle', {}, 'Kurze Pause'],
+      ['hiddenObject.pausedText', {}, 'Die Zutatenliste läuft nicht weg.'],
+      ['hiddenObject.resume', {}, 'Weiter'],
+      ['hiddenObject.endDone', {}, 'Alles gelesen!'],
+      ['hiddenObject.endTime', {}, 'Zeit um!'],
+    ];
+    for (const [key, vars, expected] of cases) {
+      const text = strict.t(key, vars);
+      expect(text, key).toBe(expected);
+      expect(text, key).not.toMatch(/\{\{|\}\}/);
+    }
+  });
+
+  it('Trenner „, “ aus hiddenObject.separator: „Übersehen: Gelatine, Bienenwachs“', () => {
+    const separator = strict.t('hiddenObject.separator');
+    expect(separator).toBe(', ');
+    const names = [strict.t('ingredients.gelatine'), strict.t('ingredients.beeswax')].join(separator);
+    expect(strict.t('hiddenObject.missed', { ingredients: names })).toBe('Übersehen: Gelatine, Bienenwachs');
+  });
+
+  it('jeder Zutaten- und Listenname ist auflösbar, Karten der neuen Zutaten auch', () => {
+    for (const [id, name] of Object.entries(de.ingredients)) expect(strict.t(`ingredients.${id}`), id).toBe(name);
+    for (const [id, name] of Object.entries(de.ingredientLists)) expect(strict.t(`ingredientLists.${id}`), id).toBe(name);
+    for (const id of ['gelatine', 'glazing-agents', 'carmine', 'lactose']) {
+      expect(strict.t(`cards.${id}.title`).trim(), id).not.toBe('');
+      expect(strict.t(`cards.${id}.text`).trim(), id).not.toBe('');
+    }
+  });
+});

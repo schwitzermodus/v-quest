@@ -250,7 +250,10 @@ export function validateContent(
   for (const { dir, file, data } of files) {
     const validate = validatorsByDir[dir];
     if (!validate(data)) {
-      for (const error of validate.errors ?? []) errors.push(schemaErrorToContentError(file, error));
+      for (const error of validate.errors ?? []) {
+        const entry = schemaErrorToContentError(file, error);
+        errors.push(dir === 'levels' ? withHiddenObjectHint(entry, data) : entry);
+      }
       continue;
     }
     if (!isObject(data)) continue;
@@ -281,7 +284,10 @@ export function validateContent(
       checkCharacter(file, data, levelIds, stageOwners, errors);
     }
     if (dir === 'quizzes') checkQuizOptions(file, data, errors);
-    if (dir === 'levels') checkReaction(file, data, errors);
+    if (dir === 'levels') {
+      checkReaction(file, data, errors);
+      checkHiddenObject(file, data, errors);
+    }
     if (dir === 'cards') checkCardLength(file, data, locale, errors);
 
     walk(data, ({ key, value, path }) => {
@@ -413,6 +419,101 @@ function checkReaction(file: string, data: JsonObject, errors: ContentError[]): 
       });
     }
   });
+}
+
+/**
+ * Nennt bei Schemafehlern in einem Such-Block die ID der betroffenen Liste bzw. Zutat, damit etwa
+ * „Zu lange Liste“ oder „Zutat doppelt in einer Liste“ mit Datei und Liste gemeldet werden.
+ */
+function withHiddenObjectHint(error: ContentError, data: unknown): ContentError {
+  const match = /^\/hiddenObject\/(lists|ingredients)\/(\d+)(\/|$)/.exec(error.pointer);
+  if (!match || !isObject(data) || !isObject(data.hiddenObject)) return error;
+  const kind = match[1] === 'lists' ? 'lists' : 'ingredients';
+  const entries = data.hiddenObject[kind];
+  const entry: unknown = Array.isArray(entries) ? entries[Number(match[2])] : undefined;
+  if (!isObject(entry) || typeof entry.id !== 'string') return error;
+  const label = kind === 'lists' ? 'Liste' : 'Zutat';
+  return { ...error, message: `${label} „${entry.id}“: ${error.message}` };
+}
+
+/**
+ * Such-Level (Spec `content-validation`): eindeutige Zutaten- und Listen-IDs, Listen nennen nur
+ * Zutaten des Katalogs, jede Zutat kommt in einer Liste vor, mindestens eine tierische und eine nicht
+ * tierische Zutat, Kartenverweise nur an tierischen Zutaten. Pflicht bzw. Verbot des Blocks, Grenzen
+ * und doppelte Zutaten in einer Liste prüft das Schema; `cardId` und `nameKey` die generische Prüfung.
+ */
+function checkHiddenObject(file: string, data: JsonObject, errors: ContentError[]): void {
+  const block = data.hiddenObject;
+  if (!isObject(block) || !Array.isArray(block.ingredients) || !Array.isArray(block.lists)) return;
+  const ingredients = block.ingredients.filter(isObject);
+  const lists = block.lists.filter(isObject);
+
+  const ingredientIds = new Set<string>();
+  ingredients.forEach((ingredient, index) => {
+    const id = String(ingredient.id);
+    if (ingredientIds.has(id)) {
+      errors.push({
+        file,
+        pointer: `/hiddenObject/ingredients/${index}/id`,
+        message: `Zutaten-ID „${id}“ kommt im Level mehrfach vor`,
+      });
+    }
+    ingredientIds.add(id);
+    if (ingredient.animal !== true && ingredient.cardId !== undefined) {
+      errors.push({
+        file,
+        pointer: `/hiddenObject/ingredients/${index}/cardId`,
+        message: `Nicht tierische Zutat „${id}“ darf keine Wissenskarte haben`,
+      });
+    }
+  });
+
+  const listIds = new Set<string>();
+  const used = new Set<string>();
+  lists.forEach((list, index) => {
+    const id = String(list.id);
+    if (listIds.has(id)) {
+      errors.push({
+        file,
+        pointer: `/hiddenObject/lists/${index}/id`,
+        message: `Listen-ID „${id}“ kommt im Level mehrfach vor`,
+      });
+    }
+    listIds.add(id);
+    const entries: unknown[] = Array.isArray(list.ingredients) ? list.ingredients : [];
+    entries.forEach((entry, position) => {
+      const ingredientId = String(entry);
+      used.add(ingredientId);
+      if (!ingredientIds.has(ingredientId)) {
+        errors.push({
+          file,
+          pointer: `/hiddenObject/lists/${index}/ingredients/${position}`,
+          message: `Liste „${id}“ nennt die unbekannte Zutat „${ingredientId}“`,
+        });
+      }
+    });
+  });
+
+  ingredients.forEach((ingredient, index) => {
+    const id = String(ingredient.id);
+    if (!used.has(id)) {
+      errors.push({
+        file,
+        pointer: `/hiddenObject/ingredients/${index}`,
+        message: `Zutat „${id}“ kommt in keiner Liste vor`,
+      });
+    }
+  });
+
+  const hasAnimal = ingredients.some((ingredient) => ingredient.animal === true);
+  const hasNotAnimal = ingredients.some((ingredient) => ingredient.animal === false);
+  if (!hasAnimal || !hasNotAnimal) {
+    errors.push({
+      file,
+      pointer: '/hiddenObject/ingredients',
+      message: 'Ein Such-Level braucht mindestens eine tierische und eine nicht tierische Zutat',
+    });
+  }
 }
 
 const MAX_CARD_WORDS = 40;

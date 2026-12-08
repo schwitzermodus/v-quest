@@ -5,18 +5,20 @@ Gemeinsamer Minispiel-Rahmen (Start, Wissenskarten, Ergebnis) und die Mechaniken
 | Datei | Inhalt |
 | --- | --- |
 | `types.ts` | `MinigameInput` (Leveldaten, Lebenswerte, `seed`), `MinigameResult`, `MinigameHandle`, `MinigameModule` |
-| `host.ts` | `MinigameHost`: was der Rahmen einem Minispiel anbietet (`scene`, `ui`, `area`, `addLabel`, `addButton`, `publish`, `finish`) und die Hook-Typen (`MinigameHookState`, `ReactionHookState`) |
-| `registry.ts` | `getMinigame(mechanic)`: registrierte Minispiele, in diesem Stand nur `reaction` |
+| `host.ts` | `MinigameHost`: was der Rahmen einem Minispiel anbietet (`scene`, `ui`, `area`, `addLabel`, `addButton`, `publish`, `finish`) und die Hook-Typen: `MinigameHookState` = `ReactionHookState | HiddenObjectHookState`, unterschieden über `kind` (`'reaction'` bzw. `'hidden-object'`) |
+| `registry.ts` | `getMinigame(mechanic)`: registrierte Minispiele, in diesem Stand `reaction` und `hidden-object` |
 | `result.ts` | `validateMinigameResult`, `toResultInput`: Ergebnis prüfen und in eine Spielkern-Eingabe wandeln |
 | `placeholder.ts` | Platzhalter-Minispiel zum Ausprobieren des Rahmens, nicht in der Registry |
+| `shared/` | Gemeinsame Bausteine aller Minispiele, siehe unten |
 | `reaction/` | Wocheneinkauf (Mechanik `reaction`, Station `jonas-01`), siehe unten |
+| `hiddenObject/` | Das Kleingedruckte (Mechanik `hidden-object`, Station `jonas-02`), siehe unten |
 
 ## Schnittstelle
 
 Ein Minispiel ist ein `MinigameModule`: Es bekommt Leveldaten, Lebenswerte und einen Startwert (`MinigameInput`) und meldet genau ein Ergebnis (`MinigameResult`: Sterne 0 bis 3, Lebenswert-Änderungen als Deltas, Karten-IDs) über `host.finish(result)`. Jeder weitere Aufruf von `finish` wirkt nicht. Texte kommen über `t()`.
 
 - **`input.seed`** (Pflicht, ganze Zahl 0 bis 4294967295): `PlayScene.startRound` setzt ihn je Runde neu, aus `?seed=<zahl>` in der Adresse (`readSeed` in `src/seed.ts`) oder sonst zufällig (`nextSeed`). Jeder Zufall im Minispiel kommt aus diesem Startwert; `Math.random` ist unter `src/minigames` verboten. Der Platzhalter ignoriert ihn. Der Startwert erscheint nie als Text, nur im Test-Hook.
-- **`host.publish(state)`**: legt einen Schnappschuss als `play.minigame` in den Test-Hook (`window.__VQUEST__`), nur für Tests, nie für die Spiellogik. Der Rahmen übernimmt ihn nur für die laufende Runde.
+- **`host.publish(state)`**: legt einen Schnappschuss als `play.minigame` in den Test-Hook (`window.__VQUEST__`), nur für Tests, nie für die Spiellogik. Der Rahmen übernimmt ihn nur für die laufende Runde. Jeder Schnappschuss trägt `kind`; Tests prüfen `kind`, bevor sie Felder einer Mechanik lesen.
 
 ```ts
 import { t } from "../i18n";
@@ -42,12 +44,23 @@ export const example: MinigameModule = {
 2. In `registry.ts` unter der Mechanik eintragen. Ab dann startet eine Station dieser Mechanik ohne Vorschau direkt das Spiel statt des „Kommt bald!“-Overlays (`resolveStationAction`); in der Vorschau öffnet sie das Overlay „Bereit?“ mit „Spiel starten“.
 3. Texte nur in `locales/de.json`, Karten als Daten unter `src/content/data/cards/`, Regelwerte in den Leveldaten.
 
+## Gemeinsame Bausteine (`shared/`)
+
+| Datei | Inhalt |
+| --- | --- |
+| `shared/random.ts` | `nextRandom`, `mulberry32` (Zufall aus dem Startwert) und `shuffle` (Fisher-Yates, gleicher Zustand → gleiche Reihenfolge) |
+| `shared/clock.ts` | `formatClock`: Sekunden als `m:ss` |
+| `shared/text.ts` | `breakAtHyphens`: fester Umbruch nach Bindestrichen für Wörter breiter als die Umbruchbreite |
+| `shared/roundUi.ts` | `addRoundButton`, `drawPill` (Kopfleiste), `showPausePanel` (deckende Pause-Tafel mit „Weiter“), `showEndBanner` (Abschluss-Banner mit Zeitglied), `bindAutoPause` (Pause bei `HIDDEN`/`BLUR`) |
+
+`reaction/random.ts`, `reaction/rules.ts` (`formatClock`) und `reaction/productView.ts` (`breakAtHyphens`) reichen die gemeinsamen Bausteine weiter; das Verhalten des Wocheneinkaufs ist unverändert.
+
 ## Wocheneinkauf (`reaction/`)
 
 | Datei | Inhalt |
 | --- | --- |
 | `reaction/rules.ts` | Phaser-freier Zustandsautomat mit simulierter Zeit: `createConfig`, `createRound`, `start`, `advance`, `pause`, `resume`, `tap`, `toResult`. Aus `src/content` und `src/core` nur `import type`, zur Laufzeit kein Import (Test in `reactionRules.test.ts`) |
-| `reaction/random.ts` | `mulberry32`: Zufallsfolge aus dem Startwert |
+| `reaction/random.ts` | `mulberry32`: Zufallsfolge aus dem Startwert (aus `shared/random.ts` weitergereicht) |
 | `reaction/productView.ts` | Kärtchen 230 × 170 mit gezeichneter Packungsform, Preis und Name |
 | `reaction/index.ts` | `reactionMinigame`: Einführung, Kopfleiste, Regal, Wagen, Pause, Banner, Eingabe, Hook-Meldung |
 
@@ -62,6 +75,27 @@ Regeln (Zahlen aus `rules.ts` und `jonas-01.json`):
 - **Lebenswerte** (Schritt 5): Budget −5, wenn einmal das Geld nicht reichte; sonst +5 bei voller Liste mit ≥ 3 € Rest. Gelassenheit +5 bei voller Liste ohne Fehlgriff; −5 bei ≥ 3 Fehlgriffen oder wenn die Zeit ablief. Beziehungen ändern sich nie; Änderungen 0 fehlen im Ergebnis.
 - **Karten**: nur aus Fehlgriffen, jede höchstens einmal (Whey-Pulver → `whey-is-milk`).
 - `host.publish` meldet höchstens alle 80 ms Spielzeit sowie bei Spawn, Tipp und Ende; Produkttexte werden nur gemeldet, solange ihr Kärtchen ganz sichtbar und nicht verdeckt ist.
+
+## Das Kleingedruckte (`hiddenObject/`)
+
+| Datei | Inhalt |
+| --- | --- |
+| `hiddenObject/rules.ts` | Phaser-freier Zustandsautomat mit simulierter Zeit: `createConfig`, `createRound`, `start`, `advance`, `pause`, `resume`, `tapIngredient`, `nextList`, `toResult`, dazu `thinkingSecondsOf`, `scoreOf`, `starsOf`, `lifeValueChangesOf`, `chipRect`. Aus `src/content` und `src/core` nur `import type` (Test in `hiddenObjectRules.test.ts`) |
+| `hiddenObject/labelView.ts` | Etikett mit Produktname, „Zutaten:“ und Feldern; je Feld nur Name und Markierung (offen, gefunden mit gezeichnetem Haken, nicht tierisch, übersehen), nie `animal` |
+| `hiddenObject/index.ts` | `hiddenObjectMinigame`: Einführung, Kopfleiste (Zeit, Liste, Pause), Etikett, Hinweiszeile, „Nächste Liste ›“/„Fertig!“, Aufdecken, Pause, Banner, Hook-Meldung |
+
+Regeln (Zahlen aus `rules.ts` und `jonas-02.json`):
+
+- **Listen**: alle sechs Zutatenlisten des Levels in einer Reihenfolge aus dem Startwert (`shuffle`), je 3 bis 8 Zutaten in einem Raster aus Feldern 320 × 110 (zwei Spalten, Mitten 190 und 530, Lücken 20/15, höchstens 4 Reihen).
+- **Bedenkzeit** für die ganze Runde: `baseSeconds + 3 · ⌊Gelassenheit / 10⌋` (60 s Basis: Gelassenheit 50 → 1:15, 60 → 1:18, 100 → 1:30). Ein Schritt ist höchstens 100 ms lang.
+- **Tipp** auf ein offenes Feld: tierisch → gefunden (Hinweis „Gut entdeckt …“); nicht tierisch → Fehlgriff (Hinweis „Nicht tierisch: … Genau hinschauen lohnt sich.“, Feld wackelt 240 ms). Markierte Felder wirken nicht mehr.
+- **Blättern** („Nächste Liste ›“, auf der letzten Liste „Fertig!“): ungetippte tierische Zutaten zählen als übersehen und werden 1,5 s aufgedeckt („Übersehen: …“), die Zeit steht so lange; sonst geht es sofort weiter.
+- **Ende**: alle Listen gelesen („Alles gelesen!“) oder Zeit um („Zeit um!“); bei Zeit um zählen die offenen tierischen Zutaten der aktuellen Liste als übersehen, spätere Listen erscheinen nicht. Danach 1 s Banner, dann genau ein `host.finish`.
+- **Sterne** aus `Punkte = Gefundene − Fehlgriffe`, Maßstab T = tierische Zutaten aller Listen: ≥ T 3 ★, ≥ ⌈2/3 T⌉ 2 ★, ≥ ⌈1/3 T⌉ 1 ★, sonst 0 ★.
+- **Lebenswerte** (Schritt 5, nur Gelassenheit): +5 bei „Alles gelesen“ ohne Übersehenes und mit höchstens 1 Fehlgriff; −5, wenn die Zeit ablief oder Fehlgriffe plus Übersehene ≥ 3; sonst keine Änderung.
+- **Karten**: nur aus übersehenen Zutaten mit `cardId`, jede höchstens einmal (etwa Gelatine → `gelatine`, Molkenpulver → `whey-is-milk`).
+- **Pause** über die Schaltfläche oder von selbst bei `HIDDEN`/`BLUR`, nur in einer laufenden Liste (nicht in Einführung, Aufdecken oder nach dem Ende). Die Tafel deckt Etikett, Hinweis und Blättern ab; Felder und Blättern sind keine Ziele.
+- `host.publish` meldet höchstens alle 100 ms Spielzeit sowie bei Tipp, Blättern, Pause und Ende. `chips` ist außerhalb von `running`/`reveal` leer; Etikett-Texte werden nur in `running`/`reveal` gemeldet, Hinweis und Blättern nicht in der Pause.
 
 ## Regel: Minispiele verbuchen nie selbst
 

@@ -3,5 +3,49 @@
   "titleKey": "levels.jonas-02.title",
   "mechanic": "hidden-object",
   "area": "shopping-cooking",
-  "affectedLifeValues": ["serenity"]
+  "affectedLifeValues": ["serenity"],
+  "hiddenObject": {
+    "baseSeconds": 60,
+    "ingredients": [
+      { "id": "gelatine", "nameKey": "ingredients.gelatine", "animal": true, "cardId": "gelatine" },
+      { "id": "beeswax", "nameKey": "ingredients.beeswax", "animal": true, "cardId": "glazing-agents" },
+      { "id": "shellac", "nameKey": "ingredients.shellac", "animal": true, "cardId": "glazing-agents" },
+      { "id": "carmine", "nameKey": "ingredients.carmine", "animal": true, "cardId": "carmine" },
+      { "id": "whey-powder", "nameKey": "ingredients.whey-powder", "animal": true, "cardId": "whey-is-milk" },
+      { "id": "lactose", "nameKey": "ingredients.lactose", "animal": true, "cardId": "lactose" },
+      { "id": "cocoa-butter", "nameKey": "ingredients.cocoa-butter", "animal": false },
+      { "id": "peanut-butter", "nameKey": "ingredients.peanut-butter", "animal": false },
+      { "id": "coconut-milk", "nameKey": "ingredients.coconut-milk", "animal": false },
+      { "id": "sunflower-lecithin", "nameKey": "ingredients.sunflower-lecithin", "animal": false },
+      { "id": "carnauba-wax", "nameKey": "ingredients.carnauba-wax", "animal": false },
+      { "id": "pectin", "nameKey": "ingredients.pectin", "animal": false },
+      { "id": "agar-agar", "nameKey": "ingredients.agar-agar", "animal": false },
+      { "id": "sea-salt", "nameKey": "ingredients.sea-salt", "animal": false },
+      { "id": "apple-puree", "nameKey": "ingredients.apple-puree", "animal": false },
+      { "id": "corn-starch", "nameKey": "ingredients.corn-starch", "animal": false },
+      { "id": "cocoa-mass", "nameKey": "ingredients.cocoa-mass", "animal": false },
+      { "id": "hazelnuts", "nameKey": "ingredients.hazelnuts", "animal": false },
+      { "id": "rice-flour", "nameKey": "ingredients.rice-flour", "animal": false },
+      { "id": "oat-drink", "nameKey": "ingredients.oat-drink", "animal": false },
+      { "id": "raspberries", "nameKey": "ingredients.raspberries", "animal": false },
+      { "id": "beetroot", "nameKey": "ingredients.beetroot", "animal": false },
+      { "id": "dates", "nameKey": "ingredients.dates", "animal": false },
+      { "id": "oat-flakes", "nameKey": "ingredients.oat-flakes", "animal": false },
+      { "id": "potatoes", "nameKey": "ingredients.potatoes", "animal": false },
+      { "id": "sunflower-oil", "nameKey": "ingredients.sunflower-oil", "animal": false },
+      { "id": "paprika-powder", "nameKey": "ingredients.paprika-powder", "animal": false },
+      { "id": "chickpeas", "nameKey": "ingredients.chickpeas", "animal": false },
+      { "id": "tomatoes", "nameKey": "ingredients.tomatoes", "animal": false },
+      { "id": "curry-powder", "nameKey": "ingredients.curry-powder", "animal": false },
+      { "id": "rice", "nameKey": "ingredients.rice", "animal": false }
+    ],
+    "lists": [
+      { "id": "fruit-gums", "nameKey": "ingredientLists.fruit-gums", "ingredients": ["apple-puree", "corn-starch", "gelatine", "pectin", "beeswax", "carnauba-wax"] },
+      { "id": "choco-drops", "nameKey": "ingredientLists.choco-drops", "ingredients": ["cocoa-mass", "cocoa-butter", "hazelnuts", "rice-flour", "shellac"] },
+      { "id": "raspberry-pudding", "nameKey": "ingredientLists.raspberry-pudding", "ingredients": ["oat-drink", "corn-starch", "raspberries", "agar-agar", "carmine", "beetroot"] },
+      { "id": "protein-bar", "nameKey": "ingredientLists.protein-bar", "ingredients": ["dates", "oat-flakes", "whey-powder", "peanut-butter", "sunflower-lecithin", "sea-salt"] },
+      { "id": "paprika-chips", "nameKey": "ingredientLists.paprika-chips", "ingredients": ["potatoes", "sunflower-oil", "paprika-powder", "lactose", "sea-salt"] },
+      { "id": "coconut-curry", "nameKey": "ingredientLists.coconut-curry", "ingredients": ["chickpeas", "coconut-milk", "tomatoes", "curry-powder", "rice", "sea-salt"] }
+    ]
+  }
 }

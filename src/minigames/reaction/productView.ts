@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import { COLORS } from '../../config';
 import type { ProductShape } from '../../content';
 import type { SceneUi } from '../../ui/sceneUi';
+import { breakAtHyphens } from '../shared/text';
 import { CARD_HEIGHT, CARD_WIDTH } from './rules';
 
 const RADIUS = 24;
@@ -36,10 +37,8 @@ export interface ProductCard {
   readonly container: string;
 }
 
-/** Erlaubt einen Umbruch nach jedem Bindestrich (Wörter wie „Erbsen-Protein“). */
-export function breakAtHyphens(name: string): string {
-  return name.replace(/-(?=\S)/g, '-\n');
-}
+/** Umbruch nach Bindestrichen: gemeinsam in ../shared/text.ts, hier für bestehende Importe weitergereicht. */
+export { breakAtHyphens };
 
 function hexColor(value: string): number {
   return Number.parseInt(value.replace('#', ''), 16);

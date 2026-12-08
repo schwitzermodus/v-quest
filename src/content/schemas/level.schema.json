@@ -15,7 +15,8 @@
       "uniqueItems": true,
       "items": { "enum": ["relationships", "budget", "serenity"] }
     },
-    "reaction": { "$ref": "#/$defs/reaction" }
+    "reaction": { "$ref": "#/$defs/reaction" },
+    "hiddenObject": { "$ref": "#/$defs/hiddenObject" }
   },
   "if": {
     "properties": { "mechanic": { "const": "quiz" } },
@@ -38,6 +39,14 @@
       },
       "then": { "properties": { "reaction": true }, "required": ["reaction"] },
       "else": { "properties": { "reaction": false } }
+    },
+    {
+      "if": {
+        "properties": { "mechanic": { "const": "hidden-object" } },
+        "required": ["mechanic"]
+      },
+      "then": { "properties": { "hiddenObject": true }, "required": ["hiddenObject"] },
+      "else": { "properties": { "hiddenObject": false } }
     }
   ],
   "$defs": {
@@ -72,6 +81,53 @@
         "shape": { "enum": ["bottle", "block", "box", "can", "tub", "wedge", "bag", "round", "pack"] },
         "color": { "type": "string", "pattern": "^#[0-9A-F]{6}$" },
         "cardId": { "$ref": "#/$defs/id" }
+      }
+    },
+    "hiddenObject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseSeconds", "ingredients", "lists"],
+      "properties": {
+        "baseSeconds": { "type": "integer", "minimum": 30, "maximum": 120 },
+        "ingredients": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 60,
+          "items": { "$ref": "#/$defs/ingredient" }
+        },
+        "lists": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/ingredientList" }
+        }
+      }
+    },
+    "ingredient": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "nameKey", "animal"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "nameKey": { "$ref": "#/$defs/textKey" },
+        "animal": { "type": "boolean" },
+        "cardId": { "$ref": "#/$defs/id" }
+      }
+    },
+    "ingredientList": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "nameKey", "ingredients"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "nameKey": { "$ref": "#/$defs/textKey" },
+        "ingredients": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        }
       }
     }
   }
