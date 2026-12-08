@@ -2,7 +2,7 @@
 
 Gelernt aus flackernden Läufen in Changes 4–6. Gemeinsame Helfer: `helpers.ts`.
 
-- **Gezielt starten:** `bash .claude/skills/vq/scripts/check.sh --e2e=tests/e2e/<datei>.spec.ts`. Die volle Suite läuft einmal pro Change beim Orchestrator und in der CI (vier parallele Teile).
+- **Gezielt starten:** `bash .claude/skills/vq/scripts/check.sh --e2e=tests/e2e/<datei>.spec.ts`. Die volle Suite läuft einmal pro Change beim Orchestrator und in der CI (sechs parallele Teile im Playwright-Container, das Touch-Projekt mit den langen Spielläufen in vier davon).
 - **Smoke-Teilmenge:** Je Bereich ist genau ein Test mit `{ tag: '@smoke' }` markiert; nur diese laufen nach dem Deploy gegen die Live-Seite (`npm run test:e2e:smoke`). Jedes neue Minispiel markiert einen Durchlauf-Test.
 - **Zustand über den Test-Hook** `window.__VQUEST__`, nicht über Pixel. Schnappschüsse atomar lesen: `page.waitForFunction(() => … ? JSON.stringify(hook) : false)` und dann parsen, damit Bedingung und Messung denselben Stand sehen.
 - `expectLayoutOk(page, { …, state })` mit genau diesem Schnappschuss aufrufen, wenn die Ansicht nur kurz sichtbar ist (z. B. ein Banner für 1 s).
