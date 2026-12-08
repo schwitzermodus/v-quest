@@ -67,7 +67,7 @@ function texts(state: Awaited<ReturnType<typeof hookState>>): readonly string[] 
 }
 
 test.describe('Wocheneinkauf: Rauchtests (Touch und Maus)', () => {
-  test('Einführung, Start, ein Kauf per Tipp bzw. Klick, Zurück zum Pfad', async ({ page }) => {
+  test('Einführung, Start, ein Kauf per Tipp bzw. Klick, Zurück zum Pfad', { tag: '@smoke' }, async ({ page }) => {
     const errors = collectErrors(page);
     await startReaction(page, { seed: 7, start: false });
     let state = await hookState(page);

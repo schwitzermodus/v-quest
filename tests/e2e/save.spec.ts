@@ -29,7 +29,7 @@ async function writeSaveAndReload(page: Page, raw: string): Promise<void> {
   await page.reload();
 }
 
-test('Spielstand überlebt Neuladen', async ({ page }) => {
+test('Spielstand überlebt Neuladen', { tag: '@smoke' }, async ({ page }) => {
   const errors = collectErrors(page);
   const jonas = {
     lifeValues: { relationships: 50, budget: 45, serenity: 50 },

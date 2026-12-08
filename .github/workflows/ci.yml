@@ -9,11 +9,10 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: Prüfen und bauen
+  statisch:
+    name: Lint, Typen, Inhalte, Unit-Tests, Build
     runs-on: ubuntu-latest
-    # Die E2E-Suite wächst mit jedem Minispiel; Läufe brauchen inzwischen 13 bis 15 Minuten
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -37,21 +36,8 @@ jobs:
       - name: Unit-Tests
         run: npm test
 
-      - name: Playwright-Browser installieren
-        run: npx playwright install --with-deps chromium
-
-      - name: Build und Browser-Smoke-Test
-        run: npm run test:e2e
-
-      - name: Testbericht sichern
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report
-          path: |
-            playwright-report/
-            test-results/
-          retention-days: 7
+      - name: Produktions-Build
+        run: npm run build
 
       - name: Pages-Artefakt hochladen
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -59,10 +45,66 @@ jobs:
         with:
           path: dist
 
+  e2e:
+    # Die volle Browser-Suite läuft in vier parallelen Teilen statt nacheinander.
+    name: Browser-Tests (Teil ${{ matrix.teil }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Playwright-Browser installieren
+        run: npx playwright install --with-deps chromium
+
+      - name: Build und Browser-Tests (Teil ${{ matrix.teil }})
+        run: npx playwright test --shard=${{ matrix.teil }}/4
+
+      - name: Testbericht sichern
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ matrix.teil }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  check:
+    # Pflicht-Check auf main. Grün nur, wenn alle Teile oben grün sind;
+    # ein übersprungener oder abgebrochener Teil zählt als Fehler.
+    name: Prüfen und bauen
+    needs: [statisch, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Alle Prüfungen grün?
+        env:
+          STATISCH: ${{ needs.statisch.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "Statische Prüfungen: $STATISCH, Browser-Tests: $E2E"
+          if [ "$STATISCH" != "success" ] || [ "$E2E" != "success" ]; then
+            echo "::error::Mindestens eine Prüfung ist nicht grün (statisch: $STATISCH, Browser-Tests: $E2E)."
+            exit 1
+          fi
+
   deploy:
     name: Auf GitHub Pages veröffentlichen
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -93,7 +135,7 @@ jobs:
     name: Live-Smoke-Test
     needs: deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -108,7 +150,8 @@ jobs:
       - name: Playwright-Browser installieren
         run: npx playwright install --with-deps chromium
 
+      # Nur die mit @smoke markierten Tests: die volle Suite lief vor dem Deploy gegen denselben Build.
       - name: Smoke-Test gegen die Live-URL
         env:
           PLAYWRIGHT_BASE_URL: https://schwitzermodus.github.io/v-quest/
-        run: npm run test:e2e
+        run: npm run test:e2e:smoke
