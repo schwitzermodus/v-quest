@@ -112,8 +112,49 @@ export interface HiddenObjectHookState {
   readonly chips: readonly HiddenObjectHookChip[];
 }
 
+/** Auswahlfeld eines Schritts im Test-Hook des Backspiels (Fläche in Spielpixeln). */
+export interface PuzzleHookTile {
+  readonly index: number;
+  readonly optionId: string;
+  readonly fit: boolean;
+  readonly price: number;
+  /** Wählbar nach der Rest-Regel (danach bleibt jeder offene Schritt bezahlbar). */
+  readonly affordable: boolean;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly state: 'open' | 'wrong';
+}
+
+/** Zustand des Backspiels „Kuchen ohne Ei“ im nur lesenden Test-Hook (`play.minigame`). */
+export interface PuzzleHookState {
+  readonly kind: 'puzzle';
+  readonly phase: 'intro' | 'picking' | 'done';
+  readonly seed: number;
+  /** Nummer des aktuellen Schritts, ab 0. */
+  readonly stepIndex: number;
+  readonly stepCount: number;
+  readonly slotId: string;
+  /** Geld zu Beginn der Runde. */
+  readonly money: number;
+  /** Rest-Geld. */
+  readonly moneyLeft: number;
+  readonly mistakes: number;
+  readonly endReason: 'done' | null;
+  /** Art des stehenden Hinweises. */
+  readonly hint: 'fit' | 'notFit' | 'tooExpensive' | null;
+  readonly chosen: readonly { readonly slotId: string; readonly optionId: string }[];
+  /** Felder bedienbar (nach einem Schrittwechsel kurz gesperrt). */
+  readonly ready: boolean;
+  /** `performance.now()` beim Erfassen dieses Schnappschusses. */
+  readonly publishedAt: number;
+  /** Felder des Schritts; leer in Einführung und nach dem Ende. */
+  readonly tiles: readonly PuzzleHookTile[];
+}
+
 /** Was ein Minispiel dem Test-Hook meldet; nur serialisierbare Daten, unterschieden über `kind`. */
-export type MinigameHookState = ReactionHookState | HiddenObjectHookState;
+export type MinigameHookState = ReactionHookState | HiddenObjectHookState | PuzzleHookState;
 
 export interface MinigameHost {
   readonly scene: Phaser.Scene;

@@ -14,6 +14,9 @@ import {
   rectsOverlap,
   seedSave,
   startHiddenObject,
+  startPuzzle,
+  puzzleOf,
+  waitForPuzzle,
   startReaction,
   tapChip,
   tapProduct,
@@ -38,8 +41,8 @@ for (const [name, url] of [
   test(`Touch-Ziele, Schriftgrößen und Texte in ihrer Fläche bei 375 × 635 (${name})`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobil-hochkant', 'nur im Mobil-Projekt');
     const errors = collectErrors(page);
-    // Je 1 Stern an Station 1 und 2: ohne Vorschau starten beide ihr Spiel, das Overlay zeigt Station 3
-    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1 } } }, url);
+    // Je 1 Stern an Station 1 bis 3: ohne Vorschau starten alle drei ihr Spiel, das Overlay zeigt Station 4
+    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1 } } }, url);
     const box = await page.locator('canvas').boundingBox();
     expect(box?.height).toBeLessThanOrEqual(636);
     await expectLayoutOk(page, CSS);
@@ -47,7 +50,7 @@ for (const [name, url] of [
     await openPath(page);
     await expectLayoutOk(page, CSS);
 
-    await openOverlay(page, url === './' ? 'jonas-03' : 'jonas-01');
+    await openOverlay(page, url === './' ? 'jonas-04' : 'jonas-01');
     await expectLayoutOk(page, CSS);
     expect(errors).toEqual([]);
   });
@@ -73,8 +76,8 @@ test('Tippen auf den Rand einer Station bei 375 × 635', async ({ page }, testIn
 });
 
 const ALL_CARDS = ['whey-is-milk', 'vegan-label', 'b12-supplement'];
-/** Alle sieben Karten des Spiels: Seite 1 voll mit 6 Einträgen, Seite 2 mit einem. */
-const GAME_CARDS = [...ALL_CARDS, 'gelatine', 'glazing-agents', 'carmine', 'lactose'];
+/** Alle zehn Karten des Spiels: Seite 1 voll mit 6 Einträgen, Seite 2 mit vier. */
+const GAME_CARDS = [...ALL_CARDS, 'gelatine', 'glazing-agents', 'carmine', 'lactose', 'egg-substitutes', 'butter-substitutes', 'milk-substitutes'];
 const CARD_MAX_HEIGHT = 940;
 const STATIONS = ['jonas-01', 'jonas-02', 'jonas-03', 'jonas-04', 'jonas-05'];
 
@@ -301,13 +304,14 @@ for (const [name, url] of [
       expect((await hookState(page)).lexicon?.entries).toEqual(ALL_CARDS);
       await checkCards(ALL_CARDS);
     } else {
-      // Alle sieben Karten: Seite 1 voll, Seite 2 mit einer Karte, Blättern bedienbar
-      expect((await hookState(page)).lexicon).toMatchObject({ total: 7, page: 1, pages: 2, entries: GAME_CARDS.slice(0, 6) });
+      // Alle zehn Karten: Seite 1 voll, Seite 2 mit vier Karten, Blättern bedienbar
+      expect((await hookState(page)).lexicon).toMatchObject({ total: 10, page: 1, pages: 2, entries: GAME_CARDS.slice(0, 6) });
       await checkCards(GAME_CARDS.slice(0, 6));
       await tapTarget(page, 'lexicon:next');
       await page.waitForFunction(() => window.__VQUEST__?.lexicon?.page === 2);
       await expectLayoutOk(page, CSS);
       expect((await hookState(page)).lexicon?.entries).toEqual(GAME_CARDS.slice(6));
+      expect(GAME_CARDS.slice(6)).toHaveLength(4);
       await checkCards(GAME_CARDS.slice(6));
       await tapTarget(page, 'lexicon:prev');
       await page.waitForFunction(() => window.__VQUEST__?.lexicon?.page === 1);
@@ -533,6 +537,98 @@ for (const [name, preview] of [
     );
     const over = JSON.parse((await handle.jsonValue()) as string) as VQuestTestState;
     await expectLayoutOk(page, { ...CSS, state: over });
+    expect(errors).toEqual([]);
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Kuchen ohne Ei bei 375 × 635
+// ---------------------------------------------------------------------------------------------
+
+/** Wartezeit nach einem Tipp, bis Hüpfen und Wackeln vorbei sind und das Spiel den ruhenden Stand meldet. */
+const PUZZLE_SETTLE_MS = 300;
+
+/** Layout eines Schritts im Schnappschuss: Felder 2 × 2 mit Lücken ≥ 20, Texte in ihrer Fläche. */
+async function checkPuzzleStep(page: Page, state: VQuestTestState): Promise<void> {
+  const tiles = puzzleOf(state)?.tiles ?? [];
+  expect(tiles).toHaveLength(4);
+  for (const a of tiles) {
+    for (const b of tiles) {
+      if (a.index >= b.index) continue;
+      const gapX = Math.max(b.x - (a.x + a.width), a.x - (b.x + b.width));
+      const gapY = Math.max(b.y - (a.y + a.height), a.y - (b.y + b.height));
+      expect(Math.max(gapX, gapY), `Lücke Feld ${a.index}/${b.index}`).toBeGreaterThanOrEqual(20);
+    }
+  }
+  const tileTexts = (state.textInfo ?? []).filter((info) => info.container.startsWith('puzzle:tile:'));
+  for (const info of tileTexts) expect(info.text.split('\n').length, info.text).toBeLessThanOrEqual(2);
+  await expectLayoutOk(page, { ...CSS, state });
+  await expectNoScroll(page);
+}
+
+/** Tippt die Zutat an und liefert den ruhenden Stand mit dem erwarteten Hinweis. */
+async function tapPuzzleSettled(page: Page, optionId: string, wait: Parameters<typeof waitForPuzzle>[1]): Promise<VQuestTestState> {
+  const tile = puzzleOf(await hookState(page))?.tiles.find((entry) => entry.optionId === optionId);
+  if (tile === undefined) throw new Error(`Zutat ${optionId} fehlt`);
+  const tappedAt = await page.evaluate(() => performance.now());
+  await tapTarget(page, `puzzle:tile:${tile.index}`);
+  return waitForPuzzle(page, { ...wait, publishedAfter: tappedAt + PUZZLE_SETTLE_MS - 20 });
+}
+
+for (const [name, preview] of [
+  ['ohne Vorschau', false],
+  ['mit Vorschau', true],
+] as const) {
+  test(`Kuchen ohne Ei: Einführung, jeder Schritt mit grauem Feld und Hinweisen, Banner bei 375 × 635 (${name})`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobil-hochkant', 'nur im Mobil-Projekt');
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await startPuzzle(page, { seed: 7, preview });
+    await expectLayoutOk(page, CSS);
+    await expectNoScroll(page);
+    await tapTarget(page, 'puzzle:start');
+
+    let tooExpensiveSeen = false;
+    for (let step = 0; step < 3; step++) {
+      const open = await waitForPuzzle(page, { phase: 'picking', stepIndex: step });
+      await checkPuzzleStep(page, open);
+      const game = puzzleOf(open);
+      const wrong = game?.tiles.find((tile) => !tile.fit);
+      if (wrong === undefined) throw new Error(`Schritt ${step + 1} ohne nicht passende Zutat`);
+      const afterWrong = await tapPuzzleSettled(page, wrong.optionId, { stepIndex: step, hint: 'notFit' });
+      expect(puzzleOf(afterWrong)?.tiles.find((tile) => tile.optionId === wrong.optionId)?.state).toBe('wrong');
+      await checkPuzzleStep(page, afterWrong);
+
+      const tooExpensive = game?.tiles.find((tile) => tile.fit && !tile.affordable);
+      if (tooExpensive !== undefined) {
+        const hinted = await tapPuzzleSettled(page, tooExpensive.optionId, { stepIndex: step, hint: 'tooExpensive' });
+        await checkPuzzleStep(page, hinted);
+        tooExpensiveSeen = true;
+      }
+      // Teuerste bezahlbare Zutat, damit im letzten Schritt „Zu teuer“ vorkommt
+      const pick = [...(game?.tiles ?? [])].filter((tile) => tile.fit && tile.affordable).sort((a, b) => b.price - a.price)[0];
+      if (pick === undefined) throw new Error(`Schritt ${step + 1} ohne bezahlbare Zutat`);
+      if (step < 2) {
+        await tapPuzzleSettled(page, pick.optionId, { stepIndex: step + 1, hint: 'fit' });
+      } else {
+        await tapTarget(page, `puzzle:tile:${pick.index}`);
+      }
+    }
+    expect(tooExpensiveSeen, 'mindestens einmal „Zu teuer“').toBe(true);
+
+    // Abschluss-Banner: Schnappschuss mit Banner in einem Schritt lesen und genau diesen prüfen
+    const handle = await page.waitForFunction(
+      () => {
+        const hook = window.__VQUEST__;
+        return hook?.textInfo?.some((info) => info.container === 'puzzle:banner') === true ? JSON.stringify(hook) : false;
+      },
+      null,
+      { timeout: 10_000, polling: 50 },
+    );
+    const done = JSON.parse((await handle.jsonValue()) as string) as VQuestTestState;
+    expect(puzzleOf(done)?.tiles).toEqual([]);
+    await expectLayoutOk(page, { ...CSS, state: done });
+    await expectNoScroll(page);
     expect(errors).toEqual([]);
   });
 }

@@ -17,6 +17,7 @@ import {
   waitForHiddenPhase,
   waitForReactionPhase,
   waitForScene,
+  waitForPuzzle,
   waitOverlayClosed,
 } from './helpers';
 
@@ -31,6 +32,7 @@ function jonas(stars: Record<string, number>, lifeValues: Record<string, number>
 const ALL_PASSED = Object.fromEntries(JONAS.map((id) => [id, 3]));
 const ONE_EACH_TO_4 = { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1, 'jonas-04': 1 };
 const ONE_EACH_TO_2 = { 'jonas-01': 1, 'jonas-02': 1 };
+const ONE_EACH_TO_3 = { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1 };
 
 let errors: string[] = [];
 
@@ -335,22 +337,22 @@ test.describe('Stationen des Pfads', () => {
   });
 });
 
-/** Spielstand mit je 1 Stern an Station 1 und 2: Station 3 ist offen und hat (noch) kein Minispiel. */
-async function goToPathWithStation3(page: Page, before = false): Promise<void> {
+/** Spielstand mit je 1 Stern an Station 1 bis 3: Station 4 ist offen und hat (noch) kein Minispiel. */
+async function goToPathWithStation4(page: Page, before = false): Promise<void> {
   if (before) await page.goto(PAGE_BEFORE);
-  await seedSave(page, jonas(ONE_EACH_TO_2));
+  await seedSave(page, jonas(ONE_EACH_TO_3));
   await openPath(page);
 }
 
 test.describe('„Kommt bald!“-Overlay', () => {
-  test('Station 3 antippen: Titel, Spielart, Lebenswerte und Minispiel-Text', { tag: '@smoke' }, async ({ page }) => {
-    await goToPathWithStation3(page);
-    await openOverlay(page, 'jonas-03');
+  test('Station 4 antippen: Titel, Spielart, Lebenswerte und Minispiel-Text', { tag: '@smoke' }, async ({ page }) => {
+    await goToPathWithStation4(page);
+    await openOverlay(page, 'jonas-04');
     const overlay = ((await hookState(page)).textInfo ?? []).filter((i) => i.container === 'overlay').map((i) => i.text);
-    expect(overlay).toEqual(expect.arrayContaining(['Kommt bald!', 'Kuchen ohne Ei', de.comingSoon.textMinigame]));
-    expect(overlay.some((t) => t.includes('Puzzle & Kombinieren'))).toBe(true);
-    expect(overlay.some((t) => t.includes('Beziehungen'))).toBe(true);
-    expect(overlay.some((t) => t.includes('Budget'))).toBe(true);
+    expect(overlay).toEqual(expect.arrayContaining(['Kommt bald!', de.levels['jonas-04'].title, de.comingSoon.textMinigame]));
+    expect(overlay.some((t) => t.includes(de.mechanics.dialogue))).toBe(true);
+    expect(overlay.some((t) => t.includes(de.lifeValues.relationships))).toBe(true);
+    expect(overlay.some((t) => t.includes(de.lifeValues.serenity))).toBe(true);
     expect(overlay.some((t) => t.includes('Minispiel'))).toBe(true);
   });
 
@@ -366,11 +368,11 @@ test.describe('„Kommt bald!“-Overlay', () => {
   });
 
   test('Nichts wird verbucht', async ({ page }) => {
-    await seedSave(page, jonas({ 'jonas-01': 2, 'jonas-02': 1 }, { relationships: 60, budget: 40, serenity: 55 }));
+    await seedSave(page, jonas({ 'jonas-01': 2, 'jonas-02': 1, 'jonas-03': 1 }, { relationships: 60, budget: 40, serenity: 55 }));
     await openPath(page);
     const before = await hookState(page);
     const rawBefore = await page.evaluate((key) => window.localStorage.getItem(key), SAVE_KEY);
-    await openOverlay(page, 'jonas-03');
+    await openOverlay(page, 'jonas-04');
     await tapTarget(page, 'overlay:close');
     await waitOverlayClosed(page);
     const after = await hookState(page);
@@ -380,17 +382,17 @@ test.describe('„Kommt bald!“-Overlay', () => {
     expect(await page.evaluate((key) => window.localStorage.getItem(key), SAVE_KEY)).toBe(rawBefore);
   });
 
-  test('Alles klar: schließt, danach öffnet Station 3 das Overlay erneut', async ({ page }) => {
-    await goToPathWithStation3(page);
-    await openOverlay(page, 'jonas-03');
+  test('Alles klar: schließt, danach öffnet Station 4 das Overlay erneut', async ({ page }) => {
+    await goToPathWithStation4(page);
+    await openOverlay(page, 'jonas-04');
     await tapTarget(page, 'overlay:close');
     await waitOverlayClosed(page);
-    await openOverlay(page, 'jonas-03');
+    await openOverlay(page, 'jonas-04');
   });
 
   test('Alles klar doppelt antippen: Pfad bleibt, danach führt Zurück zur Stufenwahl', async ({ page }) => {
-    await goToPathWithStation3(page);
-    await openOverlay(page, 'jonas-03');
+    await goToPathWithStation4(page);
+    await openOverlay(page, 'jonas-04');
     const close = (await hookState(page)).targets?.find((t) => t.id === 'overlay:close');
     if (close === undefined) throw new Error('Alles klar fehlt');
     await rapidTaps(page, await toPage(page, close.x + close.width / 2, close.y + close.height / 2), 2);
@@ -405,8 +407,8 @@ test.describe('„Kommt bald!“-Overlay', () => {
   });
 
   test('Daneben tippen: schließt ohne neues Overlay oder Hinweis; der Hintergrund hüpft nicht', async ({ page }) => {
-    await goToPathWithStation3(page);
-    await openOverlay(page, 'jonas-03');
+    await goToPathWithStation4(page);
+    await openOverlay(page, 'jonas-04');
     const state = await hookState(page);
     const card = state.containers?.overlay;
     if (card === undefined) throw new Error('Overlay-Karte fehlt');
@@ -422,26 +424,26 @@ test.describe('„Kommt bald!“-Overlay', () => {
   });
 
   test('Zurück des Browsers schließt das Overlay, der Pfad bleibt', async ({ page }) => {
-    await goToPathWithStation3(page);
-    await openOverlay(page, 'jonas-03');
+    await goToPathWithStation4(page);
+    await openOverlay(page, 'jonas-04');
     await page.goBack();
     await waitOverlayClosed(page);
     expect((await hookState(page)).scene).toBe('path');
   });
 
   test('Vorwärts zum Overlay', async ({ page }) => {
-    await goToPathWithStation3(page);
-    await openOverlay(page, 'jonas-03');
+    await goToPathWithStation4(page);
+    await openOverlay(page, 'jonas-04');
     await tapTarget(page, 'overlay:close');
     await waitOverlayClosed(page);
     await page.goForward();
-    await page.waitForFunction(() => window.__VQUEST__?.overlay?.stationId === 'jonas-03');
+    await page.waitForFunction(() => window.__VQUEST__?.overlay?.stationId === 'jonas-04');
     expect((await hookState(page)).scene).toBe('path');
   });
 
   test('Neuladen bei offenem Overlay: Stufenwahl; das erste Zurück verlässt das Spiel', async ({ page }) => {
-    await goToPathWithStation3(page, true);
-    await openOverlay(page, 'jonas-03');
+    await goToPathWithStation4(page, true);
+    await openOverlay(page, 'jonas-04');
     await page.reload();
     await waitForScene(page, 'start');
     expect((await hookState(page)).overlay ?? null).toBeNull();
@@ -449,21 +451,21 @@ test.describe('„Kommt bald!“-Overlay', () => {
     await expect(page).toHaveURL(/^data:/);
   });
 
-  test('Wert 0 ist kein Game Over: Station 3 öffnet das Overlay', async ({ page }) => {
-    await seedSave(page, jonas(ONE_EACH_TO_2, { relationships: 50, budget: 50, serenity: 0 }));
+  test('Wert 0 ist kein Game Over: Station 4 öffnet das Overlay', async ({ page }) => {
+    await seedSave(page, jonas(ONE_EACH_TO_3, { relationships: 50, budget: 50, serenity: 0 }));
     await openPath(page);
     const serenity = (await hookState(page)).lifeValues?.find((v) => v.key === 'serenity');
     expect(serenity).toEqual({ key: 'serenity', value: 0, fill: 0 });
-    await openOverlay(page, 'jonas-03');
+    await openOverlay(page, 'jonas-04');
   });
 
   test('Layout des Overlays jeder offenen Station ohne Minispiel', async ({ page }) => {
-    // Vier Stationen nacheinander: unter Last reichen die üblichen 30 Sekunden nicht
+    // Zwei Stationen nacheinander: unter Last reichen die üblichen 30 Sekunden nicht
     test.setTimeout(90_000);
     await seedSave(page, jonas(ONE_EACH_TO_4));
     await openPath(page);
-    // Station 1 und 2 haben ein Minispiel und starten ohne Overlay
-    for (const id of JONAS.slice(2)) {
+    // Station 1 bis 3 haben ein Minispiel und starten ohne Overlay
+    for (const id of JONAS.slice(3)) {
       await openOverlay(page, id);
       await expectLayoutOk(page);
       await tapTarget(page, 'overlay:close');
@@ -508,7 +510,7 @@ test.describe('Station 1 startet den Wocheneinkauf', () => {
     await waitForReactionPhase(page, 'intro');
     await tapTarget(page, 'reaction:start');
     await waitForReactionPhase(page, 'running');
-    await page.waitForFunction(() => (window.__VQUEST__?.play?.minigame?.elapsedMs ?? 0) > 1_000);
+    await page.waitForFunction(() => (window.__VQUEST__?.play?.minigame?.kind === 'reaction' ? window.__VQUEST__.play.minigame.elapsedMs : 0) > 1_000);
     await page.goBack();
     await waitForScene(page, 'path');
     await page.goForward();
@@ -577,5 +579,20 @@ test.describe('Station 2 startet das Kleingedruckte', () => {
     expect(state.hint).toContain('Der große Wocheneinkauf');
     expect(state.overlay ?? null).toBeNull();
     expect(state.play ?? null).toBeNull();
+  });
+});
+
+test.describe('Station 3 startet Kuchen ohne Ei', () => {
+  test('Station 3 antippen: kein Overlay, die Einführung des Backspiels erscheint', async ({ page }) => {
+    await seedSave(page, jonas(ONE_EACH_TO_2));
+    await openPath(page);
+    await tapTarget(page, 'station:jonas-03');
+    await waitForScene(page, 'play');
+    await waitForPuzzle(page, { phase: 'intro' });
+    const state = await hookState(page);
+    expect(state.overlay ?? null).toBeNull();
+    expect(state.texts).not.toContain('Kommt bald!');
+    expect(state.texts).toEqual(expect.arrayContaining([de.levels['jonas-03'].title, de.puzzle.start]));
+    expect(state.play).toMatchObject({ phase: 'playing', stationId: 'jonas-03', placeholder: false });
   });
 });

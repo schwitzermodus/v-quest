@@ -5,13 +5,14 @@ Gemeinsamer Minispiel-Rahmen (Start, Wissenskarten, Ergebnis) und die Mechaniken
 | Datei | Inhalt |
 | --- | --- |
 | `types.ts` | `MinigameInput` (Leveldaten, Lebenswerte, `seed`), `MinigameResult`, `MinigameHandle`, `MinigameModule` |
-| `host.ts` | `MinigameHost`: was der Rahmen einem Minispiel anbietet (`scene`, `ui`, `area`, `addLabel`, `addButton`, `publish`, `finish`) und die Hook-Typen: `MinigameHookState` = `ReactionHookState | HiddenObjectHookState`, unterschieden über `kind` (`'reaction'` bzw. `'hidden-object'`) |
-| `registry.ts` | `getMinigame(mechanic)`: registrierte Minispiele, in diesem Stand `reaction` und `hidden-object` |
+| `host.ts` | `MinigameHost`: was der Rahmen einem Minispiel anbietet (`scene`, `ui`, `area`, `addLabel`, `addButton`, `publish`, `finish`) und die Hook-Typen: `MinigameHookState` = `ReactionHookState | HiddenObjectHookState | PuzzleHookState`, unterschieden über `kind` (`'reaction'`, `'hidden-object'` bzw. `'puzzle'`) |
+| `registry.ts` | `getMinigame(mechanic)`: registrierte Minispiele, in diesem Stand `reaction`, `hidden-object` und `puzzle` |
 | `result.ts` | `validateMinigameResult`, `toResultInput`: Ergebnis prüfen und in eine Spielkern-Eingabe wandeln |
 | `placeholder.ts` | Platzhalter-Minispiel zum Ausprobieren des Rahmens, nicht in der Registry |
 | `shared/` | Gemeinsame Bausteine aller Minispiele, siehe unten |
 | `reaction/` | Wocheneinkauf (Mechanik `reaction`, Station `jonas-01`), siehe unten |
 | `hiddenObject/` | Das Kleingedruckte (Mechanik `hidden-object`, Station `jonas-02`), siehe unten |
+| `puzzle/` | Kuchen ohne Ei (Mechanik `puzzle`, Station `jonas-03`), siehe unten |
 
 ## Schnittstelle
 
@@ -96,6 +97,26 @@ Regeln (Zahlen aus `rules.ts` und `jonas-02.json`):
 - **Karten**: nur aus übersehenen Zutaten mit `cardId`, jede höchstens einmal (etwa Gelatine → `gelatine`, Molkenpulver → `whey-is-milk`).
 - **Pause** über die Schaltfläche oder von selbst bei `HIDDEN`/`BLUR`, nur in einer laufenden Liste (nicht in Einführung, Aufdecken oder nach dem Ende). Die Tafel deckt Etikett, Hinweis und Blättern ab; Felder und Blättern sind keine Ziele.
 - `host.publish` meldet höchstens alle 100 ms Spielzeit sowie bei Tipp, Blättern, Pause und Ende. `chips` ist außerhalb von `running`/`reveal` leer; Etikett-Texte werden nur in `running`/`reveal` gemeldet, Hinweis und Blättern nicht in der Pause.
+
+## Kuchen ohne Ei (`puzzle/`)
+
+| Datei | Inhalt |
+| --- | --- |
+| `puzzle/rules.ts` | Phaser-freier Zustandsautomat ohne Uhr: `createConfig`, `createRound`, `start`, `pick`, `toResult`, dazu `moneyOf`, `isAffordable`, `spendableNow`, `starsOf`, `lifeValueChangesOf`, `tileRect`. Aus `src/content` und `src/core` nur `import type` (Test in `puzzleRules.test.ts`) |
+| `puzzle/recipeView.ts` | Gezeichnete Rezeptkarte mit Titel und einem Platz je Schritt („fehlt noch“ bzw. Name der gewählten Zutat) |
+| `puzzle/index.ts` | `puzzleMinigame`: Einführung, Kopfleiste (Schritt, Geld), Rezept, Frage, 2 × 2 Felder, Hinweiszeile, Wackeln, Banner, Hook-Meldung |
+
+Regeln (Zahlen aus `rules.ts` und `jonas-03.json`):
+
+- **Geld**: `baseMoney + ⌊Budget / 10⌋` (Grundgeld 4 €: Budget 0 → 4 €, 50 → 9 €, 100 → 14 €). Es sinkt nur durch passende Tipps um den Preis der Zutat.
+- **Schritte** in Datenreihenfolge (Ei, Butter, Milch), je vier Felder 320 × 150 in zwei Spalten (Mitten 190 und 530, Lücken 20, erste Reihe ab 590 unter der Oberkante der Spielfläche); die Feldreihenfolge je Schritt kommt aus dem Startwert (`shuffle`).
+- **Tipp** auf ein offenes Feld: passt und bezahlbar → Zutat ins Rezept, Geld sinkt, nächster Schritt (Hinweis „Passt: …“); die neuen Felder sind 300 ms gesperrt, damit ein Doppeltipp nicht durchschlägt. Passt nicht → Fehlgriff, Feld wackelt 240 ms, wird grau und wirkt nicht mehr, Hinweis „Nicht ganz: … ist ein Milchprodukt. …“. Passt, aber zu teuer → nur Hinweis „Zu teuer: …“, kein Fehlgriff, kein Abzug, kein Schrittwechsel.
+- **Zu teuer** heißt: Preis > Geld − Summe der billigsten passenden Zutaten der Schritte danach. So bleibt jede Runde lösbar (die billigste Kombination 1 + 2 + 1 = 4 € passt auch bei Budget 0).
+- **Ende** nach dem letzten passenden Tipp: Banner „Der Kuchen duftet!“ 1 s, dann genau ein `host.finish`. Keine Uhr, keine Pause.
+- **Sterne**: 3 − Fehlgriffe, mindestens 0 (höchstens ein Fehlgriff je Schritt).
+- **Lebenswerte** (Schritt 5): Beziehungen +5 ohne Fehlgriff, −5 bei 3 Fehlgriffen; Budget +5 bei ≥ 3 € Rest, −5 bei 0 € Rest; Gelassenheit nie; Änderungen 0 fehlen.
+- **Karten**: nur aus Fehlgriffen mit `cardId`, in der Reihenfolge des ersten Fehlgriffs, jede höchstens einmal (Quark → `egg-substitutes`, Butterschmalz → `butter-substitutes`, Buttermilch → `milk-substitutes`).
+- `host.publish` meldet bei Start, jedem wirksamen Tipp, dem Ende der Sperre und dem Ende. `tiles` ist außerhalb von `picking` leer; `ready` ist `false`, solange die Felder gesperrt sind.
 
 ## Regel: Minispiele verbuchen nie selbst
 

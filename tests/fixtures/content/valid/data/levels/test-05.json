@@ -1,0 +1,34 @@
+{
+  "id": "test-05",
+  "titleKey": "levels.test-05.title",
+  "mechanic": "puzzle",
+  "area": "shopping-cooking",
+  "affectedLifeValues": ["relationships", "budget"],
+  "puzzle": {
+    "baseMoney": 4,
+    "slots": [
+      {
+        "id": "testschritt-a",
+        "labelKey": "puzzleSlots.testschritt-a",
+        "promptKey": "puzzle.prompts.testschritt-a",
+        "options": [
+          { "id": "testwahl-a", "nameKey": "puzzleOptions.testwahl-a", "fit": true, "price": 1 },
+          { "id": "testwahl-b", "nameKey": "puzzleOptions.testwahl-b", "fit": true, "price": 2 },
+          { "id": "testwahl-c", "nameKey": "puzzleOptions.testwahl-c", "fit": true, "price": 3 },
+          { "id": "testwahl-d", "nameKey": "puzzleOptions.testwahl-d", "fit": false, "price": 2, "cardId": "beispielkarte" }
+        ]
+      },
+      {
+        "id": "testschritt-b",
+        "labelKey": "puzzleSlots.testschritt-b",
+        "promptKey": "puzzle.prompts.testschritt-b",
+        "options": [
+          { "id": "testwahl-e", "nameKey": "puzzleOptions.testwahl-e", "fit": true, "price": 3 },
+          { "id": "testwahl-f", "nameKey": "puzzleOptions.testwahl-f", "fit": true, "price": 4 },
+          { "id": "testwahl-g", "nameKey": "puzzleOptions.testwahl-g", "fit": false, "price": 1 },
+          { "id": "testwahl-h", "nameKey": "puzzleOptions.testwahl-h", "fit": false, "price": 3 }
+        ]
+      }
+    ]
+  }
+}

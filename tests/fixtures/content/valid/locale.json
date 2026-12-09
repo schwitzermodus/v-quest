@@ -7,7 +7,8 @@
     "test-01": { "title": "Testlevel Eins" },
     "test-02": { "title": "Testlevel Zwei" },
     "test-03": { "title": "Testlevel Drei" },
-    "test-04": { "title": "Testlevel Vier" }
+    "test-04": { "title": "Testlevel Vier" },
+    "test-05": { "title": "Testlevel Fünf" }
   },
   "products": {
     "testprodukt-a": "Testprodukt A",
@@ -23,6 +24,20 @@
   "ingredientLists": {
     "testliste-a": "Testliste A",
     "testliste-b": "Testliste B"
+  },
+  "puzzle": {
+    "prompts": { "testschritt-a": "Platzhalter für Frage A", "testschritt-b": "Platzhalter für Frage B" }
+  },
+  "puzzleSlots": { "testschritt-a": "Testschritt A", "testschritt-b": "Testschritt B" },
+  "puzzleOptions": {
+    "testwahl-a": "Testwahl A",
+    "testwahl-b": "Testwahl B",
+    "testwahl-c": "Testwahl C",
+    "testwahl-d": "Testwahl D",
+    "testwahl-e": "Testwahl E",
+    "testwahl-f": "Testwahl F",
+    "testwahl-g": "Testwahl G",
+    "testwahl-h": "Testwahl H"
   },
   "cards": {
     "beispielkarte": {

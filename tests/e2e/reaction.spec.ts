@@ -139,7 +139,7 @@ test.describe('Wocheneinkauf: Rauchtests (Touch und Maus)', () => {
   test('Pause und Weiter: Zeit und Produkte stehen still, Produkte sind keine Ziele', async ({ page }, testInfo) => {
     const errors = collectErrors(page);
     await startReaction(page, { seed: 7 });
-    await page.waitForFunction(() => (window.__VQUEST__?.play?.minigame?.elapsedMs ?? 0) > 3_000);
+    await page.waitForFunction(() => (window.__VQUEST__?.play?.minigame?.kind === 'reaction' ? window.__VQUEST__.play.minigame.elapsedMs : 0) > 3_000);
     await tapTarget(page, 'reaction:pause');
     await waitForReactionPhase(page, 'paused');
     const paused = await hookState(page);
@@ -229,7 +229,7 @@ test.describe('Wocheneinkauf: Pause von selbst (Touch)', () => {
     onlyMobile(testInfo.project.name);
     const errors = collectErrors(page);
     await startReaction(page, { seed: 7 });
-    await page.waitForFunction(() => (window.__VQUEST__?.play?.minigame?.elapsedMs ?? 0) > 1_500);
+    await page.waitForFunction(() => (window.__VQUEST__?.play?.minigame?.kind === 'reaction' ? window.__VQUEST__.play.minigame.elapsedMs : 0) > 1_500);
     await page.evaluate(() => {
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
@@ -256,7 +256,7 @@ test.describe('Wocheneinkauf: Pause von selbst (Touch)', () => {
   test('Fenster verliert den Fokus: pausiert, bis jemand „Weiter“ wählt', async ({ page }, testInfo) => {
     onlyMobile(testInfo.project.name);
     await startReaction(page, { seed: 7 });
-    await page.waitForFunction(() => (window.__VQUEST__?.play?.minigame?.elapsedMs ?? 0) > 1_000);
+    await page.waitForFunction(() => (window.__VQUEST__?.play?.minigame?.kind === 'reaction' ? window.__VQUEST__.play.minigame.elapsedMs : 0) > 1_000);
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     await waitForReactionPhase(page, 'paused');
     const paused = await reactionState(page);
@@ -265,7 +265,7 @@ test.describe('Wocheneinkauf: Pause von selbst (Touch)', () => {
     expect(await reactionState(page)).toMatchObject({ phase: 'paused', elapsedMs: paused.elapsedMs });
     await tapTarget(page, 'reaction:resume');
     await waitForReactionPhase(page, 'running');
-    await page.waitForFunction((t) => (window.__VQUEST__?.play?.minigame?.elapsedMs ?? 0) > t + 300, paused.elapsedMs);
+    await page.waitForFunction((t) => (window.__VQUEST__?.play?.minigame?.kind === 'reaction' ? window.__VQUEST__.play.minigame.elapsedMs : 0) > t + 300, paused.elapsedMs);
   });
 
   test('Kein Pausieren außerhalb der Runde: Fokusverlust in der Einführung ändert nichts', async ({ page }, testInfo) => {

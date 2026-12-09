@@ -120,6 +120,10 @@ export class FakeText extends FakeObject {
     this.color = color;
     return this;
   }
+  setFontStyle(fontStyle: string): this {
+    this.style.fontStyle = fontStyle;
+    return this;
+  }
 }
 
 export interface FakeTarget {

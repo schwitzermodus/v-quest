@@ -3,5 +3,43 @@
   "titleKey": "levels.jonas-03.title",
   "mechanic": "puzzle",
   "area": "shopping-cooking",
-  "affectedLifeValues": ["relationships", "budget"]
+  "affectedLifeValues": ["relationships", "budget"],
+  "puzzle": {
+    "baseMoney": 4,
+    "slots": [
+      {
+        "id": "egg",
+        "labelKey": "puzzleSlots.egg",
+        "promptKey": "puzzle.prompts.egg",
+        "options": [
+          { "id": "apple-sauce", "nameKey": "puzzleOptions.apple-sauce", "fit": true, "price": 1 },
+          { "id": "flax-egg", "nameKey": "puzzleOptions.flax-egg", "fit": true, "price": 2 },
+          { "id": "silken-tofu", "nameKey": "puzzleOptions.silken-tofu", "fit": true, "price": 3 },
+          { "id": "quark", "nameKey": "puzzleOptions.quark", "fit": false, "price": 2, "cardId": "egg-substitutes" }
+        ]
+      },
+      {
+        "id": "butter",
+        "labelKey": "puzzleSlots.butter",
+        "promptKey": "puzzle.prompts.butter",
+        "options": [
+          { "id": "rapeseed-oil", "nameKey": "puzzleOptions.rapeseed-oil", "fit": true, "price": 2 },
+          { "id": "plant-margarine", "nameKey": "puzzleOptions.plant-margarine", "fit": true, "price": 3 },
+          { "id": "coconut-oil", "nameKey": "puzzleOptions.coconut-oil", "fit": true, "price": 4 },
+          { "id": "clarified-butter", "nameKey": "puzzleOptions.clarified-butter", "fit": false, "price": 3, "cardId": "butter-substitutes" }
+        ]
+      },
+      {
+        "id": "milk",
+        "labelKey": "puzzleSlots.milk",
+        "promptKey": "puzzle.prompts.milk",
+        "options": [
+          { "id": "oat-drink", "nameKey": "puzzleOptions.oat-drink", "fit": true, "price": 1 },
+          { "id": "soy-drink", "nameKey": "puzzleOptions.soy-drink", "fit": true, "price": 2 },
+          { "id": "almond-drink", "nameKey": "puzzleOptions.almond-drink", "fit": true, "price": 3 },
+          { "id": "buttermilk", "nameKey": "puzzleOptions.buttermilk", "fit": false, "price": 1, "cardId": "milk-substitutes" }
+        ]
+      }
+    ]
+  }
 }
