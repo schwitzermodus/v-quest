@@ -122,7 +122,7 @@ Damit `/vq` nicht bei jedem Routinebefehl nach Erlaubnis fragt, kannst du in `.c
 
 ### 3. Sofort-Prüfung nach jeder Bearbeitung (empfohlen)
 
-Das Skript `.claude/hooks/check-edited.mjs` prüft nach jeder Bearbeitung einer TypeScript-Datei Lint und Typen (≈ 2 s) und meldet Fehler sofort an den Agenten. Claude trägt Hooks nicht selbst ein; du ergänzt in `.claude/settings.json` (gemeinsam mit den Regeln aus Abschnitt 2, falls du sie nutzt):
+Das Skript `.claude/hooks/check-edited.mjs` prüft nach jeder Bearbeitung einer TypeScript-Datei Lint und Typen (≈ 2 s) und meldet Fehler sofort an den Agenten. Sind ESLint oder TypeScript nicht installiert (kein `npm ci`), endet der Hook ohne Prüfung mit Exitcode 0 und passt daher gefahrlos in die eingecheckte `settings.json`; das Eintragen macht der PO. Claude trägt Hooks nicht selbst ein; du ergänzt in `.claude/settings.json` (gemeinsam mit den Regeln aus Abschnitt 2, falls du sie nutzt):
 
 ```json
 {

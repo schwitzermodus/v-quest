@@ -19,6 +19,13 @@ if (!filePath || !/\.(ts|mts|tsx)$/.test(filePath) || !existsSync(filePath)) pro
 const rel = relative(root, resolve(filePath)).replaceAll('\\', '/');
 if (rel.startsWith('..') || rel.startsWith('node_modules/')) process.exit(0);
 
+const eslintBin = resolve(root, 'node_modules/eslint/bin/eslint.js');
+const tscBin = resolve(root, 'node_modules/typescript/bin/tsc');
+if (!existsSync(eslintBin) || !existsSync(tscBin)) {
+  process.stderr.write('check-edited: ESLint/TypeScript nicht installiert (npm ci fehlt), Sofort-Prüfung übersprungen.\n');
+  process.exit(0);
+}
+
 const run = (bin, args) => {
   try {
     execFileSync(process.execPath, [resolve(root, 'node_modules', bin), ...args], { cwd: root, stdio: 'pipe', encoding: 'utf8' });
