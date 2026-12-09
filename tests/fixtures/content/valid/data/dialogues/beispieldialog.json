@@ -5,14 +5,14 @@
       "speakerKey": "dialogues.beispieldialog.speaker",
       "promptKey": "dialogues.beispieldialog.round1.prompt",
       "answers": [
+        { "textKey": "dialogues.beispieldialog.round1.answer1", "moodChange": 20, "reactionKey": "dialogues.beispieldialog.round1.reaction1" },
+        { "textKey": "dialogues.beispieldialog.round1.answer2", "moodChange": 0, "reactionKey": "dialogues.beispieldialog.round1.reaction2" },
         {
-          "textKey": "dialogues.beispieldialog.round1.answer1",
-          "moodChange": 20,
-          "reactionKey": "dialogues.beispieldialog.round1.reaction1",
+          "textKey": "dialogues.beispieldialog.round1.answer3",
+          "moodChange": -10,
+          "reactionKey": "dialogues.beispieldialog.round1.reaction3",
           "cardId": "beispielkarte"
-        },
-        { "textKey": "dialogues.beispieldialog.round1.answer2", "moodChange": 0 },
-        { "textKey": "dialogues.beispieldialog.round1.answer3", "moodChange": -10 }
+        }
       ]
     }
   ]

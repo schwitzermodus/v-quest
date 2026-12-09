@@ -133,7 +133,8 @@ describe('Platzhalter-Minispiel', () => {
   it('ist nicht in der Registry und gehört keiner Station', () => {
     for (const mechanic of MECHANICS) expect(getMinigame(mechanic)).not.toBe(createPlaceholderMinigame(mechanic));
     expect(getMinigame('reaction')?.start).not.toBe(createPlaceholderMinigame('reaction').start);
-    expect(getMinigame('dialogue')).toBeUndefined();
+    expect(getMinigame('dialogue')).toBeDefined();
+    expect(getMinigame('quiz')).toBeUndefined();
     expect(createPlaceholderMinigame('reaction').mechanic).toBe('reaction');
   });
 

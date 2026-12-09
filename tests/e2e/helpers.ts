@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { HiddenObjectHookState, PuzzleHookState, ReactionHookState } from '../../src/minigames/host';
+import type { DialogueHookState, HiddenObjectHookState, PuzzleHookState, ReactionHookState } from '../../src/minigames/host';
 import type { HookRect, VQuestTestState } from '../../src/testHook';
 
 export const SAVE_KEY = 'vquest.save';
@@ -726,4 +726,119 @@ export async function tapPuzzleOption(
   if (expected === 'end') return waitForPuzzle(page, { phase: 'done', publishedAfter: since });
   if (expected === 'fit') return waitForPuzzle(page, { stepIndex: before.stepIndex + 1, publishedAfter: since });
   return waitForPuzzle(page, { stepIndex: before.stepIndex, hint: expected, publishedAfter: since });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sonntagsessen bei Mias Eltern (Dialog-Duell)
+// ---------------------------------------------------------------------------------------------
+
+/** Dialog-Duell aus einem Hook-Schnappschuss (`kind === 'dialogue'`), sonst `undefined`. */
+export function dialogueOf(state: VQuestTestState): DialogueHookState | undefined {
+  const game = state.play?.minigame;
+  return game?.kind === 'dialogue' ? game : undefined;
+}
+
+/** Aktueller Schnappschuss des Dialog-Duells aus dem Hook. */
+export async function dialogueState(page: Page): Promise<DialogueHookState> {
+  const game = dialogueOf(await hookState(page));
+  if (game === undefined) throw new Error('Kein Dialog-Duell im Hook');
+  return game;
+}
+
+/** Bedingungen für einen Schnappschuss des Dialog-Duells (alle optional). */
+export interface DialogueWait {
+  readonly phase?: DialogueHookState['phase'];
+  readonly roundNumber?: number;
+  readonly reaction?: DialogueHookState['reaction'];
+  /** Meldung frühestens zu diesem `performance.now()`. */
+  readonly publishedAfter?: number;
+}
+
+/**
+ * Wartet auf einen Schnappschuss, der alle Bedingungen erfüllt, und liefert genau diesen ganzen
+ * Hook-Stand atomar. Wartet je Phase zusätzlich auf die passende bedienbare Schaltfläche.
+ */
+export async function waitForDialogue(page: Page, wait: DialogueWait, timeout = 10_000): Promise<VQuestTestState> {
+  const handle = await page.waitForFunction(
+    (w) => {
+      const state = window.__VQUEST__;
+      const game = state?.play?.minigame;
+      if (state?.scene !== 'play' || state.play?.phase !== 'playing' || game?.kind !== 'dialogue') return false;
+      if (state.nav?.pending !== false) return false;
+      if (w.phase !== undefined && game.phase !== w.phase) return false;
+      if (w.roundNumber !== undefined && game.roundNumber !== w.roundNumber) return false;
+      if (w.reaction !== undefined && game.reaction !== w.reaction) return false;
+      if (w.publishedAfter !== undefined && game.publishedAt < w.publishedAfter) return false;
+      const targets = state.targets ?? [];
+      const has = (id: string): boolean => targets.some((t) => t.id === id);
+      if (game.phase === 'intro' && !has('dialogue:start')) return false;
+      if (game.phase === 'asking' && !(has('dialogue:pause') && targets.filter((t) => t.id.startsWith('dialogue:answer:')).length === 3)) return false;
+      if (game.phase === 'reacting' && !has('dialogue:next')) return false;
+      if (game.phase === 'paused' && !has('dialogue:resume')) return false;
+      return JSON.stringify(state);
+    },
+    wait,
+    { timeout, polling: 50 },
+  );
+  return JSON.parse((await handle.jsonValue()) as string) as VQuestTestState;
+}
+
+/**
+ * Startet das Dialog-Duell. Ohne Vorschau mit gespeichertem Spielstand (Station 1 bis 3: je 1 Stern,
+ * Lebenswerte nach `lifeValues`) → Pfad → Station 4; in der Vorschau Station 1 bis 3 per
+ * 1-Stern-Knopf freischalten → Overlay von Station 4 → „Spiel starten“. Endet in der Einführung
+ * oder (mit `start`) in der ersten offenen Runde.
+ */
+export async function startDialogue(
+  page: Page,
+  options: {
+    readonly seed?: number;
+    readonly preview?: boolean;
+    readonly start?: boolean;
+    readonly lifeValues?: { readonly relationships: number; readonly budget: number; readonly serenity: number };
+  } = {},
+): Promise<void> {
+  const query = options.seed === undefined ? '' : `seed=${options.seed}`;
+  if (options.preview === true) {
+    await page.goto(`./?vorschau${query === '' ? '' : `&${query}`}`);
+    await openPath(page);
+    for (const id of ['jonas-01', 'jonas-02', 'jonas-03']) {
+      await openOverlay(page, id);
+      await tapTarget(page, 'preview:1');
+      await waitOverlayClosed(page);
+    }
+    await openOverlay(page, 'jonas-04');
+    await tapTarget(page, 'overlay:play');
+  } else {
+    const lifeValues = options.lifeValues ?? { relationships: 50, budget: 50, serenity: 50 };
+    await seedSave(
+      page,
+      { jonas: { lifeValues, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1 } } },
+      query === '' ? './' : `./?${query}`,
+    );
+    await openPath(page);
+    await tapTarget(page, 'station:jonas-04');
+  }
+  await waitForScene(page, 'play');
+  await waitForDialogue(page, { phase: 'intro' });
+  if (options.start !== true) return;
+  await tapTarget(page, 'dialogue:start');
+  await waitForDialogue(page, { phase: 'asking', roundNumber: 1 });
+}
+
+/** Tippt in der offenen Runde die Antwort mit dem genannten `moodChange` an und wartet auf die Reaktion. */
+export async function tapDialogueAnswer(page: Page, moodChange: number): Promise<VQuestTestState> {
+  const before = await dialogueState(page);
+  const field = before.answers.find((entry) => entry.moodChange === moodChange);
+  if (field === undefined) throw new Error(`Keine Antwort mit ${moodChange} in Runde ${before.roundNumber}`);
+  await tapTarget(page, `dialogue:answer:${field.index}`);
+  return waitForDialogue(page, { phase: 'reacting', roundNumber: before.roundNumber, reaction: 'answer' });
+}
+
+/** Tippt „Weiter“ nach einer Reaktion und wartet auf die nächste offene Runde bzw. das Ende. */
+export async function tapDialogueNext(page: Page): Promise<VQuestTestState> {
+  const before = await dialogueState(page);
+  await tapTarget(page, 'dialogue:next');
+  if (before.roundNumber >= before.roundCount) return waitForDialogue(page, { phase: 'done' });
+  return waitForDialogue(page, { phase: 'asking', roundNumber: before.roundNumber + 1 });
 }

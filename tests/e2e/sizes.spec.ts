@@ -14,7 +14,10 @@ import {
   rectsOverlap,
   seedSave,
   startHiddenObject,
+  startDialogue,
   startPuzzle,
+  dialogueOf,
+  waitForDialogue,
   puzzleOf,
   waitForPuzzle,
   startReaction,
@@ -41,8 +44,8 @@ for (const [name, url] of [
   test(`Touch-Ziele, Schriftgrößen und Texte in ihrer Fläche bei 375 × 635 (${name})`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobil-hochkant', 'nur im Mobil-Projekt');
     const errors = collectErrors(page);
-    // Je 1 Stern an Station 1 bis 3: ohne Vorschau starten alle drei ihr Spiel, das Overlay zeigt Station 4
-    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1 } } }, url);
+    // Je 1 Stern an Station 1 bis 4: ohne Vorschau starten alle vier ihr Spiel, das Overlay zeigt Station 5
+    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1, 'jonas-04': 1 } } }, url);
     const box = await page.locator('canvas').boundingBox();
     expect(box?.height).toBeLessThanOrEqual(636);
     await expectLayoutOk(page, CSS);
@@ -50,7 +53,7 @@ for (const [name, url] of [
     await openPath(page);
     await expectLayoutOk(page, CSS);
 
-    await openOverlay(page, url === './' ? 'jonas-04' : 'jonas-01');
+    await openOverlay(page, url === './' ? 'jonas-05' : 'jonas-01');
     await expectLayoutOk(page, CSS);
     expect(errors).toEqual([]);
   });
@@ -76,8 +79,18 @@ test('Tippen auf den Rand einer Station bei 375 × 635', async ({ page }, testIn
 });
 
 const ALL_CARDS = ['whey-is-milk', 'vegan-label', 'b12-supplement'];
-/** Alle zehn Karten des Spiels: Seite 1 voll mit 6 Einträgen, Seite 2 mit vier. */
-const GAME_CARDS = [...ALL_CARDS, 'gelatine', 'glazing-agents', 'carmine', 'lactose', 'egg-substitutes', 'butter-substitutes', 'milk-substitutes'];
+/** Alle elf Karten des Spiels: Seite 1 voll mit 6 Einträgen, Seite 2 mit fünf. */
+const GAME_CARDS = [
+  ...ALL_CARDS,
+  'gelatine',
+  'glazing-agents',
+  'carmine',
+  'lactose',
+  'egg-substitutes',
+  'butter-substitutes',
+  'milk-substitutes',
+  'plant-protein',
+];
 const CARD_MAX_HEIGHT = 940;
 const STATIONS = ['jonas-01', 'jonas-02', 'jonas-03', 'jonas-04', 'jonas-05'];
 
@@ -304,14 +317,14 @@ for (const [name, url] of [
       expect((await hookState(page)).lexicon?.entries).toEqual(ALL_CARDS);
       await checkCards(ALL_CARDS);
     } else {
-      // Alle zehn Karten: Seite 1 voll, Seite 2 mit vier Karten, Blättern bedienbar
-      expect((await hookState(page)).lexicon).toMatchObject({ total: 10, page: 1, pages: 2, entries: GAME_CARDS.slice(0, 6) });
+      // Alle elf Karten: Seite 1 voll, Seite 2 mit fünf Karten, Blättern bedienbar
+      expect((await hookState(page)).lexicon).toMatchObject({ total: 11, page: 1, pages: 2, entries: GAME_CARDS.slice(0, 6) });
       await checkCards(GAME_CARDS.slice(0, 6));
       await tapTarget(page, 'lexicon:next');
       await page.waitForFunction(() => window.__VQUEST__?.lexicon?.page === 2);
       await expectLayoutOk(page, CSS);
       expect((await hookState(page)).lexicon?.entries).toEqual(GAME_CARDS.slice(6));
-      expect(GAME_CARDS.slice(6)).toHaveLength(4);
+      expect(GAME_CARDS.slice(6)).toHaveLength(5);
       await checkCards(GAME_CARDS.slice(6));
       await tapTarget(page, 'lexicon:prev');
       await page.waitForFunction(() => window.__VQUEST__?.lexicon?.page === 1);
@@ -627,6 +640,79 @@ for (const [name, preview] of [
     );
     const done = JSON.parse((await handle.jsonValue()) as string) as VQuestTestState;
     expect(puzzleOf(done)?.tiles).toEqual([]);
+    await expectLayoutOk(page, { ...CSS, state: done });
+    await expectNoScroll(page);
+    expect(errors).toEqual([]);
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sonntagsessen bei Mias Eltern bei 375 × 635
+// ---------------------------------------------------------------------------------------------
+
+/** Layout einer Runde im Schnappschuss: drei Felder untereinander mit Lücken ≥ 20, Antworten höchstens drei Zeilen. */
+async function checkDialogueRound(page: Page, state: VQuestTestState): Promise<void> {
+  const game = dialogueOf(state);
+  if (game?.phase !== 'paused') {
+    const fields = game?.answers ?? [];
+    expect(fields).toHaveLength(3);
+    for (let i = 1; i < fields.length; i++) {
+      const above = fields[i - 1];
+      const below = fields[i];
+      if (above && below) expect(below.y - (above.y + above.height), 'Lücke der Felder').toBeGreaterThanOrEqual(20);
+    }
+  }
+  const answerTexts = (state.textInfo ?? []).filter((info) => info.container.startsWith('dialogue:answer:'));
+  // höchstens drei Zeilen zu je etwa 40 Spielpixeln
+  for (const info of answerTexts) expect(info.bounds.height, info.text).toBeLessThanOrEqual(3 * 48);
+  await expectLayoutOk(page, { ...CSS, state });
+  await expectNoScroll(page);
+}
+
+for (const [name, preview] of [
+  ['ohne Vorschau', false],
+  ['mit Vorschau', true],
+] as const) {
+  test(`Sonntagsessen: Einführung, jede Runde offen und mit Reaktion, Stille, Pause, Banner bei 375 × 635 (${name})`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobil-hochkant', 'nur im Mobil-Projekt');
+    test.setTimeout(150_000);
+    const errors = collectErrors(page);
+    await startDialogue(page, { seed: 7, preview, lifeValues: { relationships: 50, budget: 50, serenity: 0 } });
+    await expectLayoutOk(page, CSS);
+    await expectNoScroll(page);
+    await tapTarget(page, 'dialogue:start');
+
+    // Runde 1: offen, Pause, dann Stille nach abgelaufener Bedenkzeit
+    await checkDialogueRound(page, await waitForDialogue(page, { phase: 'asking', roundNumber: 1 }));
+    await tapTarget(page, 'dialogue:pause');
+    await checkDialogueRound(page, await waitForDialogue(page, { phase: 'paused' }));
+    await tapTarget(page, 'dialogue:resume');
+    await checkDialogueRound(page, await waitForDialogue(page, { phase: 'reacting', roundNumber: 1, reaction: 'silence' }, 60_000));
+    await tapTarget(page, 'dialogue:next');
+
+    // Runden 2 bis 5 offen und mit Reaktion auf jede Art von Antwort
+    const choices = [-15, 0, 20, -15];
+    for (let round = 2; round <= 5; round++) {
+      const open = await waitForDialogue(page, { phase: 'asking', roundNumber: round });
+      await checkDialogueRound(page, open);
+      const field = dialogueOf(open)?.answers.find((entry) => entry.moodChange === choices[round - 2]);
+      if (field === undefined) throw new Error(`Runde ${round} ohne passende Antwort`);
+      await tapTarget(page, `dialogue:answer:${field.index}`);
+      await checkDialogueRound(page, await waitForDialogue(page, { phase: 'reacting', roundNumber: round, reaction: 'answer' }));
+      await tapTarget(page, 'dialogue:next');
+    }
+
+    // Abschluss-Banner: Schnappschuss mit Banner in einem Schritt lesen und genau diesen prüfen
+    const handle = await page.waitForFunction(
+      () => {
+        const hook = window.__VQUEST__;
+        return hook?.textInfo?.some((info) => info.container === 'dialogue:banner') === true ? JSON.stringify(hook) : false;
+      },
+      null,
+      { timeout: 10_000, polling: 50 },
+    );
+    const done = JSON.parse((await handle.jsonValue()) as string) as VQuestTestState;
+    expect(dialogueOf(done)?.answers).toEqual([]);
     await expectLayoutOk(page, { ...CSS, state: done });
     await expectNoScroll(page);
     expect(errors).toEqual([]);

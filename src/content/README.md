@@ -49,7 +49,7 @@ Plausibilität: Das Abrufdatum liegt nicht nach dem heutigen Datum in Deutschlan
 - `cardId` in Dialogen und Quizfragen verweist auf eine vorhandene Wissenskarte.
 - Level mit Minispiel-Mechanik haben genau einen Lebensbereich (`area`); eine Quiz-Station hat keinen und keine betroffenen Lebenswerte.
 - Kartentext höchstens 40 Wörter (durch Leerraum getrennt).
-- Dialog: mindestens eine Runde, jede mit genau drei Antworten (`moodChange` ganzzahlig −100…100). Quiz: genau fünf Fragen; `multiple-choice` (2–4 `optionKeys`, `correctIndex` innerhalb der Optionen), `true-false` (`correct`) oder `matching` (2–4 `pairs`).
+- Dialog: mindestens eine Runde, jede mit genau drei Antworten (`moodChange` ganzzahlig −100…100, weitere Regeln unter „Dialog-Level“). Quiz: genau fünf Fragen; `multiple-choice` (2–4 `optionKeys`, `correctIndex` innerhalb der Optionen), `true-false` (`correct`) oder `matching` (2–4 `pairs`).
 - Die Spieldaten enthalten mindestens 5 Figuren und 5 Level, damit ein falscher Ordnerpfad nie als fehlerfrei gilt.
 
 ## Neues Level ergänzen
@@ -176,6 +176,43 @@ Regeln der Inhaltsprüfung:
 
 Inhaltliche Leitlinien: Passende Zutaten sind eindeutig pflanzlich, nicht passende eindeutig tierisch, jede Zeile steht mit Quelle in `docs/faktencheck.md`. Der Hinweis nach einem Fehlgriff lautet „… ist ein Milchprodukt“; ein Level mit anderen tierischen Zutaten braucht dafür einen eigenen Hinweistext. Zutatennamen brechen nur an Leerzeichen oder Bindestrich um (höchstens zwei Zeilen im Feld).
 
+## Dialog-Level (Mechanik `dialogue`)
+
+Ein Level mit `"mechanic": "dialogue"` braucht das Feld `dialogueId`; jedes andere Level darf es nicht haben (Schema, viertes `if/then` im `allOf`). Der Dialog liegt unter `data/dialogues/<id>.json` (Dateiname = ID) und folgt `dialogue.schema.json`. **Neues Dialog-Level = neue Dateien** (Level, Dialog, Texte): Das Dialog-Duell liest Runden, Sprecher, Antworten, Stimmungswerte, Reaktionen und Karten nur aus den Daten.
+
+| Feld | Inhalt |
+| --- | --- |
+| `dialogueId` (Level) | ID eines vorhandenen Dialogs (ID-Muster) |
+| `id` (Dialog) | ID, gleich dem Dateinamen |
+| `rounds` | Runden in fester Reihenfolge: `speakerKey` (Name des Sprechers, z. B. `dialogues.<id>.speakers.<rolle>` oder `characters.tom.name`), `promptKey` (Spruch, `dialogues.<id>.<runde>.prompt`), `answers` (genau 3) |
+| `answers[]` | `textKey` (Antwort), `moodChange` (ganze Zahl, Betrag ≤ 30; im MVP +20 freundlich-souverän, 0 ausweichend, −15 belehrend), `reactionKey` (Reaktion der Runde, Pflicht laut Inhaltsprüfung), optional `cardId` (nur bei negativem `moodChange`) |
+
+```json
+{
+  "id": "jonas-04-sunday-lunch",
+  "rounds": [
+    {
+      "speakerKey": "dialogues.jonas-04-sunday-lunch.speakers.uncle",
+      "promptKey": "dialogues.jonas-04-sunday-lunch.uncle.prompt",
+      "answers": [
+        { "textKey": "dialogues.jonas-04-sunday-lunch.uncle.friendly", "moodChange": 20, "reactionKey": "dialogues.jonas-04-sunday-lunch.uncle.friendlyReaction" },
+        { "textKey": "dialogues.jonas-04-sunday-lunch.uncle.evasive", "moodChange": 0, "reactionKey": "dialogues.jonas-04-sunday-lunch.uncle.evasiveReaction" },
+        { "textKey": "dialogues.jonas-04-sunday-lunch.uncle.lecturing", "moodChange": -15, "reactionKey": "dialogues.jonas-04-sunday-lunch.uncle.lecturingReaction", "cardId": "plant-protein" }
+      ]
+    }
+  ]
+}
+```
+
+Regeln der Inhaltsprüfung:
+- `dialogueId` zeigt auf einen vorhandenen Dialog; der Dateiname eines Dialogs ist seine ID.
+- Je Runde genau eine Antwort mit dem höchsten `moodChange`, und der ist größer als 0; mindestens eine Antwort ist negativ; jeder Betrag ist höchstens 30.
+- `cardId` nur an negativen Antworten und auf vorhandene Karten.
+- Jede Antwort hat eine Reaktion; alle Schlüssel sind in `locales/de.json` auflösbar.
+- Längen in Zeichen: Spruch ≤ 90, Antwort ≤ 60, Reaktion ≤ 80. Die Antworten einer Runde sind höchstens 30 % kürzer als die längste, damit die beste nicht an der Länge erkennbar ist. Bei Konflikt Texte kürzen.
+
+Inhaltliche Leitlinien: Die freundlich-souveräne Antwort gewinnt, die schlechteste ist nur belehrend oder ausweichend, nie bösartig; die Familie ist neugierig, niemand wird vorgeführt. Reaktionen sind kurz und warm. Antworten mit Wissensbezug verweisen über die Karte auf geprüftes Wissen (`docs/faktencheck.md`).
+
 ## Neue Wissenskarte ergänzen
 
 1. Datei `src/content/data/cards/<id>.json` mit `id`, `topic` (`product`, `nutrition`, `environment`, `animals`, `practice`), `titleKey`, `textKey` und `source` anlegen.
@@ -202,7 +239,8 @@ Läuft auch in `npm test` und in der CI als Schritt „Inhalte prüfen (Schema u
 - `getPathStationIds(characterId)`: geordnete Stations-IDs, direkt als `path` für `bookResult` im Spielkern; leer bei unbekannter Figur oder leerem Pfad
 - `getCards()`: alle Wissenskarten (Thema, Titel- und Textschlüssel, Quelle)
 - `getCard(id)`: Karte oder `undefined`
+- `getDialogue(id)`: Dialog (Runden, Sprecher, Antworten) oder `undefined`
 
-Neue Dateien in `data/characters`, `data/levels` und `data/cards` sind nach dem nächsten Build ohne Codeänderung abfragbar (`import.meta.glob`). Dialoge und Quiz lädt das Spiel noch nicht; den Zugriff bauen die Changes, die sie anzeigen.
+Neue Dateien in `data/characters`, `data/levels`, `data/cards` und `data/dialogues` sind nach dem nächsten Build ohne Codeänderung abfragbar (`import.meta.glob`). Quiz lädt das Spiel noch nicht; den Zugriff baut der Change, der sie anzeigt.
 
 Beispiel: `getCard('whey-is-milk')?.source.title` liefert den Titel der Quelle, `t(card.titleKey)` den Kartentitel aus `locales/de.json`.

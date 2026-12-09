@@ -53,7 +53,9 @@
         "answer1": "Platzhalter für Antwort eins",
         "answer2": "Platzhalter für Antwort zwei",
         "answer3": "Platzhalter für Antwort drei",
-        "reaction1": "Platzhalter für eine Reaktion"
+        "reaction1": "Platzhalter für eine Reaktion",
+        "reaction2": "Platzhalter für Reaktion zwei",
+        "reaction3": "Platzhalter für Reaktion drei"
       }
     }
   },

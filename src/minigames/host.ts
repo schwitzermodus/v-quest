@@ -153,8 +153,48 @@ export interface PuzzleHookState {
   readonly tiles: readonly PuzzleHookTile[];
 }
 
+/** Antwortfeld einer Runde im Test-Hook des Dialog-Duells (Fläche in Spielpixeln). */
+export interface DialogueHookAnswer {
+  readonly index: number;
+  /** Stabile ID nach dem Platz in den Daten (`answer-<n>`). */
+  readonly answerId: string;
+  readonly moodChange: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly state: 'open' | 'chosen' | 'locked';
+}
+
+/** Zustand des Dialog-Duells „Sonntagsessen bei Mias Eltern“ im nur lesenden Test-Hook (`play.minigame`). */
+export interface DialogueHookState {
+  readonly kind: 'dialogue';
+  readonly phase: 'intro' | 'asking' | 'paused' | 'reacting' | 'done';
+  readonly seed: number;
+  /** Nummer der aktuellen Runde ab 1, ihre ID (`round-<n>`) und die Anzahl der Runden. */
+  readonly roundNumber: number;
+  readonly roundId: string;
+  readonly roundCount: number;
+  /** Textschlüssel des Sprechers der aktuellen Runde. */
+  readonly speakerKey: string;
+  readonly mood: number;
+  readonly startMood: number;
+  /** Restliche und volle Bedenkzeit der Runde in Millisekunden. */
+  readonly leftMs: number;
+  readonly thinkMs: number;
+  readonly slips: number;
+  readonly endReason: 'done' | null;
+  /** Art der stehenden Reaktion. */
+  readonly reaction: 'answer' | 'silence' | null;
+  readonly chosenId: string | null;
+  /** `performance.now()` beim Erfassen dieses Schnappschusses. */
+  readonly publishedAt: number;
+  /** Felder der Runde; nur in `asking` und `reacting`, sonst leer. */
+  readonly answers: readonly DialogueHookAnswer[];
+}
+
 /** Was ein Minispiel dem Test-Hook meldet; nur serialisierbare Daten, unterschieden über `kind`. */
-export type MinigameHookState = ReactionHookState | HiddenObjectHookState | PuzzleHookState;
+export type MinigameHookState = ReactionHookState | HiddenObjectHookState | PuzzleHookState | DialogueHookState;
 
 export interface MinigameHost {
   readonly scene: Phaser.Scene;

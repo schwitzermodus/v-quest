@@ -1,0 +1,11 @@
+{
+  "id": "plant-protein",
+  "topic": "nutrition",
+  "titleKey": "cards.plant-protein.title",
+  "textKey": "cards.plant-protein.text",
+  "source": {
+    "url": "https://www.dge.de/presse/meldungen/2025/faq-vegane-ernaehrung/",
+    "title": "DGE: Was ist mit der (Knochen-)Gesundheit, Omega-3-Fettsäuren, Protein und Vitamin A bei veganer Ernährung?",
+    "accessed": "2026-12-09"
+  }
+}

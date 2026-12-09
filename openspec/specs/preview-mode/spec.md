@@ -78,9 +78,9 @@ Im Vorschau-Modus SHALL das Overlay jeder offenen Station („Kommt bald!“ bzw
 - **THEN** zeigt das Spiel den Pfad
 
 #### Scenario: Ohne Vorschau
-- **WHEN** Jonas an Station 1, Station 2 und Station 3 je 1 Stern hat und jemand ohne `vorschau` in der Adresse Station 4 antippt
+- **WHEN** Jonas an Station 1 bis Station 4 je 1 Stern hat und jemand ohne `vorschau` in der Adresse Station 5 antippt
 - **THEN** zeigt das „Kommt bald!“-Overlay keine Schaltfläche „Rahmen ausprobieren“
-- **AND** erscheint beim Antippen von Station 1 oder Station 2 ohne `vorschau` weder ein Overlay noch diese Schaltfläche, sondern das Spiel startet
+- **AND** erscheint beim Antippen von Station 1 bis 4 ohne `vorschau` weder ein Overlay noch diese Schaltfläche, sondern das Spiel startet
 
 #### Scenario: Gespeicherter Spielstand bleibt unberührt
 - **WHEN** in der Vorschau das Platzhalter-Spiel mit Karten gespielt wird

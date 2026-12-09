@@ -12,6 +12,7 @@ import {
   tapChip,
   tapTarget,
   waitForHiddenPhase,
+  waitForDialogue,
   waitForPuzzle,
   waitForReactionPhase,
   waitForScene,
@@ -48,14 +49,14 @@ async function openPreviewPath(page: Page): Promise<void> {
 }
 
 test('Normale Adresse: kein Vorschau-Abzeichen und keine Vorschau-Knöpfe', async ({ page }) => {
-  // Je 1 Stern an Station 1 bis 3, damit Station 4 offen ist (Station 1 bis 3 starten ohne Vorschau direkt ihr Spiel)
-  await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1 } } });
+  // Je 1 Stern an Station 1 bis 4, damit Station 5 offen ist (Station 1 bis 4 starten ohne Vorschau direkt ihr Spiel)
+  await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1, 'jonas-04': 1 } } });
   let state = await hookState(page);
   expect(state.preview).toBe(false);
   expect(state.texts).not.toContain('Vorschau');
   await openPath(page);
   expect((await hookState(page)).texts).not.toContain('Vorschau');
-  await openOverlay(page, 'jonas-04');
+  await openOverlay(page, 'jonas-05');
   state = await hookState(page);
   expect(state.overlay?.previewButtons).toEqual([]);
   expect(state.targets?.some((t) => t.id.startsWith('preview:'))).toBe(false);
@@ -236,10 +237,10 @@ test.describe('Wocheneinkauf in der Vorschau', () => {
     await waitForScene(page, 'start');
   });
 
-  test('Ohne Vorschau: Station 4 ohne „Rahmen ausprobieren“, Station 1 und 2 ohne Overlay', async ({ page }) => {
-    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1 } } });
+  test('Ohne Vorschau: Station 5 ohne „Rahmen ausprobieren“, Station 1, 2 und 4 ohne Overlay', async ({ page }) => {
+    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1, 'jonas-04': 1 } } });
     await openPath(page);
-    await openOverlay(page, 'jonas-04');
+    await openOverlay(page, 'jonas-05');
     let state = await hookState(page);
     expect(state.targets?.some((t) => t.id === 'overlay:play' || t.id === 'placeholder:try')).toBe(false);
     expect(state.texts).not.toContain('Spiel starten');
@@ -257,6 +258,15 @@ test.describe('Wocheneinkauf in der Vorschau', () => {
     await tapTarget(page, 'station:jonas-02');
     await waitForScene(page, 'play');
     await waitForHiddenPhase(page, 'intro');
+    state = await hookState(page);
+    expect(state.overlay ?? null).toBeNull();
+    expect(state.texts).not.toContain('Bereit?');
+    expect(state.texts).not.toContain('Rahmen ausprobieren');
+    await tapTarget(page, 'back');
+    await waitForScene(page, 'path');
+    await tapTarget(page, 'station:jonas-04');
+    await waitForScene(page, 'play');
+    await waitForDialogue(page, { phase: 'intro' });
     state = await hookState(page);
     expect(state.overlay ?? null).toBeNull();
     expect(state.texts).not.toContain('Bereit?');
@@ -313,5 +323,25 @@ test.describe('Kuchen ohne Ei in der Vorschau', () => {
     state = await waitForPuzzle(page, { phase: 'intro' });
     expect(state.texts).toEqual(expect.arrayContaining(['Vorschau', 'Kuchen ohne Ei', 'Los geht’s!']));
     expect(state.play).toMatchObject({ stationId: 'jonas-03', placeholder: false });
+  });
+});
+
+test.describe('Sonntagsessen in der Vorschau', () => {
+  test('1 Stern an Station 1 bis 3 → Station 4 „Bereit?“ → „Spiel starten“ → Einführung des Dialog-Duells mit Abzeichen', async ({ page }) => {
+    test.setTimeout(60_000);
+    await openPreviewPath(page);
+    for (const id of ['jonas-01', 'jonas-02', 'jonas-03']) await bookPreview(page, id, 1);
+    await openOverlay(page, 'jonas-04');
+    let state = await hookState(page);
+    const overlay = (state.textInfo ?? []).filter((i) => i.container === 'overlay').map((i) => i.text);
+    expect(overlay).toEqual(expect.arrayContaining(['Bereit?', 'Sonntagsessen bei Mias Eltern', 'Spiel starten']));
+    expect(overlay.some((t) => t.includes('Dialog-Duell'))).toBe(true);
+    expect(state.texts).not.toContain('Kommt bald!');
+    expect((state.targets ?? []).map((t) => t.id)).toEqual(expect.arrayContaining(['overlay:play', 'placeholder:try', 'preview:0', 'preview:3']));
+    await tapTarget(page, 'overlay:play');
+    await waitForScene(page, 'play');
+    state = await waitForDialogue(page, { phase: 'intro' });
+    expect(state.texts).toEqual(expect.arrayContaining(['Vorschau', 'Sonntagsessen bei Mias Eltern', 'Los geht’s!']));
+    expect(state.play).toMatchObject({ stationId: 'jonas-04', placeholder: false });
   });
 });

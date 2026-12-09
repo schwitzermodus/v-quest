@@ -118,6 +118,31 @@ export interface LevelData {
   readonly hiddenObject?: HiddenObjectLevelData;
   /** Pflicht bei Mechanik `puzzle`, sonst nie vorhanden. */
   readonly puzzle?: PuzzleLevelData;
+  /** ID des Dialogs unter `data/dialogues/`; Pflicht bei Mechanik `dialogue`, sonst nie vorhanden. */
+  readonly dialogueId?: string;
+}
+
+/** Antwort einer Dialog-Runde mit Stimmungsänderung, Reaktion der Runde und optionaler Wissenskarte. */
+export interface DialogueAnswer {
+  readonly textKey: string;
+  /** Änderung der Stimmung (z. B. +20 freundlich, 0 ausweichend, −15 belehrend). */
+  readonly moodChange: number;
+  readonly reactionKey?: string;
+  /** Wissenskarte nach dieser Antwort; nur bei negativer Stimmungsänderung. */
+  readonly cardId?: string;
+}
+
+/** Runde eines Dialogs: Sprecher, Spruch und genau drei Antworten. */
+export interface DialogueRound {
+  readonly speakerKey: string;
+  readonly promptKey: string;
+  readonly answers: readonly DialogueAnswer[];
+}
+
+/** Dialog-Datensatz (`dialogue.schema.json`); Runden in fester Reihenfolge. */
+export interface DialogueData {
+  readonly id: string;
+  readonly rounds: readonly DialogueRound[];
 }
 
 /** Themen einer Wissenskarte; gleiche Wörter wie im Kartenschema. */

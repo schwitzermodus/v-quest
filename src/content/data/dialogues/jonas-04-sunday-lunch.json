@@ -1,0 +1,50 @@
+{
+  "id": "jonas-04-sunday-lunch",
+  "rounds": [
+    {
+      "speakerKey": "dialogues.jonas-04-sunday-lunch.speakers.mother",
+      "promptKey": "dialogues.jonas-04-sunday-lunch.mother.prompt",
+      "answers": [
+        { "textKey": "dialogues.jonas-04-sunday-lunch.mother.friendly", "moodChange": 20, "reactionKey": "dialogues.jonas-04-sunday-lunch.mother.friendlyReaction" },
+        { "textKey": "dialogues.jonas-04-sunday-lunch.mother.evasive", "moodChange": 0, "reactionKey": "dialogues.jonas-04-sunday-lunch.mother.evasiveReaction" },
+        { "textKey": "dialogues.jonas-04-sunday-lunch.mother.lecturing", "moodChange": -15, "reactionKey": "dialogues.jonas-04-sunday-lunch.mother.lecturingReaction" }
+      ]
+    },
+    {
+      "speakerKey": "dialogues.jonas-04-sunday-lunch.speakers.uncle",
+      "promptKey": "dialogues.jonas-04-sunday-lunch.uncle.prompt",
+      "answers": [
+        { "textKey": "dialogues.jonas-04-sunday-lunch.uncle.friendly", "moodChange": 20, "reactionKey": "dialogues.jonas-04-sunday-lunch.uncle.friendlyReaction" },
+        { "textKey": "dialogues.jonas-04-sunday-lunch.uncle.evasive", "moodChange": 0, "reactionKey": "dialogues.jonas-04-sunday-lunch.uncle.evasiveReaction" },
+        { "textKey": "dialogues.jonas-04-sunday-lunch.uncle.lecturing", "moodChange": -15, "reactionKey": "dialogues.jonas-04-sunday-lunch.uncle.lecturingReaction", "cardId": "plant-protein" }
+      ]
+    },
+    {
+      "speakerKey": "dialogues.jonas-04-sunday-lunch.speakers.father",
+      "promptKey": "dialogues.jonas-04-sunday-lunch.father.prompt",
+      "answers": [
+        { "textKey": "dialogues.jonas-04-sunday-lunch.father.friendly", "moodChange": 20, "reactionKey": "dialogues.jonas-04-sunday-lunch.father.friendlyReaction" },
+        { "textKey": "dialogues.jonas-04-sunday-lunch.father.evasive", "moodChange": 0, "reactionKey": "dialogues.jonas-04-sunday-lunch.father.evasiveReaction" },
+        { "textKey": "dialogues.jonas-04-sunday-lunch.father.lecturing", "moodChange": -15, "reactionKey": "dialogues.jonas-04-sunday-lunch.father.lecturingReaction" }
+      ]
+    },
+    {
+      "speakerKey": "characters.tom.name",
+      "promptKey": "dialogues.jonas-04-sunday-lunch.tom.prompt",
+      "answers": [
+        { "textKey": "dialogues.jonas-04-sunday-lunch.tom.friendly", "moodChange": 20, "reactionKey": "dialogues.jonas-04-sunday-lunch.tom.friendlyReaction" },
+        { "textKey": "dialogues.jonas-04-sunday-lunch.tom.evasive", "moodChange": 0, "reactionKey": "dialogues.jonas-04-sunday-lunch.tom.evasiveReaction" },
+        { "textKey": "dialogues.jonas-04-sunday-lunch.tom.lecturing", "moodChange": -15, "reactionKey": "dialogues.jonas-04-sunday-lunch.tom.lecturingReaction" }
+      ]
+    },
+    {
+      "speakerKey": "dialogues.jonas-04-sunday-lunch.speakers.aunt",
+      "promptKey": "dialogues.jonas-04-sunday-lunch.aunt.prompt",
+      "answers": [
+        { "textKey": "dialogues.jonas-04-sunday-lunch.aunt.friendly", "moodChange": 20, "reactionKey": "dialogues.jonas-04-sunday-lunch.aunt.friendlyReaction" },
+        { "textKey": "dialogues.jonas-04-sunday-lunch.aunt.evasive", "moodChange": 0, "reactionKey": "dialogues.jonas-04-sunday-lunch.aunt.evasiveReaction" },
+        { "textKey": "dialogues.jonas-04-sunday-lunch.aunt.lecturing", "moodChange": -15, "reactionKey": "dialogues.jonas-04-sunday-lunch.aunt.lecturingReaction", "cardId": "b12-supplement" }
+      ]
+    }
+  ]
+}
