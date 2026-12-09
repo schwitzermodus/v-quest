@@ -376,3 +376,61 @@ describe('Daten des Kleingedruckten', () => {
     expect(Object.isFrozen(block?.lists[0]?.ingredients)).toBe(true);
   });
 });
+
+describe('Daten von Kuchen ohne Ei', () => {
+  const block = getLevel('jonas-03')?.puzzle;
+
+  it('Regelwerte abfragen: Grundgeld 4 €, drei Schritte mit je drei passenden und einer nicht passenden Zutat', () => {
+    expect(block).toBeDefined();
+    expect(block?.baseMoney).toBe(4);
+    expect(block?.slots.map((slot) => [slot.id, t(slot.labelKey)])).toEqual([
+      ['egg', 'Ei'],
+      ['butter', 'Butter'],
+      ['milk', 'Milch'],
+    ]);
+    for (const slot of block?.slots ?? []) {
+      expect(slot.options).toHaveLength(4);
+      expect(slot.options.filter((option) => option.fit)).toHaveLength(3);
+      expect(slot.options.filter((option) => !option.fit)).toHaveLength(1);
+    }
+  });
+
+  it('Zutaten und Preise', () => {
+    const summary = (block?.slots ?? []).map((slot) => slot.options.map((option) => [t(option.nameKey), option.price, option.fit]));
+    expect(summary).toEqual([
+      [['Apfelmus', 1, true], ['Leinsamen-Ei', 2, true], ['Seidentofu', 3, true], ['Quark', 2, false]],
+      [['Rapsöl', 2, true], ['Pflanzenmargarine', 3, true], ['Kokosöl', 4, true], ['Butterschmalz', 3, false]],
+      [['Haferdrink', 1, true], ['Sojadrink', 2, true], ['Mandeldrink', 3, true], ['Buttermilch', 1, false]],
+    ]);
+  });
+
+  it('Karten an den Zutaten: Quark, Butterschmalz, Buttermilch; keine passende Zutat mit Karte', () => {
+    const options = (block?.slots ?? []).flatMap((slot) => slot.options);
+    const withCard = options.filter((option) => option.cardId !== undefined);
+    expect(Object.fromEntries(withCard.map((option) => [t(option.nameKey), option.cardId]))).toEqual({
+      Quark: 'egg-substitutes',
+      Butterschmalz: 'butter-substitutes',
+      Buttermilch: 'milk-substitutes',
+    });
+    expect(withCard.every((option) => !option.fit)).toBe(true);
+    for (const option of withCard) expect(getCard(option.cardId ?? '')).toBeDefined();
+  });
+
+  it('Neue Karten: Praxistipps mit Quelle von ProVeg, höchstens 40 Wörter, kein Tierleid', () => {
+    const forbidden = [/schlacht/i, /töten|tötung|getötet/i, /leid/i];
+    for (const id of ['egg-substitutes', 'butter-substitutes', 'milk-substitutes']) {
+      const card = getCard(id);
+      expect(card, id).toBeDefined();
+      if (!card) continue;
+      expect(card.topic).toBe('practice');
+      expect(new URL(card.source.url).hostname).toBe('proveg.org');
+      expect(t(card.textKey).trim().split(/\s+/).length).toBeLessThanOrEqual(40);
+      for (const pattern of forbidden) expect(`${t(card.titleKey)} ${t(card.textKey)}`, id).not.toMatch(pattern);
+    }
+  });
+
+  it('Rückgaben sind eingefroren', () => {
+    expect(Object.isFrozen(block)).toBe(true);
+    expect(Object.isFrozen(block?.slots[0]?.options)).toBe(true);
+  });
+});

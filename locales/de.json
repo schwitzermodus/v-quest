@@ -187,6 +187,44 @@
     "paprika-chips": "Paprika-Chips Knusperwelle",
     "coconut-curry": "Kokos-Curry Sonntagstopf"
   },
+  "puzzle": {
+    "intro": "Jonas backt Mias Geburtstagskuchen, aber ohne Ei, Butter und Milch. Wähle für jede Zutat einen pflanzlichen Ersatz. Für alles zusammen hast du {{money}} €.",
+    "start": "Los geht’s!",
+    "step": "Schritt {{index}} von {{count}}",
+    "money": "Geld {{money}} €",
+    "price": "{{price}} €",
+    "recipe": "Rezept: Geburtstagskuchen",
+    "slotLabel": "{{slot}}:",
+    "empty": "fehlt noch",
+    "prompts": {
+      "egg": "Was ersetzt das Ei?",
+      "butter": "Was ersetzt die Butter?",
+      "milk": "Was ersetzt die Milch?"
+    },
+    "fit": "Passt: {{name}} kommt in den Teig.",
+    "notFit": "Nicht ganz: {{name}} ist ein Milchprodukt. Such weiter, es gibt viele Möglichkeiten.",
+    "tooExpensive": "Zu teuer: {{name}}. Dann reicht das Geld nicht für den Rest.",
+    "end": "Der Kuchen duftet!"
+  },
+  "puzzleSlots": {
+    "egg": "Ei",
+    "butter": "Butter",
+    "milk": "Milch"
+  },
+  "puzzleOptions": {
+    "apple-sauce": "Apfelmus",
+    "flax-egg": "Leinsamen-Ei",
+    "silken-tofu": "Seidentofu",
+    "quark": "Quark",
+    "rapeseed-oil": "Rapsöl",
+    "plant-margarine": "Pflanzenmargarine",
+    "coconut-oil": "Kokosöl",
+    "clarified-butter": "Butterschmalz",
+    "oat-drink": "Haferdrink",
+    "soy-drink": "Sojadrink",
+    "almond-drink": "Mandeldrink",
+    "buttermilk": "Buttermilch"
+  },
   "placeholder": {
     "notice": "Platzhalter: nur ein Test des Rahmens, kein echtes Spiel",
     "choose": "Wie soll der Test ausgehen?",
@@ -241,6 +279,18 @@
     "lactose": {
       "title": "Laktose ist Milchzucker",
       "text": "Laktose heißt auf Deutsch Milchzucker. Sie wird aus Molke gewonnen und ist deshalb nicht vegan. Früher steckte sie zum Beispiel oft in Tabletten."
+    },
+    "egg-substitutes": {
+      "title": "Ei ersetzen geht leicht",
+      "text": "Im Kuchen macht das Ei den Teig saftig, locker und hält ihn zusammen. Das können Pflanzen auch: Apfelmus bringt Feuchtigkeit, geschrotete Leinsamen mit Wasser binden, und Seidentofu macht Rührteig schön saftig."
+    },
+    "butter-substitutes": {
+      "title": "Butter ersetzen",
+      "text": "Statt Butter klappen beim Backen pflanzliche Margarine oder ein neutrales Öl wie Rapsöl. Kleiner Haken: Nicht jede Margarine ist vegan, manche enthält Milchbestandteile. Ein Blick auf die Zutatenliste oder ein Vegan-Siegel hilft."
+    },
+    "milk-substitutes": {
+      "title": "Milch ersetzen",
+      "text": "Beim Backen funktionieren Hafer-, Soja- oder Mandeldrink statt Kuhmilch ganz ähnlich. Und Buttermilch? Einfach Pflanzendrink mit etwas Essig verrühren, kurz stehen lassen, fertig."
     }
   },
   "result": {

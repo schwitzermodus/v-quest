@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { HiddenObjectHookState, ReactionHookState } from '../../src/minigames/host';
+import type { HiddenObjectHookState, PuzzleHookState, ReactionHookState } from '../../src/minigames/host';
 import type { HookRect, VQuestTestState } from '../../src/testHook';
 
 export const SAVE_KEY = 'vquest.save';
@@ -617,4 +617,113 @@ export async function playHiddenBot(
     );
   }
   throw new Error('Bot kam nicht ans Ende der Runde');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Kuchen ohne Ei (Puzzle & Kombinieren)
+// ---------------------------------------------------------------------------------------------
+
+/** Backspiel aus einem Hook-Schnappschuss (`kind === 'puzzle'`), sonst `undefined`. */
+export function puzzleOf(state: VQuestTestState): PuzzleHookState | undefined {
+  const game = state.play?.minigame;
+  return game?.kind === 'puzzle' ? game : undefined;
+}
+
+/** Bedingungen für einen Schnappschuss des Backspiels (alle optional). */
+export interface PuzzleWait {
+  readonly phase?: PuzzleHookState['phase'];
+  readonly stepIndex?: number;
+  readonly hint?: PuzzleHookState['hint'];
+  readonly mistakes?: number;
+  /** Meldung frühestens zu diesem `performance.now()` (etwa nach dem Wackeln). */
+  readonly publishedAfter?: number;
+}
+
+/**
+ * Wartet auf einen Schnappschuss, der alle Bedingungen erfüllt, und liefert genau diesen ganzen
+ * Hook-Stand atomar. In `picking` wartet es zusätzlich, bis die Felder bedienbar sind (`ready`).
+ */
+export async function waitForPuzzle(page: Page, wait: PuzzleWait, timeout = 10_000): Promise<VQuestTestState> {
+  const handle = await page.waitForFunction(
+    (w) => {
+      const state = window.__VQUEST__;
+      const game = state?.play?.minigame;
+      if (state?.scene !== 'play' || state.play?.phase !== 'playing' || game?.kind !== 'puzzle') return false;
+      if (state.nav?.pending !== false) return false;
+      if (w.phase !== undefined && game.phase !== w.phase) return false;
+      if (w.stepIndex !== undefined && game.stepIndex !== w.stepIndex) return false;
+      if (w.hint !== undefined && game.hint !== w.hint) return false;
+      if (w.mistakes !== undefined && game.mistakes !== w.mistakes) return false;
+      if (w.publishedAfter !== undefined && game.publishedAt < w.publishedAfter) return false;
+      const targets = state.targets ?? [];
+      if (game.phase === 'intro' && !targets.some((t) => t.id === 'puzzle:start')) return false;
+      if (game.phase === 'picking' && (!game.ready || !targets.some((t) => t.id.startsWith('puzzle:tile:')))) return false;
+      return JSON.stringify(state);
+    },
+    wait,
+    { timeout, polling: 50 },
+  );
+  return JSON.parse((await handle.jsonValue()) as string) as VQuestTestState;
+}
+
+/** Aktueller Schnappschuss des Backspiels aus dem Hook. */
+export async function puzzleState(page: Page): Promise<PuzzleHookState> {
+  const game = puzzleOf(await hookState(page));
+  if (game === undefined) throw new Error('Kein Backspiel im Hook');
+  return game;
+}
+
+/**
+ * Startet das Backspiel. Ohne Vorschau mit gespeichertem Spielstand (Station 1 und 2: je 1 Stern,
+ * Lebenswerte nach `lifeValues`) → Pfad → Station 3; in der Vorschau Station 1 und 2 per
+ * 1-Stern-Knopf freischalten → Overlay von Station 3 → „Spiel starten“. Endet in der Einführung
+ * oder (mit `start`) im ersten Schritt.
+ */
+export async function startPuzzle(
+  page: Page,
+  options: {
+    readonly seed?: number;
+    readonly preview?: boolean;
+    readonly start?: boolean;
+    readonly lifeValues?: { readonly relationships: number; readonly budget: number; readonly serenity: number };
+  } = {},
+): Promise<void> {
+  const query = options.seed === undefined ? '' : `seed=${options.seed}`;
+  if (options.preview === true) {
+    await page.goto(`./?vorschau${query === '' ? '' : `&${query}`}`);
+    await openPath(page);
+    for (const id of ['jonas-01', 'jonas-02']) {
+      await openOverlay(page, id);
+      await tapTarget(page, 'preview:1');
+      await waitOverlayClosed(page);
+    }
+    await openOverlay(page, 'jonas-03');
+    await tapTarget(page, 'overlay:play');
+  } else {
+    const lifeValues = options.lifeValues ?? { relationships: 50, budget: 50, serenity: 50 };
+    await seedSave(page, { jonas: { lifeValues, stars: { 'jonas-01': 1, 'jonas-02': 1 } } }, query === '' ? './' : `./?${query}`);
+    await openPath(page);
+    await tapTarget(page, 'station:jonas-03');
+  }
+  await waitForScene(page, 'play');
+  await waitForPuzzle(page, { phase: 'intro' });
+  if (options.start !== true) return;
+  await tapTarget(page, 'puzzle:start');
+  await waitForPuzzle(page, { phase: 'picking', stepIndex: 0 });
+}
+
+/** Tippt das Feld der Zutat `optionId` an und wartet auf den Hinweis des Tipps; liefert diesen Hook-Stand. */
+export async function tapPuzzleOption(
+  page: Page,
+  optionId: string,
+  expected: NonNullable<PuzzleHookState['hint']> | 'end',
+): Promise<VQuestTestState> {
+  const before = await puzzleState(page);
+  const tile = before.tiles.find((entry) => entry.optionId === optionId);
+  if (tile === undefined) throw new Error(`Zutat ${optionId} nicht im Schritt ${before.slotId}`);
+  const since = await page.evaluate(() => performance.now());
+  await tapTarget(page, `puzzle:tile:${tile.index}`);
+  if (expected === 'end') return waitForPuzzle(page, { phase: 'done', publishedAfter: since });
+  if (expected === 'fit') return waitForPuzzle(page, { stepIndex: before.stepIndex + 1, publishedAfter: since });
+  return waitForPuzzle(page, { stepIndex: before.stepIndex, hint: expected, publishedAfter: since });
 }

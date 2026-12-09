@@ -287,6 +287,7 @@ export function validateContent(
     if (dir === 'levels') {
       checkReaction(file, data, errors);
       checkHiddenObject(file, data, errors);
+      checkPuzzle(file, data, errors);
     }
     if (dir === 'cards') checkCardLength(file, data, locale, errors);
 
@@ -512,6 +513,70 @@ function checkHiddenObject(file: string, data: JsonObject, errors: ContentError[
       file,
       pointer: '/hiddenObject/ingredients',
       message: 'Ein Such-Level braucht mindestens eine tierische und eine nicht tierische Zutat',
+    });
+  }
+}
+
+/**
+ * Puzzle-Level (Spec `content-validation`): eindeutige Schritt- und Zutaten-IDs im Level, je Schritt
+ * mindestens 2 passende und 1 nicht passende Zutat, passende Zutaten eines Schritts mit verschiedenen
+ * Preisen, Kartenverweise nur an nicht passenden Zutaten und die billigsten passenden Zutaten aller
+ * Schritte zusammen höchstens so teuer wie das Grundgeld (lösbar ohne Budget). Pflicht bzw. Verbot des
+ * Blocks und Grenzen prüft das Schema; `cardId` und die Textschlüssel die generische Prüfung.
+ */
+function checkPuzzle(file: string, data: JsonObject, errors: ContentError[]): void {
+  const block = data.puzzle;
+  if (!isObject(block) || !Array.isArray(block.slots)) return;
+  const slots = block.slots.filter(isObject);
+  const slotIds = new Set<string>();
+  const optionIds = new Set<string>();
+  let cheapestSum = 0;
+
+  slots.forEach((slot, slotIndex) => {
+    const slotId = String(slot.id);
+    if (slotIds.has(slotId)) {
+      errors.push({ file, pointer: `/puzzle/slots/${slotIndex}/id`, message: `Schritt-ID „${slotId}“ kommt im Level mehrfach vor` });
+    }
+    slotIds.add(slotId);
+    const options = (Array.isArray(slot.options) ? slot.options : []).filter(isObject);
+    const pointer = (optionIndex: number, field: string): string => `/puzzle/slots/${slotIndex}/options/${optionIndex}/${field}`;
+
+    options.forEach((option, optionIndex) => {
+      const id = String(option.id);
+      if (optionIds.has(id)) {
+        errors.push({ file, pointer: pointer(optionIndex, 'id'), message: `Zutaten-ID „${id}“ kommt im Level mehrfach vor` });
+      }
+      optionIds.add(id);
+      if (option.fit === true && option.cardId !== undefined) {
+        errors.push({ file, pointer: pointer(optionIndex, 'cardId'), message: `Passende Zutat „${id}“ darf keine Wissenskarte haben` });
+      }
+    });
+
+    const fitting = options.filter((option) => option.fit === true);
+    const notFitting = options.filter((option) => option.fit === false);
+    if (fitting.length < 2 || notFitting.length < 1) {
+      errors.push({
+        file,
+        pointer: `/puzzle/slots/${slotIndex}/options`,
+        message: `Schritt „${slotId}“ braucht mindestens 2 passende und 1 nicht passende Zutat`,
+      });
+    }
+    const prices = fitting.map((option) => Number(option.price));
+    if (new Set(prices).size !== prices.length) {
+      errors.push({
+        file,
+        pointer: `/puzzle/slots/${slotIndex}/options`,
+        message: `Passende Zutaten im Schritt „${slotId}“ müssen verschiedene Preise haben`,
+      });
+    }
+    if (prices.length > 0) cheapestSum += Math.min(...prices);
+  });
+
+  if (typeof block.baseMoney === 'number' && cheapestSum > block.baseMoney) {
+    errors.push({
+      file,
+      pointer: '/puzzle/baseMoney',
+      message: `Die billigsten passenden Zutaten kosten zusammen ${cheapestSum} €, das Grundgeld ist nur ${block.baseMoney} €`,
     });
   }
 }

@@ -12,6 +12,7 @@ import {
   tapChip,
   tapTarget,
   waitForHiddenPhase,
+  waitForPuzzle,
   waitForReactionPhase,
   waitForScene,
   waitOverlayClosed,
@@ -47,14 +48,14 @@ async function openPreviewPath(page: Page): Promise<void> {
 }
 
 test('Normale Adresse: kein Vorschau-Abzeichen und keine Vorschau-Knöpfe', async ({ page }) => {
-  // Je 1 Stern an Station 1 und 2, damit Station 3 offen ist (Station 1 und 2 starten ohne Vorschau direkt ihr Spiel)
-  await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1 } } });
+  // Je 1 Stern an Station 1 bis 3, damit Station 4 offen ist (Station 1 bis 3 starten ohne Vorschau direkt ihr Spiel)
+  await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1 } } });
   let state = await hookState(page);
   expect(state.preview).toBe(false);
   expect(state.texts).not.toContain('Vorschau');
   await openPath(page);
   expect((await hookState(page)).texts).not.toContain('Vorschau');
-  await openOverlay(page, 'jonas-03');
+  await openOverlay(page, 'jonas-04');
   state = await hookState(page);
   expect(state.overlay?.previewButtons).toEqual([]);
   expect(state.targets?.some((t) => t.id.startsWith('preview:'))).toBe(false);
@@ -235,10 +236,10 @@ test.describe('Wocheneinkauf in der Vorschau', () => {
     await waitForScene(page, 'start');
   });
 
-  test('Ohne Vorschau: Station 3 ohne „Rahmen ausprobieren“, Station 1 und 2 ohne Overlay', async ({ page }) => {
-    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1 } } });
+  test('Ohne Vorschau: Station 4 ohne „Rahmen ausprobieren“, Station 1 und 2 ohne Overlay', async ({ page }) => {
+    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1 } } });
     await openPath(page);
-    await openOverlay(page, 'jonas-03');
+    await openOverlay(page, 'jonas-04');
     let state = await hookState(page);
     expect(state.targets?.some((t) => t.id === 'overlay:play' || t.id === 'placeholder:try')).toBe(false);
     expect(state.texts).not.toContain('Spiel starten');
@@ -291,5 +292,26 @@ test.describe('Kleingedrucktes in der Vorschau', () => {
     const after = hiddenOf(await tapChip(page, chip.index));
     expect(after?.chips.filter((c) => c.state !== 'open').map((c) => c.index)).toEqual([chip.index]);
     expect((after?.found ?? 0) + (after?.mistakes ?? 0)).toBe(1);
+  });
+});
+
+test.describe('Kuchen ohne Ei in der Vorschau', () => {
+  test('1 Stern an Station 1 und 2 → Station 3 „Bereit?“ → „Spiel starten“ → Einführung des Backspiels mit Abzeichen', async ({ page }) => {
+    test.setTimeout(60_000);
+    await openPreviewPath(page);
+    await bookPreview(page, 'jonas-01', 1);
+    await bookPreview(page, 'jonas-02', 1);
+    await openOverlay(page, 'jonas-03');
+    let state = await hookState(page);
+    const overlay = (state.textInfo ?? []).filter((i) => i.container === 'overlay').map((i) => i.text);
+    expect(overlay).toEqual(expect.arrayContaining(['Bereit?', 'Kuchen ohne Ei', 'Spiel starten']));
+    expect(overlay.some((t) => t.includes('Puzzle & Kombinieren'))).toBe(true);
+    expect(state.texts).not.toContain('Kommt bald!');
+    expect((state.targets ?? []).map((t) => t.id)).toEqual(expect.arrayContaining(['overlay:play', 'placeholder:try', 'preview:0', 'preview:3']));
+    await tapTarget(page, 'overlay:play');
+    await waitForScene(page, 'play');
+    state = await waitForPuzzle(page, { phase: 'intro' });
+    expect(state.texts).toEqual(expect.arrayContaining(['Vorschau', 'Kuchen ohne Ei', 'Los geht’s!']));
+    expect(state.play).toMatchObject({ stationId: 'jonas-03', placeholder: false });
   });
 });

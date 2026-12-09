@@ -77,6 +77,34 @@ export interface HiddenObjectLevelData {
   readonly lists: readonly HiddenObjectList[];
 }
 
+/** Zutat eines Puzzle-Schritts: passt (pflanzlich) oder nicht (tierisch). Preis in ganzen Spiel-Euro. */
+export interface PuzzleOption {
+  readonly id: string;
+  readonly nameKey: string;
+  readonly fit: boolean;
+  readonly price: number;
+  /** Wissenskarte nach einem Fehlgriff auf diese Zutat; nur bei nicht passenden Zutaten. */
+  readonly cardId?: string;
+}
+
+/** Schritt eines Puzzle-Levels (z. B. „Ei“) mit genau vier Zutaten. */
+export interface PuzzleSlot {
+  readonly id: string;
+  /** Name des Platzes im Rezept. */
+  readonly labelKey: string;
+  /** Frage des Schritts. */
+  readonly promptKey: string;
+  readonly options: readonly PuzzleOption[];
+}
+
+/** Daten eines Puzzle-Levels (Mechanik `puzzle`). */
+export interface PuzzleLevelData {
+  /** Spielgeld ohne Budget-Bonus in ganzen Euro. */
+  readonly baseMoney: number;
+  /** Schritte in fester Reihenfolge. */
+  readonly slots: readonly PuzzleSlot[];
+}
+
 /** Level (Station). Quiz-Stationen haben keinen Lebensbereich und keine betroffenen Lebenswerte. */
 export interface LevelData {
   readonly id: string;
@@ -88,6 +116,8 @@ export interface LevelData {
   readonly reaction?: ReactionLevelData;
   /** Pflicht bei Mechanik `hidden-object`, sonst nie vorhanden. */
   readonly hiddenObject?: HiddenObjectLevelData;
+  /** Pflicht bei Mechanik `puzzle`, sonst nie vorhanden. */
+  readonly puzzle?: PuzzleLevelData;
 }
 
 /** Themen einer Wissenskarte; gleiche Wörter wie im Kartenschema. */

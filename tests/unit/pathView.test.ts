@@ -127,10 +127,10 @@ describe('resolveStationAction mit Vorschau', () => {
   });
 });
 
-describe('resolveStationAction für Station 2 mit echter Registry', () => {
+describe('resolveStationAction für Station 2 und 3 mit echter Registry', () => {
   const station2 = getLevel('jonas-02');
 
-  it('Station 2 offen → play, in der Vorschau previewPlay, gesperrt → locked', async () => {
+  it('Station 2 und 3 offen → play, in der Vorschau previewPlay, gesperrt → locked; Station 4 → comingSoon', async () => {
     const { getMinigame } = await import('../../src/minigames/registry');
     if (station2 === undefined) throw new Error('jonas-02 fehlt');
     expect(resolveStationAction(station2, getMinigame, { open: true })).toBe('play');
@@ -138,6 +138,10 @@ describe('resolveStationAction für Station 2 mit echter Registry', () => {
     expect(resolveStationAction(station2, getMinigame, { open: false })).toBe('locked');
     const station3 = getLevel('jonas-03');
     if (station3 === undefined) throw new Error('jonas-03 fehlt');
-    expect(resolveStationAction(station3, getMinigame, { open: true })).toBe('comingSoon');
+    expect(resolveStationAction(station3, getMinigame, { open: true })).toBe('play');
+    expect(resolveStationAction(station3, getMinigame, { open: true, preview: true })).toBe('previewPlay');
+    const station4 = getLevel('jonas-04');
+    if (station4 === undefined) throw new Error('jonas-04 fehlt');
+    expect(resolveStationAction(station4, getMinigame, { open: true })).toBe('comingSoon');
   });
 });

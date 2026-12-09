@@ -44,6 +44,7 @@ describe('loadContentDir', () => {
       'levels/test-02.json',
       'levels/test-03.json',
       'levels/test-04.json',
+      'levels/test-05.json',
       'quizzes/beispielquiz.json',
     ]);
     const level = files.find((file) => file.file.endsWith('test-02.json'));

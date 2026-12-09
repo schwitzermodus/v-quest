@@ -138,6 +138,44 @@ Inhaltliche Leitlinien (Unit-Test in `tests/unit/content/gameContent.test.ts`):
 - Felder zeigen Namen, keine E-Nummern; Produktnamen sind fiktiv, ohne Marken und ohne Tiere.
 - Zutatennamen brechen nur an Leerzeichen oder Bindestrich um (höchstens zwei Zeilen à 280 Spielpixel). Ist ein Wort zu breit, bekommt es in `locales/de.json` einen Bindestrich („Sonnenblumen-Lecithin“), nie eine kleinere Schrift.
 
+## Puzzle-Level (Mechanik `puzzle`)
+
+Ein Level mit `"mechanic": "puzzle"` braucht den Block `puzzle`; jedes andere Level darf ihn nicht haben (Schema, drittes `if/then` im `allOf`). **Neues Puzzle-Level = neue Datei**: Das Minispiel „Kuchen ohne Ei“ liest Grundgeld, Schritte, Zutaten und Preise aus diesem Block, der Code kennt keine Zutatennamen.
+
+| Feld | Inhalt |
+| --- | --- |
+| `baseMoney` | Spielgeld ohne Budget-Bonus in ganzen Euro (1–20); im Spiel kommt 1 € je volle 10 Punkte Budget dazu |
+| `slots` | 1–4 Schritte in fester Reihenfolge: `id` (ID-Muster, im Level eindeutig), `labelKey` (Name des Rezeptplatzes, Schlüssel `puzzleSlots.<id>`), `promptKey` (Frage des Schritts, Schlüssel `puzzle.prompts.<id>`), `options` (genau 4 Zutaten) |
+| `options[]` | `id` (im ganzen Level eindeutig), `nameKey` (Schlüssel `puzzleOptions.<id>`), `fit` (`true` passt, pflanzlich / `false` passt nicht, tierisch), `price` (ganze Euro 0–9, Fantasiepreis), optional `cardId` (Wissenskarte nach einem Fehlgriff; nur bei nicht passenden Zutaten) |
+
+```json
+"puzzle": {
+  "baseMoney": 4,
+  "slots": [
+    {
+      "id": "egg",
+      "labelKey": "puzzleSlots.egg",
+      "promptKey": "puzzle.prompts.egg",
+      "options": [
+        { "id": "apple-sauce", "nameKey": "puzzleOptions.apple-sauce", "fit": true, "price": 1 },
+        { "id": "flax-egg", "nameKey": "puzzleOptions.flax-egg", "fit": true, "price": 2 },
+        { "id": "silken-tofu", "nameKey": "puzzleOptions.silken-tofu", "fit": true, "price": 3 },
+        { "id": "quark", "nameKey": "puzzleOptions.quark", "fit": false, "price": 2, "cardId": "egg-substitutes" }
+      ]
+    }
+  ]
+}
+```
+
+Regeln der Inhaltsprüfung:
+- Schritt- und Zutaten-IDs sind im Level eindeutig.
+- Je Schritt mindestens 2 passende und mindestens 1 nicht passende Zutat; passende Zutaten eines Schritts haben verschiedene Preise.
+- `cardId` nur an nicht passenden Zutaten und auf vorhandene Karten.
+- Die billigsten passenden Zutaten aller Schritte kosten zusammen höchstens `baseMoney`, damit die Runde auch mit Budget 0 lösbar ist.
+- `labelKey`, `promptKey` und `nameKey` müssen auflösbar sein (generische Schlüsselprüfung).
+
+Inhaltliche Leitlinien: Passende Zutaten sind eindeutig pflanzlich, nicht passende eindeutig tierisch, jede Zeile steht mit Quelle in `docs/faktencheck.md`. Der Hinweis nach einem Fehlgriff lautet „… ist ein Milchprodukt“; ein Level mit anderen tierischen Zutaten braucht dafür einen eigenen Hinweistext. Zutatennamen brechen nur an Leerzeichen oder Bindestrich um (höchstens zwei Zeilen im Feld).
+
 ## Neue Wissenskarte ergänzen
 
 1. Datei `src/content/data/cards/<id>.json` mit `id`, `topic` (`product`, `nutrition`, `environment`, `animals`, `practice`), `titleKey`, `textKey` und `source` anlegen.

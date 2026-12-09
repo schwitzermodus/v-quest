@@ -80,7 +80,7 @@ function questionsOf(files: MutableFile[]): unknown[] {
 describe('validateContent – Beispielsatz', () => {
   it('lädt ohne Ladefehler', () => {
     expect(loaded.errors).toEqual([]);
-    expect(loaded.files).toHaveLength(8);
+    expect(loaded.files).toHaveLength(9);
   });
 
   it('Gültige Daten: keine Fehler', () => {
@@ -772,5 +772,173 @@ describe('Aufbau von Such-Leveln', () => {
     const files = copy();
     blockOf(files).label = 'Freitext';
     expectErrorsIn(validate(files), 'test-04');
+  });
+});
+
+describe('Aufbau von Puzzle-Leveln', () => {
+  function blockOf(files: MutableFile[]): Json {
+    return obj(dataOf(files, 'test-05').puzzle);
+  }
+  function slotsOf(files: MutableFile[]): Json[] {
+    return arr(blockOf(files).slots).map(obj);
+  }
+  function optionsOf(files: MutableFile[], slot = 0): Json[] {
+    return arr(slotsOf(files)[slot]?.options).map(obj);
+  }
+  function messageAt(errors: readonly ContentError[], pointer: string): string {
+    return errors.find((error) => error.pointer === pointer)?.message ?? '';
+  }
+
+  it('Stimmige Zutaten: der Beispielsatz mit Puzzle-Level besteht', () => {
+    expect(validate(copy())).toEqual([]);
+  });
+
+  it('Puzzle-Level ohne Block: Fehler mit Datei und fehlendem Feld', () => {
+    const files = copy();
+    delete dataOf(files, 'test-05').puzzle;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-05');
+    expect(messageAt(errors, '/puzzle')).toContain('puzzle');
+  });
+
+  it('Block im falschen Level: Such-Level mit Puzzle-Block ist ein Fehler', () => {
+    const files = copy();
+    dataOf(files, 'test-04').puzzle = structuredClone(blockOf(files));
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-04');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/puzzle' }));
+  });
+
+  it('Grenzen: Grundgeld 1 bis 20, 1 bis 4 Schritte, genau 4 Zutaten, Preis 0 bis 9', () => {
+    for (const money of [0, 21, 4.5]) {
+      const files = copy();
+      blockOf(files).baseMoney = money;
+      expectErrorsIn(validate(files), 'test-05');
+    }
+    const noSlots = copy();
+    blockOf(noSlots).slots = [];
+    expectErrorsIn(validate(noSlots), 'test-05');
+    const fiveSlots = copy();
+    const first = slotsOf(fiveSlots)[0];
+    blockOf(fiveSlots).slots = [1, 2, 3, 4, 5].map((n) => ({
+      ...structuredClone(first),
+      id: `schritt-${n}`,
+      options: optionsOf(fiveSlots).map((option) => ({ ...option, id: `${String(option.id)}-${n}` })),
+    }));
+    expectErrorsIn(validate(fiveSlots), 'test-05');
+    const threeOptions = copy();
+    const slot = slotsOf(threeOptions)[0];
+    if (slot) slot.options = optionsOf(threeOptions).slice(0, 3);
+    expectErrorsIn(validate(threeOptions), 'test-05');
+    for (const price of [-1, 10, 1.5]) {
+      const files = copy();
+      const option = optionsOf(files)[1];
+      if (option) option.price = price;
+      expectErrorsIn(validate(files), 'test-05');
+    }
+  });
+
+  it('Doppelte Zutaten-ID: Fehler mit Datei und Zutaten-ID', () => {
+    const files = copy();
+    const option = optionsOf(files, 1)[0];
+    if (option) option.id = 'testwahl-a';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-05');
+    expect(messageAt(errors, '/puzzle/slots/1/options/0/id')).toContain('testwahl-a');
+  });
+
+  it('Doppelte Schritt-ID: Fehler mit Datei und Schritt-ID', () => {
+    const files = copy();
+    const second = slotsOf(files)[1];
+    if (second) second.id = 'testschritt-a';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-05');
+    expect(messageAt(errors, '/puzzle/slots/1/id')).toContain('testschritt-a');
+  });
+
+  it('Fehlender Name: Fehler mit Datei und Schlüssel', () => {
+    const files = copy();
+    const locale = copyLocale();
+    delete obj(locale.puzzleOptions)['testwahl-c'];
+    const errors = validate(files, locale);
+    expectErrorsIn(errors, 'test-05');
+    expect(messageAt(errors, '/puzzle/slots/0/options/2/nameKey')).toContain('puzzleOptions.testwahl-c');
+  });
+
+  it('Fehlende Frage und fehlender Schrittname: Fehler mit Datei und Schlüssel', () => {
+    const files = copy();
+    const locale = copyLocale();
+    delete obj(obj(locale.puzzle).prompts)['testschritt-b'];
+    delete obj(locale.puzzleSlots)['testschritt-a'];
+    const errors = validate(files, locale);
+    expectErrorsIn(errors, 'test-05');
+    expect(messageAt(errors, '/puzzle/slots/1/promptKey')).toContain('puzzle.prompts.testschritt-b');
+    expect(messageAt(errors, '/puzzle/slots/0/labelKey')).toContain('puzzleSlots.testschritt-a');
+  });
+
+  it('Schritt ohne nicht passende Zutat: Fehler mit Datei und Schritt', () => {
+    const files = copy();
+    for (const option of optionsOf(files)) {
+      option.fit = true;
+      delete option.cardId;
+    }
+    const fourth = optionsOf(files)[3];
+    if (fourth) fourth.price = 4;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-05');
+    expect(messageAt(errors, '/puzzle/slots/0/options')).toContain('testschritt-a');
+  });
+
+  it('Schritt mit nur einer passenden Zutat: Fehler mit Datei und Schritt', () => {
+    const files = copy();
+    const options = optionsOf(files, 1);
+    if (options[1]) options[1].fit = false;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-05');
+    expect(messageAt(errors, '/puzzle/slots/1/options')).toContain('testschritt-b');
+  });
+
+  it('Passende Zutaten mit gleichem Preis: Fehler mit Datei und Schritt', () => {
+    const files = copy();
+    const second = optionsOf(files)[1];
+    if (second) second.price = 1;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-05');
+    expect(messageAt(errors, '/puzzle/slots/0/options')).toContain('testschritt-a');
+  });
+
+  it('Karte an passender Zutat: Fehler mit Datei und Zutaten-ID', () => {
+    const files = copy();
+    const first = optionsOf(files)[0];
+    if (first) first.cardId = 'beispielkarte';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-05');
+    expect(messageAt(errors, '/puzzle/slots/0/options/0/cardId')).toContain('testwahl-a');
+  });
+
+  it('Unbekannte Karte: Fehler mit Datei und Karten-ID', () => {
+    const files = copy();
+    const fourth = optionsOf(files)[3];
+    if (fourth) fourth.cardId = 'gibt-es-nicht';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-05');
+    expect(messageAt(errors, '/puzzle/slots/0/options/3/cardId')).toContain('gibt-es-nicht');
+  });
+
+  it('Zu knappes Grundgeld: billigste passende Zutaten 5 €, Grundgeld 4 € ist ein Fehler', () => {
+    const files = copy();
+    const cheapest = optionsOf(files, 1)[0];
+    if (cheapest) cheapest.price = 4;
+    const second = optionsOf(files, 1)[1];
+    if (second) second.price = 5;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-05');
+    expect(messageAt(errors, '/puzzle/baseMoney')).toContain('5 €');
+  });
+
+  it('Unbekanntes Feld im Puzzle-Block ist ein Fehler', () => {
+    const files = copy();
+    blockOf(files).label = 'Freitext';
+    expectErrorsIn(validate(files), 'test-05');
   });
 });
