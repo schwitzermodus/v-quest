@@ -34,5 +34,5 @@
 
 - [x] 6.1 Faktencheck- und Ton-Urteil des Inhalts-Agenten zu Dialog-Texten, Reaktionen und Karte `plant-protein` (nie belehrend, niemand vorgeführt, kein Tierleid, Tom als Gast); prüfen: `docs/faktencheck.md` vollständig
 - [x] 6.2 `src/ui/README.md` (Ziel-IDs `dialogue:*`, `play.minigame` als Vereinigung mit `kind: 'dialogue'`) aktualisieren; prüfen: README nennt alle neuen Ziel-IDs
-- [ ] 6.3 PR-Beschreibung (Orchestrator): neue Texte, Karte, Dialog mit Urteil des Inhalts-Agenten, Annahmen 1–9, Hinweis, dass „Kommt bald!“ jetzt Station 5 zeigt
-- [ ] 6.4 Abschluss: `bash .claude/skills/vq/scripts/check.sh` grün, `--e2e=all` einmal; `npx -y @fission-ai/openspec@2.2.0 validate minigame-dialogue --strict` besteht
+- [x] 6.3 PR-Beschreibung (Orchestrator): neue Texte, Karte, Dialog mit Urteil des Inhalts-Agenten, Annahmen 1–9, Hinweis, dass „Kommt bald!“ jetzt Station 5 zeigt
+- [x] 6.4 Abschluss: `bash .claude/skills/vq/scripts/check.sh` grün, `--e2e=all` einmal; `npx -y @fission-ai/openspec@2.2.0 validate minigame-dialogue --strict` besteht
