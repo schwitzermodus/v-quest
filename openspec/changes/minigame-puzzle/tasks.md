@@ -32,7 +32,7 @@
 
 ## 6. Inhalt, Dokumentation und Abnahme
 
-- [ ] 6.1 Faktencheck-Urteil des Inhalts-Agenten zu Zutaten, Karten und Hinweistexten (Ton: nie belehrend, kein Tierleid); prüfen: `docs/faktencheck.md` vollständig
+- [x] 6.1 Faktencheck-Urteil des Inhalts-Agenten zu Zutaten, Karten und Hinweistexten (Ton: nie belehrend, kein Tierleid); prüfen: `docs/faktencheck.md` vollständig
 - [x] 6.2 `src/ui/README.md` (Ziel-IDs `puzzle:*`, `play.minigame` als Vereinigung mit `kind: 'puzzle'`) aktualisieren; prüfen: README nennt alle neuen Ziel-IDs
-- [ ] 6.3 PR-Beschreibung (Orchestrator): neue Texte, Karten, Zutaten mit Urteil des Inhalts-Agenten, Annahmen 1–8, Hinweis, dass „Kommt bald!“ jetzt Station 4 zeigt
-- [ ] 6.4 Abschluss: `bash .claude/skills/vq/scripts/check.sh` grün, `--e2e=all` einmal; `npx -y @fission-ai/openspec@2.2.0 validate minigame-puzzle --strict` besteht
+- [x] 6.3 PR-Beschreibung (Orchestrator): neue Texte, Karten, Zutaten mit Urteil des Inhalts-Agenten, Annahmen 1–8, Hinweis, dass „Kommt bald!“ jetzt Station 4 zeigt
+- [x] 6.4 Abschluss: `bash .claude/skills/vq/scripts/check.sh` grün, `--e2e=all` einmal; `npx -y @fission-ai/openspec@2.2.0 validate minigame-puzzle --strict` besteht
