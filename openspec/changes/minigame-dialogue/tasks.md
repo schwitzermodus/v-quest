@@ -1,6 +1,6 @@
 ## 1. Quellen, Karte, Dialog- und Leveldaten
 
-- [ ] 1.1 Quelle selbst öffnen (Inhalts-Agent): Beleg für die Aussage der Karte `plant-protein` (pflanzliche Eiweißquellen wie Hülsenfrüchte, Tofu, Getreide, Nüsse; Kandidaten DGE, Verbraucherzentrale, BZfE; Hinweis auf ärztlichen Rat bei Nährstoff-Fragen) und erneut für `b12-supplement`; Ergebnis in `docs/faktencheck.md`; prüfen: jede Zeile hat URL, Titel, Abrufdatum
+- [x] 1.1 Quelle selbst öffnen (Inhalts-Agent): Beleg für die Aussage der Karte `plant-protein` (pflanzliche Eiweißquellen wie Hülsenfrüchte, Tofu, Getreide, Nüsse; Kandidaten DGE, Verbraucherzentrale, BZfE; Hinweis auf ärztlichen Rat bei Nährstoff-Fragen) und erneut für `b12-supplement`; Ergebnis in `docs/faktencheck.md`; prüfen: jede Zeile hat URL, Titel, Abrufdatum
 - [x] 1.2 Karte `plant-protein` als JSON unter `src/content/data/cards/` (Thema `nutrition`, `source`) und Texte `cards.plant-protein.title/.text` (≤ 40 Wörter, freundlich, belehrungsfrei); prüfen: `npm run content:check`
 - [x] 1.3 `level.schema.json` um `dialogueId` erweitern (Pflicht bei `dialogue`, verboten sonst, viertes `if/then` im `allOf`, design.md Entscheidung 1), Typen `DialogueData`, `DialogueRound`, `DialogueAnswer` und `LevelData.dialogueId` in `types.ts`, Loader `getDialogue(id)` in `src/content/index.ts`; prüfen: Unit-Tests in `tests/unit/content/` mit Fixtures für gültig, Verweis fehlt, Verweis im falschen Level
 - [x] 1.4 `scripts/content/validateContent.ts`: Dialog existiert, Dateiname = ID, genau eine beste Antwort > 0, mindestens eine negative, Beträge ≤ 30, Karte nur an negativen und existierend, Reaktion je Antwort, Textlängen (90/60/80) und Längenabstand ≤ 30 %, Schlüssel in `de.json`; prüfen: je ein Fixture-Test je Szenario aus `content-validation`
@@ -32,7 +32,7 @@
 
 ## 6. Inhalt, Dokumentation und Abnahme
 
-- [ ] 6.1 Faktencheck- und Ton-Urteil des Inhalts-Agenten zu Dialog-Texten, Reaktionen und Karte `plant-protein` (nie belehrend, niemand vorgeführt, kein Tierleid, Tom als Gast); prüfen: `docs/faktencheck.md` vollständig
+- [x] 6.1 Faktencheck- und Ton-Urteil des Inhalts-Agenten zu Dialog-Texten, Reaktionen und Karte `plant-protein` (nie belehrend, niemand vorgeführt, kein Tierleid, Tom als Gast); prüfen: `docs/faktencheck.md` vollständig
 - [x] 6.2 `src/ui/README.md` (Ziel-IDs `dialogue:*`, `play.minigame` als Vereinigung mit `kind: 'dialogue'`) aktualisieren; prüfen: README nennt alle neuen Ziel-IDs
 - [ ] 6.3 PR-Beschreibung (Orchestrator): neue Texte, Karte, Dialog mit Urteil des Inhalts-Agenten, Annahmen 1–9, Hinweis, dass „Kommt bald!“ jetzt Station 5 zeigt
 - [ ] 6.4 Abschluss: `bash .claude/skills/vq/scripts/check.sh` grün, `--e2e=all` einmal; `npx -y @fission-ai/openspec@2.2.0 validate minigame-dialogue --strict` besteht
