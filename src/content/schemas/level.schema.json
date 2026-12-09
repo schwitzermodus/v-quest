@@ -17,7 +17,8 @@
     },
     "reaction": { "$ref": "#/$defs/reaction" },
     "hiddenObject": { "$ref": "#/$defs/hiddenObject" },
-    "puzzle": { "$ref": "#/$defs/puzzle" }
+    "puzzle": { "$ref": "#/$defs/puzzle" },
+    "dialogueId": { "$ref": "#/$defs/id" }
   },
   "if": {
     "properties": { "mechanic": { "const": "quiz" } },
@@ -56,6 +57,14 @@
       },
       "then": { "properties": { "puzzle": true }, "required": ["puzzle"] },
       "else": { "properties": { "puzzle": false } }
+    },
+    {
+      "if": {
+        "properties": { "mechanic": { "const": "dialogue" } },
+        "required": ["mechanic"]
+      },
+      "then": { "properties": { "dialogueId": true }, "required": ["dialogueId"] },
+      "else": { "properties": { "dialogueId": false } }
     }
   ],
   "$defs": {

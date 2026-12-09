@@ -3,5 +3,6 @@
   "titleKey": "levels.jonas-04.title",
   "mechanic": "dialogue",
   "area": "social",
-  "affectedLifeValues": ["relationships", "serenity"]
+  "affectedLifeValues": ["relationships", "serenity"],
+  "dialogueId": "jonas-04-sunday-lunch"
 }

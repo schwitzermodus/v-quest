@@ -274,6 +274,7 @@ export function validateContent(
     new Set(files.filter((entry) => entry.dir === dir).map((entry) => idFromFileName(entry.file)));
   const levelIds = idsOf('levels');
   const cardIds = idsOf('cards');
+  const dialogueIds = idsOf('dialogues');
 
   // Stufe 2
   const stageOwners = new Map<number, string>();
@@ -288,7 +289,9 @@ export function validateContent(
       checkReaction(file, data, errors);
       checkHiddenObject(file, data, errors);
       checkPuzzle(file, data, errors);
+      checkDialogueRef(file, data, dialogueIds, errors);
     }
+    if (dir === 'dialogues') checkDialogue(file, data, locale, errors);
     if (dir === 'cards') checkCardLength(file, data, locale, errors);
 
     walk(data, ({ key, value, path }) => {
@@ -579,6 +582,87 @@ function checkPuzzle(file: string, data: JsonObject, errors: ContentError[]): vo
       message: `Die billigsten passenden Zutaten kosten zusammen ${cheapestSum} €, das Grundgeld ist nur ${block.baseMoney} €`,
     });
   }
+}
+
+/** Dialog-Verweis am Level (Spec `content-validation`); Pflicht bzw. Verbot prüft das Schema. */
+function checkDialogueRef(file: string, data: JsonObject, dialogueIds: ReadonlySet<string>, errors: ContentError[]): void {
+  if (typeof data.dialogueId !== 'string' || dialogueIds.has(data.dialogueId)) return;
+  errors.push({ file, pointer: '/dialogueId', message: `Dialog „${data.dialogueId}“ gibt es nicht im Ordner dialogues` });
+}
+
+/** Grenzen der Dialoge (design.md, Entscheidung 5); Stimmung in Spielpunkten, Texte in Zeichen. */
+export const DIALOGUE_LIMITS = Object.freeze({
+  maxMoodChange: 30,
+  maxPromptLength: 90,
+  maxAnswerLength: 60,
+  maxReactionLength: 80,
+  /** Höchster Abstand jeder Antwort einer Runde zur längsten, als Anteil von deren Länge. */
+  maxAnswerLengthGap: 0.3,
+});
+
+/**
+ * Dialoge (Spec `content-validation`): je Runde genau eine beste Antwort mit `moodChange` > 0, mindestens
+ * eine negative, Beträge ≤ 30, Karten nur an negativen Antworten, Reaktion je Antwort, Längen von Spruch,
+ * Antworten und Reaktionen und ähnlich lange Antworten. Vorhandene Karten und Schlüssel prüft die
+ * generische Prüfung.
+ */
+function checkDialogue(file: string, data: JsonObject, locale: unknown, errors: ContentError[]): void {
+  const rounds = (Array.isArray(data.rounds) ? data.rounds : []).filter(isObject);
+  const textOf = (key: unknown): string | undefined => {
+    if (typeof key !== 'string') return undefined;
+    const text = resolveLocaleKey(locale, key);
+    return typeof text === 'string' ? text : undefined;
+  };
+  const checkLength = (key: unknown, pointer: string, max: number, label: string): void => {
+    const text = textOf(key);
+    if (text !== undefined && text.length > max) {
+      errors.push({ file, pointer, message: `${label} „${String(key)}“ hat ${text.length} Zeichen, erlaubt sind höchstens ${max}` });
+    }
+  };
+
+  rounds.forEach((round, roundIndex) => {
+    const at = `/rounds/${roundIndex}`;
+    const label = `Runde ${roundIndex + 1}`;
+    const answers = (Array.isArray(round.answers) ? round.answers : []).filter(isObject);
+    const moods = answers.map((answer) => Number(answer.moodChange));
+    const best = Math.max(...moods);
+    if (moods.filter((mood) => mood === best).length !== 1 || !(best > 0)) {
+      errors.push({ file, pointer: `${at}/answers`, message: `${label}: genau eine Antwort braucht den höchsten moodChange, und er muss größer als 0 sein` });
+    }
+    if (!moods.some((mood) => mood < 0)) {
+      errors.push({ file, pointer: `${at}/answers`, message: `${label}: mindestens eine Antwort braucht einen negativen moodChange` });
+    }
+    checkLength(round.promptKey, `${at}/promptKey`, DIALOGUE_LIMITS.maxPromptLength, 'Spruch');
+
+    answers.forEach((answer, answerIndex) => {
+      const pointer = `${at}/answers/${answerIndex}`;
+      const mood = Number(answer.moodChange);
+      if (Math.abs(mood) > DIALOGUE_LIMITS.maxMoodChange) {
+        errors.push({ file, pointer: `${pointer}/moodChange`, message: `${label}, Antwort ${answerIndex + 1}: moodChange ${mood} ist mehr als ±${DIALOGUE_LIMITS.maxMoodChange}` });
+      }
+      if (answer.cardId !== undefined && !(mood < 0)) {
+        errors.push({ file, pointer: `${pointer}/cardId`, message: `${label}, Antwort ${answerIndex + 1}: Karte nur an Antworten mit negativem moodChange` });
+      }
+      if (answer.reactionKey === undefined) {
+        errors.push({ file, pointer: `${pointer}/reactionKey`, message: `${label}, Antwort ${answerIndex + 1} („${String(answer.textKey)}“): Reaktion fehlt` });
+      }
+      checkLength(answer.textKey, `${pointer}/textKey`, DIALOGUE_LIMITS.maxAnswerLength, 'Antwort');
+      checkLength(answer.reactionKey, `${pointer}/reactionKey`, DIALOGUE_LIMITS.maxReactionLength, 'Reaktion');
+    });
+
+    const lengths = answers.map((answer) => textOf(answer.textKey)?.length);
+    if (lengths.every((length): length is number => length !== undefined) && lengths.length > 0) {
+      const longest = Math.max(...lengths);
+      const shortest = Math.min(...lengths);
+      if (longest - shortest > longest * DIALOGUE_LIMITS.maxAnswerLengthGap) {
+        errors.push({
+          file,
+          pointer: `${at}/answers`,
+          message: `${label}: Antworten sind ${shortest} bis ${longest} Zeichen lang, sie dürfen höchstens 30 % kürzer als die längste sein`,
+        });
+      }
+    }
+  });
 }
 
 const MAX_CARD_WORDS = 40;

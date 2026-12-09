@@ -302,7 +302,7 @@ describe('Querverweise', () => {
   it('Unbekannte Wissenskarte im Dialog: Fehler mit Datei des Dialogs und Karten-ID', () => {
     const files = copy();
     const round = obj(arr(dataOf(files, 'beispieldialog').rounds)[0]);
-    obj(arr(round.answers)[0]).cardId = 'gibt-es-nicht';
+    obj(arr(round.answers)[2]).cardId = 'gibt-es-nicht';
     const errors = validate(files);
     expect(errors).toHaveLength(1);
     expectErrorsIn(errors, 'beispieldialog');
@@ -940,5 +940,160 @@ describe('Aufbau von Puzzle-Leveln', () => {
     const files = copy();
     blockOf(files).label = 'Freitext';
     expectErrorsIn(validate(files), 'test-05');
+  });
+});
+
+describe('Dialog-Verweis an Dialog-Leveln', () => {
+  it('Dialog-Level ohne Verweis: Fehler mit Datei und fehlendem Feld', () => {
+    const files = copy();
+    delete dataOf(files, 'test-01').dialogueId;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-01');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/dialogueId' }));
+    expect(errors.find((error) => error.pointer === '/dialogueId')?.message).toContain('dialogueId');
+  });
+
+  it('Verweis im falschen Level: Puzzle-Level mit dialogueId ist ein Fehler', () => {
+    const files = copy();
+    dataOf(files, 'test-05').dialogueId = 'beispieldialog';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-05');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/dialogueId' }));
+  });
+
+  it('Dialog fehlt: Fehler mit Datei des Levels und Dialog-ID', () => {
+    const files = copy();
+    dataOf(files, 'test-01').dialogueId = 'gibt-es-nicht';
+    const errors = validate(files);
+    expect(errors).toHaveLength(1);
+    expectErrorsIn(errors, 'test-01');
+    expect(errors[0]?.pointer).toBe('/dialogueId');
+    expect(errors[0]?.message).toContain('gibt-es-nicht');
+  });
+
+  it('Dateiname eines Dialogs muss seiner ID entsprechen', () => {
+    const files = copy();
+    dataOf(files, 'beispieldialog').id = 'anderer-dialog';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'beispieldialog');
+    expect(errors[0]?.pointer).toBe('/id');
+  });
+});
+
+describe('Stimmige Dialoge und ihre Texte', () => {
+  function answersOf(files: MutableFile[]): Json[] {
+    return arr(obj(arr(dataOf(files, 'beispieldialog').rounds)[0]).answers).map(obj);
+  }
+  function messageAt(errors: readonly ContentError[], pointer: string): string {
+    return errors.find((error) => error.pointer === pointer)?.message ?? '';
+  }
+  function localeWith(key: string, text: string): Json {
+    const locale = copyLocale();
+    obj(obj(obj(locale.dialogues).beispieldialog).round1)[key] = text;
+    return locale;
+  }
+
+  it('Gültiger Dialog: kein Fehler für diesen Dialog', () => {
+    expect(validate(copy())).toEqual([]);
+  });
+
+  it('Zwei beste Antworten: Fehler mit Datei und Runde', () => {
+    const files = copy();
+    const second = answersOf(files)[1];
+    if (second) second.moodChange = 20;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'beispieldialog');
+    expect(messageAt(errors, '/rounds/0/answers')).toContain('Runde 1');
+  });
+
+  it('Beste Antwort mit 0 ist ein Fehler', () => {
+    const files = copy();
+    const first = answersOf(files)[0];
+    if (first) first.moodChange = 0;
+    const second = answersOf(files)[1];
+    if (second) second.moodChange = -5;
+    expectErrorsIn(validate(files), 'beispieldialog');
+  });
+
+  it('Keine negative Antwort: Fehler mit Datei und Runde', () => {
+    const files = copy();
+    const third = answersOf(files)[2];
+    if (third) {
+      third.moodChange = 5;
+      delete third.cardId;
+    }
+    const errors = validate(files);
+    expectErrorsIn(errors, 'beispieldialog');
+    expect(messageAt(errors, '/rounds/0/answers')).toContain('negativ');
+  });
+
+  it('Betrag über 30 ist ein Fehler', () => {
+    const files = copy();
+    const third = answersOf(files)[2];
+    if (third) third.moodChange = -31;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'beispieldialog');
+    expect(messageAt(errors, '/rounds/0/answers/2/moodChange')).toContain('-31');
+  });
+
+  it('Karte an freundlicher Antwort: Fehler mit Datei und Antwort', () => {
+    const files = copy();
+    const first = answersOf(files)[0];
+    if (first) first.cardId = 'beispielkarte';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'beispieldialog');
+    expect(messageAt(errors, '/rounds/0/answers/0/cardId')).toContain('Antwort 1');
+  });
+
+  it('Karte an ausweichender Antwort ist ein Fehler', () => {
+    const files = copy();
+    const second = answersOf(files)[1];
+    if (second) second.cardId = 'beispielkarte';
+    expect(messageAt(validate(files), '/rounds/0/answers/1/cardId')).toContain('negativ');
+  });
+
+  it('Reaktion fehlt: ohne reactionKey Fehler mit Datei und Schlüssel der Antwort', () => {
+    const files = copy();
+    const second = answersOf(files)[1];
+    if (second) delete second.reactionKey;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'beispieldialog');
+    expect(messageAt(errors, '/rounds/0/answers/1/reactionKey')).toContain('dialogues.beispieldialog.round1.answer2');
+  });
+
+  it('Reaktion fehlt: Schlüssel ohne Text ist ein Fehler mit Datei und Schlüssel', () => {
+    const errors = validate(copy(), localeWith('reaction2', ''));
+    expectErrorsIn(errors, 'beispieldialog');
+    expect(messageAt(errors, '/rounds/0/answers/1/reactionKey')).toContain('dialogues.beispieldialog.round1.reaction2');
+  });
+
+  it('Antwort zu lang: 61 Zeichen sind ein Fehler mit Datei und Schlüssel, 60 nicht', () => {
+    const errors = validate(copy(), localeWith('answer1', 'x'.repeat(61)));
+    expectErrorsIn(errors, 'beispieldialog');
+    expect(messageAt(errors, '/rounds/0/answers/0/textKey')).toContain('dialogues.beispieldialog.round1.answer1');
+    const base = copyLocale();
+    const round = obj(obj(obj(base.dialogues).beispieldialog).round1);
+    round.answer1 = 'x'.repeat(60);
+    round.answer2 = 'y'.repeat(50);
+    round.answer3 = 'z'.repeat(45);
+    expect(validate(copy(), base)).toEqual([]);
+  });
+
+  it('Spruch über 90 und Reaktion über 80 Zeichen sind Fehler', () => {
+    expect(messageAt(validate(copy(), localeWith('prompt', 'x'.repeat(91))), '/rounds/0/promptKey')).toContain('91');
+    expect(messageAt(validate(copy(), localeWith('reaction1', 'x'.repeat(81))), '/rounds/0/answers/0/reactionKey')).toContain('81');
+  });
+
+  it('Antworten unterschiedlich lang: mehr als 30 % kürzer als die längste ist ein Fehler', () => {
+    const locale = copyLocale();
+    const round = obj(obj(obj(locale.dialogues).beispieldialog).round1);
+    round.answer1 = 'x'.repeat(50);
+    round.answer2 = 'y'.repeat(35);
+    round.answer3 = 'z'.repeat(40);
+    expect(validate(copy(), locale)).toEqual([]);
+    round.answer2 = 'y'.repeat(34);
+    const errors = validate(copy(), locale);
+    expectErrorsIn(errors, 'beispieldialog');
+    expect(messageAt(errors, '/rounds/0/answers')).toContain('30 %');
   });
 });

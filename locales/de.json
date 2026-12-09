@@ -225,6 +225,75 @@
     "almond-drink": "Mandeldrink",
     "buttermilk": "Buttermilch"
   },
+  "dialogue": {
+    "intro": "Am Familientisch kommen Fragen und Sprüche. Antworte freundlich und gelassen, dann steigt die Stimmung. {{rounds}} Runden, je {{time}} Bedenkzeit.",
+    "start": "Los geht’s!",
+    "round": "Runde {{index}} von {{count}}",
+    "time": "Zeit {{time}}",
+    "mood": "Stimmung {{mood}}",
+    "pause": "Pause",
+    "pausedTitle": "Kurze Pause",
+    "pausedText": "Der Tisch wartet, das Essen bleibt warm.",
+    "resume": "Weiter geht’s",
+    "next": "Weiter",
+    "silence": "Stille am Tisch. Irgendwo klappert eine Gabel.",
+    "end": "Der Nachtisch kommt!"
+  },
+  "dialogues": {
+    "jonas-04-sunday-lunch": {
+      "speakers": {
+        "mother": "Mias Mutter",
+        "uncle": "Mias Onkel",
+        "father": "Mias Vater",
+        "aunt": "Mias Tante"
+      },
+      "mother": {
+        "prompt": "Schön, dass du da bist, Jonas! Ich wusste gar nicht, was ich für dich kochen soll.",
+        "friendly": "Ich hab Linsensalat mitgebracht. Magst du mal probieren?",
+        "evasive": "Ach, ich esse einfach die Beilagen mit, das passt schon.",
+        "lecturing": "Eigentlich ist das ganz leicht, wenn man sich informiert.",
+        "friendlyReaction": "Mias Mutter strahlt und holt gleich eine Schüssel für den Salat.",
+        "evasiveReaction": "Mias Mutter nickt, schaut aber etwas ratlos auf die Platten.",
+        "lecturingReaction": "Mias Mutter lächelt tapfer und rückt die Servietten gerade."
+      },
+      "uncle": {
+        "prompt": "Und wo kriegst du jetzt dein Eiweiß her? Doch nicht aus Salat, oder?",
+        "friendly": "Aus Linsen, Tofu und Nüssen. Probierst du mal mein Chili?",
+        "evasive": "Hm, irgendwoher wird das schon kommen, denke ich mal.",
+        "lecturing": "Da solltest du dich echt mal besser informieren.",
+        "friendlyReaction": "Der Onkel lacht: „Chili? Da sag ich nicht Nein!“",
+        "evasiveReaction": "Der Onkel zieht die Augenbraue hoch und isst weiter.",
+        "lecturingReaction": "Kurze Stille. Der Onkel greift wortlos nach dem Brot."
+      },
+      "father": {
+        "prompt": "Ich hab den Grill schon an. Soll ich dir auch was drauflegen?",
+        "friendly": "Gern! Ich hab Gemüsespieße dabei, die passen perfekt.",
+        "evasive": "Nee, lass mal, ich bin eigentlich schon ganz satt.",
+        "lecturing": "Grillen ginge auch ohne Fleisch, wenn man nur wollte.",
+        "friendlyReaction": "Der Vater legt die Spieße auf und fachsimpelt über Marinaden.",
+        "evasiveReaction": "Der Vater zuckt mit den Schultern und dreht sich zum Grill.",
+        "lecturingReaction": "Der Vater brummt und konzentriert sich sehr auf die Grillzange."
+      },
+      "tom": {
+        "prompt": "Jonas, wie schmeckt eigentlich dein Linsensalat? Darf ich mal?",
+        "friendly": "Klar, nimm ruhig! Sag mir ehrlich, wie du ihn findest.",
+        "evasive": "Weiß nicht, ob der dir schmeckt. Ist halt Salat.",
+        "lecturing": "Probier ruhig. Dann merkst du, dass Fleisch unnötig ist.",
+        "friendlyReaction": "Tom kaut, nickt anerkennend und nimmt sich gleich Nachschlag.",
+        "evasiveReaction": "Tom probiert ein Löffelchen und sagt höflich: „Joa.“",
+        "lecturingReaction": "Tom stutzt, lacht verlegen und reicht die Schüssel weiter."
+      },
+      "aunt": {
+        "prompt": "Musst du jetzt nicht ganz viele Tabletten schlucken? Ist das gesund?",
+        "friendly": "Nur B12, das bespreche ich mit meiner Ärztin. Läuft gut!",
+        "evasive": "Ach, darüber hab ich mir noch gar keine Gedanken gemacht.",
+        "lecturing": "Das ist wissenschaftlich längst geklärt, glaub mir mal.",
+        "friendlyReaction": "Die Tante nickt erleichtert und reicht dir die Kartoffeln.",
+        "evasiveReaction": "Die Tante schaut besorgt und schiebt dir die Kartoffeln hin.",
+        "lecturingReaction": "Die Tante hebt die Hände: „Ich hab ja nur gefragt.“"
+      }
+    }
+  },
   "placeholder": {
     "notice": "Platzhalter: nur ein Test des Rahmens, kein echtes Spiel",
     "choose": "Wie soll der Test ausgehen?",
@@ -252,6 +321,10 @@
     "practice": "Praxistipps"
   },
   "cards": {
+    "plant-protein": {
+      "title": "Eiweiß aus Pflanzen",
+      "text": "Eiweiß steckt nicht nur in Fleisch: Hülsenfrüchte wie Linsen und Bohnen, Tofu, Getreide und Nüsse liefern es auch. Bunt kombiniert klappt das gut. Bei Fragen zu Nährstoffen hilft dir deine Ärztin oder dein Arzt weiter."
+    },
     "whey-is-milk": {
       "title": "Whey kommt aus der Molke",
       "text": "Whey, also Molkenprotein, ist tierisches Eiweiß. Es bleibt bei der Käseherstellung in der Molke zurück. Bei Proteinpulver lohnt sich deshalb ein kurzer Blick aufs Etikett."

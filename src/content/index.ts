@@ -1,7 +1,7 @@
 // Zugriff auf Figuren und Level im Spiel. Frei von Phaser und vom Validator.
 // Die Daten bündelt Vite zur Build-Zeit; jede Datei im Datenordner ist ohne Codeänderung dabei.
 // Die CI prüft jede Datei gegen ihr Schema (npm run content:check), daher genügt hier `as`.
-import type { CardData, CharacterData, LevelData } from './types';
+import type { CardData, CharacterData, DialogueData, LevelData } from './types';
 
 export {
   AREAS,
@@ -12,6 +12,9 @@ export {
   type CardData,
   type CardTopic,
   type CharacterData,
+  type DialogueAnswer,
+  type DialogueData,
+  type DialogueRound,
   type HiddenObjectIngredient,
   type HiddenObjectLevelData,
   type HiddenObjectList,
@@ -32,6 +35,7 @@ const characterModules = import.meta.glob<unknown>('./data/characters/*.json', {
 });
 const levelModules = import.meta.glob<unknown>('./data/levels/*.json', { eager: true, import: 'default' });
 const cardModules = import.meta.glob<unknown>('./data/cards/*.json', { eager: true, import: 'default' });
+const dialogueModules = import.meta.glob<unknown>('./data/dialogues/*.json', { eager: true, import: 'default' });
 
 function deepFreeze<T>(value: T): T {
   if (typeof value === 'object' && value !== null) {
@@ -53,6 +57,9 @@ const levels: readonly LevelData[] = Object.freeze(freezeAll<LevelData>(levelMod
 const levelsById: ReadonlyMap<string, LevelData> = new Map(levels.map((level) => [level.id, level]));
 const cards: readonly CardData[] = Object.freeze(freezeAll<CardData>(cardModules));
 const cardsById: ReadonlyMap<string, CardData> = new Map(cards.map((card) => [card.id, card]));
+const dialoguesById: ReadonlyMap<string, DialogueData> = new Map(
+  freezeAll<DialogueData>(dialogueModules).map((dialogue) => [dialogue.id, dialogue]),
+);
 const EMPTY: readonly string[] = Object.freeze([]);
 
 /** Alle Figuren, nach Stufe aufsteigend. */
@@ -87,4 +94,9 @@ export function getCards(): readonly CardData[] {
 /** Karte zur ID oder `undefined`, wenn es keinen Datensatz gibt. */
 export function getCard(id: string): CardData | undefined {
   return cardsById.get(id);
+}
+
+/** Dialog zur ID oder `undefined`, wenn es keinen Datensatz gibt. */
+export function getDialogue(id: string): DialogueData | undefined {
+  return dialoguesById.get(id);
 }

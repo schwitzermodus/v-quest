@@ -5,14 +5,15 @@ Gemeinsamer Minispiel-Rahmen (Start, Wissenskarten, Ergebnis) und die Mechaniken
 | Datei | Inhalt |
 | --- | --- |
 | `types.ts` | `MinigameInput` (Leveldaten, Lebenswerte, `seed`), `MinigameResult`, `MinigameHandle`, `MinigameModule` |
-| `host.ts` | `MinigameHost`: was der Rahmen einem Minispiel anbietet (`scene`, `ui`, `area`, `addLabel`, `addButton`, `publish`, `finish`) und die Hook-Typen: `MinigameHookState` = `ReactionHookState | HiddenObjectHookState | PuzzleHookState`, unterschieden über `kind` (`'reaction'`, `'hidden-object'` bzw. `'puzzle'`) |
-| `registry.ts` | `getMinigame(mechanic)`: registrierte Minispiele, in diesem Stand `reaction`, `hidden-object` und `puzzle` |
+| `host.ts` | `MinigameHost`: was der Rahmen einem Minispiel anbietet (`scene`, `ui`, `area`, `addLabel`, `addButton`, `publish`, `finish`) und die Hook-Typen: `MinigameHookState` = `ReactionHookState | HiddenObjectHookState | PuzzleHookState | DialogueHookState`, unterschieden über `kind` (`'reaction'`, `'hidden-object'`, `'puzzle'` bzw. `'dialogue'`) |
+| `registry.ts` | `getMinigame(mechanic)`: registrierte Minispiele, in diesem Stand `reaction`, `hidden-object`, `puzzle` und `dialogue` |
 | `result.ts` | `validateMinigameResult`, `toResultInput`: Ergebnis prüfen und in eine Spielkern-Eingabe wandeln |
 | `placeholder.ts` | Platzhalter-Minispiel zum Ausprobieren des Rahmens, nicht in der Registry |
 | `shared/` | Gemeinsame Bausteine aller Minispiele, siehe unten |
 | `reaction/` | Wocheneinkauf (Mechanik `reaction`, Station `jonas-01`), siehe unten |
 | `hiddenObject/` | Das Kleingedruckte (Mechanik `hidden-object`, Station `jonas-02`), siehe unten |
 | `puzzle/` | Kuchen ohne Ei (Mechanik `puzzle`, Station `jonas-03`), siehe unten |
+| `dialogue/` | Sonntagsessen bei Mias Eltern (Mechanik `dialogue`, Station `jonas-04`), siehe unten |
 
 ## Schnittstelle
 
@@ -117,6 +118,29 @@ Regeln (Zahlen aus `rules.ts` und `jonas-03.json`):
 - **Lebenswerte** (Schritt 5): Beziehungen +5 ohne Fehlgriff, −5 bei 3 Fehlgriffen; Budget +5 bei ≥ 3 € Rest, −5 bei 0 € Rest; Gelassenheit nie; Änderungen 0 fehlen.
 - **Karten**: nur aus Fehlgriffen mit `cardId`, in der Reihenfolge des ersten Fehlgriffs, jede höchstens einmal (Quark → `egg-substitutes`, Butterschmalz → `butter-substitutes`, Buttermilch → `milk-substitutes`).
 - `host.publish` meldet bei Start, jedem wirksamen Tipp, dem Ende der Sperre und dem Ende. `tiles` ist außerhalb von `picking` leer; `ready` ist `false`, solange die Felder gesperrt sind.
+
+## Sonntagsessen bei Mias Eltern (`dialogue/`)
+
+| Datei | Inhalt |
+| --- | --- |
+| `dialogue/rules.ts` | Phaser-freier Zustandsautomat `intro` → `asking` (Uhr läuft) ⇄ `paused` → `reacting` (wartet auf „Weiter“) → … → `done`: `createConfig`, `createRound`, `start`, `answer`, `tick`, `next`, `pause`, `resume`, `toResult`, dazu `startMoodOf`, `thinkMsOf`, `starsOf`, `lifeValueChangesOf`, `answerRect`. Aus `src/content` und `src/core` nur `import type` (Test in `dialogueRules.test.ts`) |
+| `dialogue/tableView.ts` | Stimmungszeile („Stimmung 45“ und Balken), Spruch-Karte mit Sprecher-Schild (Farbpunkt und Name) |
+| `dialogue/index.ts` | `dialogueMinigame`: lädt den Dialog über `getDialogue(level.dialogueId)`; Einführung, Kopfleiste (Runde, Zeit, Pause), Zeitstreifen, drei Felder, Reaktionszeile, „Weiter“, Pause-Tafel, Banner, Hook-Meldung |
+
+Regeln (Zahlen aus `rules.ts` und `jonas-04-sunday-lunch.json`):
+
+- **Startstimmung** `40 + ⌊Beziehungen / 10⌋` (0 → 40, 50 → 45, 100 → 50); jede Änderung wird auf 0–100 begrenzt.
+- **Bedenkzeit** je Runde `20 s + 1 s × ⌊Gelassenheit / 10⌋` (0 → 20 s, 50 → 25 s, 100 → 30 s), Uhr in simulierten Millisekunden, höchstens 100 ms je Bild. Sie läuft nur in `asking` und steht in Pause, Auto-Pause, Reaktion und Einführung.
+- **Runden** in Datenreihenfolge (Mutter, Onkel, Vater, Tom, Tante), je drei Felder 640 × 150 untereinander (Lücken 20, ab 410 unter der Oberkante der Spielfläche); die Reihenfolge der Antworten je Runde kommt aus dem Startwert (`shuffle`). Offene Felder sehen bis auf den Text gleich aus.
+- **Antwort**: Stimmung um `moodChange` (+20 / 0 / −15), Reaktion der Antwort, Felder gesperrt (gewählte Antwort mit grünem Rand, die anderen blass), „Weiter“ erscheint. Ein Doppeltipp zählt nicht.
+- **Stille**: Läuft die Zeit ab, sinkt die Stimmung um 10, Reaktion „Stille am Tisch …“, keine Karte, weiter mit „Weiter“. Kein Game Over; es gibt immer 5 Runden.
+- **Ende** nach „Weiter“ in Runde 5: Banner „Der Nachtisch kommt!“ 1 s, dann genau ein `host.finish`.
+- **Sterne** aus der Endstimmung: ab 90 → 3, ab 65 → 2, ab 40 → 1, sonst 0 (nur ausweichend bei Beziehungen 50 → 45 → 1 Stern).
+- **Lebenswerte** (Schritt 5): Beziehungen +5 bei 3 Sternen, −5 bei 0 Sternen; Gelassenheit +5 ohne Patzer, −5 ab 2 Patzern (Patzer = negative Antwort oder Stille); Budget nie; Änderungen 0 fehlen.
+- **Karten**: nur aus gewählten negativen Antworten mit `cardId`, in der Reihenfolge des Auftretens, jede höchstens einmal (Onkel → `plant-protein`, Tante → `b12-supplement`).
+- **Pause** nur in einer offenen Runde (Schaltfläche oder Auto-Pause); die Tafel verdeckt Spruch-Karte, Felder und Reaktion ganz, „Weiter geht’s“ setzt fort.
+- **IDs**: Runde `round-<n>`, Antwort `answer-<n>` nach dem Platz in den Daten (ab 1), unabhängig von der gemischten Reihenfolge.
+- `host.publish` meldet bei Start, jeder Antwort, Stille, „Weiter“, Pause und Ende, in einer offenen Runde zusätzlich alle 100 ms Spielzeit. `answers` ist nur in `asking` und `reacting` gefüllt.
 
 ## Regel: Minispiele verbuchen nie selbst
 

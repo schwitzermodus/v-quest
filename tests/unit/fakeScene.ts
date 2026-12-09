@@ -74,6 +74,12 @@ export class FakeObject {
   strokeRoundedRect(...args: unknown[]): this {
     return this.record('strokeRoundedRect', args);
   }
+  fillCircle(...args: unknown[]): this {
+    return this.record('fillCircle', args);
+  }
+  fillRect(...args: unknown[]): this {
+    return this.record('fillRect', args);
+  }
   beginPath(): this {
     return this.record('beginPath', []);
   }

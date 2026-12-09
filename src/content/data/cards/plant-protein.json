@@ -1,0 +1,11 @@
+{
+  "id": "plant-protein",
+  "topic": "nutrition",
+  "titleKey": "cards.plant-protein.title",
+  "textKey": "cards.plant-protein.text",
+  "source": {
+    "url": "https://ernaehrungs-umschau.de/download/neubewertung-der-dge-position-zu-veganer-ernaehrung/",
+    "title": "Neubewertung der DGE-Position zu veganer Ernährung",
+    "accessed": "2026-12-09"
+  }
+}

@@ -1,7 +1,9 @@
 // Zuordnung Mechanik → Minispiel. Höchstens ein Minispiel je Mechanik.
-// Ein neues Minispiel trägt sich hier ein. Registriert: Reaktion & Geschick (Wocheneinkauf) und
-// Such- & Wimmelbild (Das Kleingedruckte) und Puzzle & Kombinieren (Kuchen ohne Ei).
+// Ein neues Minispiel trägt sich hier ein. Registriert: Reaktion & Geschick (Wocheneinkauf),
+// Such- & Wimmelbild (Das Kleingedruckte), Puzzle & Kombinieren (Kuchen ohne Ei) und Dialog-Duell
+// (Sonntagsessen bei Mias Eltern).
 import type { Mechanic } from '../content';
+import { dialogueMinigame } from './dialogue';
 import { hiddenObjectMinigame } from './hiddenObject';
 import { puzzleMinigame } from './puzzle';
 import { reactionMinigame } from './reaction';
@@ -11,6 +13,7 @@ const MINIGAMES: Readonly<Partial<Record<Mechanic, MinigameModule>>> = Object.fr
   reaction: reactionMinigame,
   'hidden-object': hiddenObjectMinigame,
   puzzle: puzzleMinigame,
+  dialogue: dialogueMinigame,
 });
 
 /** Minispiel zur Mechanik oder `undefined`, wenn es noch keines gibt. */

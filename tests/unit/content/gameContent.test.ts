@@ -8,6 +8,7 @@ import {
   getCards,
   getCharacterData,
   getCharacters,
+  getDialogue,
   getLevel,
   getLevels,
   getPathStationIds,
@@ -432,5 +433,55 @@ describe('Daten von Kuchen ohne Ei', () => {
   it('Rückgaben sind eingefroren', () => {
     expect(Object.isFrozen(block)).toBe(true);
     expect(Object.isFrozen(block?.slots[0]?.options)).toBe(true);
+  });
+});
+
+describe('Daten von Sonntagsessen bei Mias Eltern', () => {
+  const level = getLevel('jonas-04');
+  const dialogue = getDialogue(level?.dialogueId ?? '');
+
+  it('Aufbau abfragen: Verweis auf jonas-04-sunday-lunch, 5 Runden mit je +20, 0 und −15', () => {
+    expect(level?.dialogueId).toBe('jonas-04-sunday-lunch');
+    expect(dialogue?.id).toBe('jonas-04-sunday-lunch');
+    expect(dialogue?.rounds).toHaveLength(5);
+    for (const round of dialogue?.rounds ?? []) {
+      expect(round.answers.map((answer) => answer.moodChange).sort((a, b) => a - b)).toEqual([-15, 0, 20]);
+      for (const answer of round.answers) expect(t(answer.reactionKey ?? '').trim()).not.toBe('');
+    }
+  });
+
+  it('Sprecher: Mias Mutter, Mias Onkel, Mias Vater, Tom und Mias Tante', () => {
+    expect(dialogue?.rounds.map((round) => t(round.speakerKey))).toEqual(['Mias Mutter', 'Mias Onkel', 'Mias Vater', 'Tom', 'Mias Tante']);
+  });
+
+  it('Karten an den Antworten: Runde 2 −15 → plant-protein, Runde 5 −15 → b12-supplement, sonst keine', () => {
+    const withCard = (dialogue?.rounds ?? []).flatMap((round, index) =>
+      round.answers.filter((answer) => answer.cardId !== undefined).map((answer) => [index + 1, answer.moodChange, answer.cardId]),
+    );
+    expect(withCard).toEqual([
+      [2, -15, 'plant-protein'],
+      [5, -15, 'b12-supplement'],
+    ]);
+    for (const [, , id] of withCard) expect(getCard(String(id))).toBeDefined();
+  });
+
+  it('Karte plant-protein: Nährstoffwissen, höchstens 40 Wörter, ärztlicher Rat, Quelle', () => {
+    const card = getCard('plant-protein');
+    expect(card?.topic).toBe('nutrition');
+    expect(t(card?.textKey ?? '').trim().split(/\s+/).length).toBeLessThanOrEqual(40);
+    expect(t(card?.textKey ?? '')).toMatch(/Ärztin|Arzt|ärztlich/);
+    expect(card?.source.url).toMatch(/^https:\/\//);
+  });
+
+  it('Ton: keine Begriffe zu Tierleid in Sprüchen, Antworten und Reaktionen', () => {
+    const forbidden = [/schlacht/i, /töten|tötung|getötet/i, /leid/i, /qual/i];
+    const keys = (dialogue?.rounds ?? []).flatMap((round) => [round.promptKey, ...round.answers.flatMap((answer) => [answer.textKey, answer.reactionKey ?? ''])]);
+    for (const key of keys) for (const pattern of forbidden) expect(t(key), key).not.toMatch(pattern);
+  });
+
+  it('Unbekannter Dialog ist nicht vorhanden; Rückgaben sind eingefroren', () => {
+    expect(getDialogue('gibt-es-nicht')).toBeUndefined();
+    expect(Object.isFrozen(dialogue)).toBe(true);
+    expect(Object.isFrozen(dialogue?.rounds[0]?.answers)).toBe(true);
   });
 });

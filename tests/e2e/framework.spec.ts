@@ -368,8 +368,8 @@ test.describe('Zurück und Verlauf im Spiel', () => {
 
 test.describe('Nicht ohne Vorschau', () => {
   test('nirgends ein Platzhalter-Zugang: Stufenwahl, Pfad, Overlay und Lexikon', async ({ page }) => {
-    // Station 1 bis 3 starten ohne Vorschau direkt ihr Spiel; ein Overlay zeigt erst Station 4
-    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1 } } });
+    // Station 1 bis 4 starten ohne Vorschau direkt ihr Spiel; ein Overlay zeigt erst Station 5
+    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1, 'jonas-04': 1 } } });
     const noPlaceholder = async (): Promise<void> => {
       const state = await hookState(page);
       expect(state.targets?.some((target) => target.id.startsWith('placeholder'))).toBe(false);
@@ -378,7 +378,7 @@ test.describe('Nicht ohne Vorschau', () => {
     await noPlaceholder();
     await openPath(page);
     await noPlaceholder();
-    await openOverlay(page, 'jonas-04');
+    await openOverlay(page, 'jonas-05');
     await noPlaceholder();
     await tapTarget(page, 'overlay:close');
     await page.waitForFunction(() => window.__VQUEST__?.overlay == null);
@@ -409,9 +409,9 @@ test.describe('Nicht ohne Vorschau', () => {
   });
 
   test('Normale Adresse: ein offene Station ohne Minispiel zeigt „Kommt bald!“', async ({ page }) => {
-    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1 } } });
+    await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1, 'jonas-04': 1 } } });
     await openPath(page);
-    await openOverlay(page, 'jonas-04');
+    await openOverlay(page, 'jonas-05');
     expect((await hookState(page)).texts).toContain('Kommt bald!');
   });
 });

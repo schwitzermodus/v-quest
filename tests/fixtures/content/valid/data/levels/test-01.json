@@ -3,5 +3,6 @@
   "titleKey": "levels.test-01.title",
   "mechanic": "dialogue",
   "area": "social",
-  "affectedLifeValues": ["relationships", "serenity"]
+  "affectedLifeValues": ["relationships", "serenity"],
+  "dialogueId": "beispieldialog"
 }
