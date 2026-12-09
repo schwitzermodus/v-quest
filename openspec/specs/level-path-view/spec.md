@@ -66,9 +66,9 @@ Der Pfad SHALL die erste offene Station ohne mindestens einen Stern als nächste
 ### Requirement: Offene Station antippen
 Das Antippen einer offenen Station SHALL ein Overlay „Kommt bald!“ öffnen, solange es für die Station kein spielbares Minispiel gibt. Das Overlay MUST Titel und Spielart der Station, ihre betroffenen Lebenswerte (falls vorhanden) und einen freundlichen Hinweis zeigen, dass das Spiel bald kommt. Dabei MUST nichts verbucht und nichts gespeichert werden.
 
-#### Scenario: Station 3 antippen
-- **WHEN** Jonas an Station 1 und Station 2 je 1 Stern hat und jemand ohne Vorschau-Modus auf die offene Station 3 tippt
-- **THEN** erscheint das Overlay mit „Kuchen ohne Ei“, der Spielart „Puzzle & Kombinieren“ und den Lebenswerten „Beziehungen“ und „Budget“
+#### Scenario: Station 4 antippen
+- **WHEN** Jonas an Station 1, Station 2 und Station 3 je 1 Stern hat und jemand ohne Vorschau-Modus auf die offene Station 4 tippt
+- **THEN** erscheint das Overlay mit „Sonntagsessen bei Mias Eltern“, der Spielart „Dialog-Duell“ und den Lebenswerten „Beziehungen“ und „Gelassenheit“
 - **AND** spricht der freundliche Hinweis von einem Minispiel
 
 #### Scenario: Station 1 antippen
@@ -78,6 +78,10 @@ Das Antippen einer offenen Station SHALL ein Overlay „Kommt bald!“ öffnen, 
 #### Scenario: Station 2 antippen
 - **WHEN** Jonas an Station 1 1 Stern hat und jemand ohne Vorschau-Modus auf die offene Station 2 tippt
 - **THEN** erscheint kein „Kommt bald!“-Overlay, sondern das Spiel „Das Kleingedruckte“ startet
+
+#### Scenario: Station 3 antippen
+- **WHEN** Jonas an Station 1 und Station 2 je 1 Stern hat und jemand ohne Vorschau-Modus auf die offene Station 3 tippt
+- **THEN** erscheint kein „Kommt bald!“-Overlay, sondern das Spiel „Kuchen ohne Ei“ startet
 
 #### Scenario: Quiz-Station antippen
 - **WHEN** Station 5 offen ist und jemand darauf tippt
@@ -146,8 +150,8 @@ Zurück und Vorwärts SHALL immer die Ansicht zeigen, zu der der Verlaufsschritt
 - **THEN** erscheint der Pfad von Jonas
 
 #### Scenario: Vorwärts zum Overlay
-- **WHEN** Jonas an Station 1 und Station 2 je 1 Stern hat und jemand das Overlay von Station 3 mit „Alles klar“ schließt und im Browser Vorwärts wählt
-- **THEN** erscheint das Overlay von Station 3 wieder über dem Pfad
+- **WHEN** Jonas an Station 1, Station 2 und Station 3 je 1 Stern hat und jemand das Overlay von Station 4 mit „Alles klar“ schließt und im Browser Vorwärts wählt
+- **THEN** erscheint das Overlay von Station 4 wieder über dem Pfad
 
 #### Scenario: Zurück nach Neuladen auf dem Pfad
 - **WHEN** jemand auf dem Pfad die Seite neu lädt und danach im Browser Zurück wählt
