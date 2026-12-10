@@ -238,7 +238,13 @@ export async function waitForPhase(page: Page, phase: 'playing' | 'card' | 'resu
   await page.waitForFunction(
     (name) => {
       const state = window.__VQUEST__;
-      return state?.scene === 'play' && state.play?.phase === name && state.nav?.pending === false && (state.targets?.length ?? 0) > 1;
+      return (
+        state?.scene === 'play' &&
+        state.play?.phase === name &&
+        state.nav?.pending === false &&
+        // Zurück und Ton-Schalter stehen immer da; gewartet wird auf ein Ziel der Phase (Schaltflächen sind kurz gesperrt)
+        (state.targets?.filter((t) => t.id !== 'back' && t.id !== 'audio:toggle').length ?? 0) > 0
+      );
     },
     phase,
     { timeout },
@@ -257,7 +263,7 @@ export async function playPlaceholder(page: Page, stars: 0 | 1 | 2 | 3, stationI
   await tapTarget(page, `placeholder:option:${stars}`);
   await page.waitForFunction(() => {
     const phase = window.__VQUEST__?.play?.phase;
-    return (phase === 'card' || phase === 'result') && (window.__VQUEST__?.targets?.length ?? 0) > 1;
+    return (phase === 'card' || phase === 'result') && (window.__VQUEST__?.targets?.filter((t) => t.id !== 'back' && t.id !== 'audio:toggle').length ?? 0) > 0;
   });
 }
 
