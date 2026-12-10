@@ -1,13 +1,14 @@
 // Zugriff auf Figuren und Level im Spiel. Frei von Phaser und vom Validator.
 // Die Daten bündelt Vite zur Build-Zeit; jede Datei im Datenordner ist ohne Codeänderung dabei.
 // Die CI prüft jede Datei gegen ihr Schema (npm run content:check), daher genügt hier `as`.
-import type { CardData, CharacterData, DialogueData, LevelData } from './types';
+import type { CardData, CharacterData, DialogueData, LevelData, QuizData } from './types';
 
 export {
   AREAS,
   CARD_TOPICS,
   MECHANICS,
   PRODUCT_SHAPES,
+  QUIZ_FORMATS,
   type Area,
   type CardData,
   type CardTopic,
@@ -24,6 +25,13 @@ export {
   type PuzzleLevelData,
   type PuzzleOption,
   type PuzzleSlot,
+  type QuizData,
+  type QuizFormat,
+  type QuizMatching,
+  type QuizMultipleChoice,
+  type QuizPair,
+  type QuizQuestion,
+  type QuizTrueFalse,
   type ReactionLevelData,
   type ReactionProduct,
   type SourceData,
@@ -36,6 +44,7 @@ const characterModules = import.meta.glob<unknown>('./data/characters/*.json', {
 const levelModules = import.meta.glob<unknown>('./data/levels/*.json', { eager: true, import: 'default' });
 const cardModules = import.meta.glob<unknown>('./data/cards/*.json', { eager: true, import: 'default' });
 const dialogueModules = import.meta.glob<unknown>('./data/dialogues/*.json', { eager: true, import: 'default' });
+const quizModules = import.meta.glob<unknown>('./data/quizzes/*.json', { eager: true, import: 'default' });
 
 function deepFreeze<T>(value: T): T {
   if (typeof value === 'object' && value !== null) {
@@ -60,6 +69,7 @@ const cardsById: ReadonlyMap<string, CardData> = new Map(cards.map((card) => [ca
 const dialoguesById: ReadonlyMap<string, DialogueData> = new Map(
   freezeAll<DialogueData>(dialogueModules).map((dialogue) => [dialogue.id, dialogue]),
 );
+const quizzesById: ReadonlyMap<string, QuizData> = new Map(freezeAll<QuizData>(quizModules).map((quiz) => [quiz.id, quiz]));
 const EMPTY: readonly string[] = Object.freeze([]);
 
 /** Alle Figuren, nach Stufe aufsteigend. */
@@ -99,4 +109,9 @@ export function getCard(id: string): CardData | undefined {
 /** Dialog zur ID oder `undefined`, wenn es keinen Datensatz gibt. */
 export function getDialogue(id: string): DialogueData | undefined {
   return dialoguesById.get(id);
+}
+
+/** Quiz zur ID oder `undefined`, wenn es keinen Datensatz gibt. */
+export function getQuiz(id: string): QuizData | undefined {
+  return quizzesById.get(id);
 }

@@ -7,12 +7,13 @@ import { getMinigame } from '../../src/minigames/registry';
 import { dialogueMinigame } from '../../src/minigames/dialogue';
 import { hiddenObjectMinigame } from '../../src/minigames/hiddenObject';
 import { puzzleMinigame } from '../../src/minigames/puzzle';
+import { quizMinigame } from '../../src/minigames/quiz';
 import { reactionMinigame } from '../../src/minigames/reaction';
 
 describe('Registry der Minispiele', () => {
-  it('Registrierte Mechaniken: Reaktion & Geschick → Wocheneinkauf, Such- & Wimmelbild → Das Kleingedruckte, Puzzle & Kombinieren → Kuchen ohne Ei, Dialog-Duell → Sonntagsessen', () => {
+  it('Registrierte Mechaniken: Reaktion & Geschick → Wocheneinkauf, Such- & Wimmelbild → Das Kleingedruckte, Puzzle & Kombinieren → Kuchen ohne Ei, Dialog-Duell → Sonntagsessen, Quiz → Die erste Woche', () => {
     const registered = MECHANICS.filter((mechanic) => getMinigame(mechanic) !== undefined);
-    expect(registered).toEqual(['reaction', 'hidden-object', 'puzzle', 'dialogue']);
+    expect(registered).toEqual(['reaction', 'hidden-object', 'puzzle', 'dialogue', 'quiz']);
     expect(getMinigame('reaction')).toBe(reactionMinigame);
     expect(getMinigame('reaction')?.mechanic).toBe('reaction');
     expect(getMinigame('hidden-object')).toBe(hiddenObjectMinigame);
@@ -21,20 +22,19 @@ describe('Registry der Minispiele', () => {
     expect(getMinigame('puzzle')?.mechanic).toBe('puzzle');
     expect(getMinigame('dialogue')).toBe(dialogueMinigame);
     expect(getMinigame('dialogue')?.mechanic).toBe('dialogue');
+    expect(getMinigame('quiz')).toBe(quizMinigame);
+    expect(getMinigame('quiz')?.mechanic).toBe('quiz');
   });
 
-  it.each(MECHANICS.filter((mechanic) => !['reaction', 'hidden-object', 'puzzle', 'dialogue'].includes(mechanic)))(
-    'liefert für %s kein Minispiel',
-    (mechanic) => {
-      expect(getMinigame(mechanic)).toBeUndefined();
-    },
-  );
+  it('es gibt keine bekannte Mechanik ohne Minispiel mehr', () => {
+    expect(MECHANICS.filter((mechanic) => getMinigame(mechanic) === undefined)).toEqual([]);
+  });
 
   it('liefert nie den Platzhalter', () => {
     for (const mechanic of MECHANICS) {
       const module = getMinigame(mechanic);
       if (module === undefined) continue;
-      expect([reactionMinigame, hiddenObjectMinigame, puzzleMinigame, dialogueMinigame]).toContain(module);
+      expect([reactionMinigame, hiddenObjectMinigame, puzzleMinigame, dialogueMinigame, quizMinigame]).toContain(module);
     }
   });
 

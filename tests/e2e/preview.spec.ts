@@ -14,6 +14,7 @@ import {
   waitForHiddenPhase,
   waitForDialogue,
   waitForPuzzle,
+  waitForQuiz,
   waitForReactionPhase,
   waitForScene,
   waitOverlayClosed,
@@ -49,16 +50,17 @@ async function openPreviewPath(page: Page): Promise<void> {
 }
 
 test('Normale Adresse: kein Vorschau-Abzeichen und keine Vorschau-Knöpfe', async ({ page }) => {
-  // Je 1 Stern an Station 1 bis 4, damit Station 5 offen ist (Station 1 bis 4 starten ohne Vorschau direkt ihr Spiel)
+  // Je 1 Stern an Station 1 bis 4, damit Station 5 offen ist (alle Stationen starten ohne Vorschau direkt ihr Spiel)
   await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1, 'jonas-04': 1 } } });
   let state = await hookState(page);
   expect(state.preview).toBe(false);
   expect(state.texts).not.toContain('Vorschau');
   await openPath(page);
   expect((await hookState(page)).texts).not.toContain('Vorschau');
-  await openOverlay(page, 'jonas-05');
-  state = await hookState(page);
-  expect(state.overlay?.previewButtons).toEqual([]);
+  await tapTarget(page, 'station:jonas-05');
+  await waitForScene(page, 'play');
+  state = await waitForQuiz(page, { phase: 'intro' });
+  expect(state.overlay ?? null).toBeNull();
   expect(state.targets?.some((t) => t.id.startsWith('preview:'))).toBe(false);
   expect(state.texts?.some((t) => t.startsWith('Vorschau'))).toBe(false);
 });
@@ -237,16 +239,18 @@ test.describe('Wocheneinkauf in der Vorschau', () => {
     await waitForScene(page, 'start');
   });
 
-  test('Ohne Vorschau: Station 5 ohne „Rahmen ausprobieren“, Station 1, 2 und 4 ohne Overlay', async ({ page }) => {
+  test('Ohne Vorschau: Station 5 startet das Quiz ohne Overlay und ohne „Rahmen ausprobieren“, Station 1, 2 und 4 ebenso', async ({ page }) => {
     await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1, 'jonas-04': 1 } } });
     await openPath(page);
-    await openOverlay(page, 'jonas-05');
-    let state = await hookState(page);
+    await tapTarget(page, 'station:jonas-05');
+    await waitForScene(page, 'play');
+    let state = await waitForQuiz(page, { phase: 'intro' });
+    expect(state.overlay ?? null).toBeNull();
     expect(state.targets?.some((t) => t.id === 'overlay:play' || t.id === 'placeholder:try')).toBe(false);
-    expect(state.texts).not.toContain('Spiel starten');
+    expect(state.texts).not.toContain('Bereit?');
     expect(state.texts).not.toContain('Rahmen ausprobieren');
-    await tapTarget(page, 'overlay:close');
-    await waitOverlayClosed(page);
+    await tapTarget(page, 'back');
+    await waitForScene(page, 'path');
     await tapTarget(page, 'station:jonas-01');
     await waitForScene(page, 'play');
     await waitForReactionPhase(page, 'intro');
@@ -343,5 +347,25 @@ test.describe('Sonntagsessen in der Vorschau', () => {
     state = await waitForDialogue(page, { phase: 'intro' });
     expect(state.texts).toEqual(expect.arrayContaining(['Vorschau', 'Sonntagsessen bei Mias Eltern', 'Los geht’s!']));
     expect(state.play).toMatchObject({ stationId: 'jonas-04', placeholder: false });
+  });
+});
+
+test.describe('Quiz-Station in der Vorschau', () => {
+  test('1 Stern an Station 1 bis 4 → Station 5 „Bereit?“ → „Spiel starten“ → Einführung des Quiz mit Abzeichen', async ({ page }) => {
+    test.setTimeout(60_000);
+    await openPreviewPath(page);
+    for (const id of ['jonas-01', 'jonas-02', 'jonas-03', 'jonas-04']) await bookPreview(page, id, 1);
+    await openOverlay(page, 'jonas-05');
+    let state = await hookState(page);
+    const overlay = (state.textInfo ?? []).filter((i) => i.container === 'overlay').map((i) => i.text);
+    expect(overlay).toEqual(expect.arrayContaining(['Bereit?', 'Die erste Woche', 'Spiel starten']));
+    expect(overlay.some((t) => t.includes('Quiz'))).toBe(true);
+    expect(state.texts).not.toContain('Kommt bald!');
+    expect((state.targets ?? []).map((t) => t.id)).toEqual(expect.arrayContaining(['overlay:play', 'placeholder:try', 'preview:0', 'preview:3']));
+    await tapTarget(page, 'overlay:play');
+    await waitForScene(page, 'play');
+    state = await waitForQuiz(page, { phase: 'intro' });
+    expect(state.texts).toEqual(expect.arrayContaining(['Vorschau', 'Die erste Woche', 'Los geht’s!']));
+    expect(state.play).toMatchObject({ stationId: 'jonas-05', placeholder: false });
   });
 });

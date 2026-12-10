@@ -120,6 +120,8 @@ export interface LevelData {
   readonly puzzle?: PuzzleLevelData;
   /** ID des Dialogs unter `data/dialogues/`; Pflicht bei Mechanik `dialogue`, sonst nie vorhanden. */
   readonly dialogueId?: string;
+  /** ID des Quiz unter `data/quizzes/`; Pflicht bei Mechanik `quiz`, sonst nie vorhanden. */
+  readonly quizId?: string;
 }
 
 /** Antwort einer Dialog-Runde mit Stimmungsänderung, Reaktion der Runde und optionaler Wissenskarte. */
@@ -143,6 +145,52 @@ export interface DialogueRound {
 export interface DialogueData {
   readonly id: string;
   readonly rounds: readonly DialogueRound[];
+}
+
+/** Formate einer Quizfrage; gleiche Wörter wie im Quiz-Schema. */
+export const QUIZ_FORMATS = ['multiple-choice', 'true-false', 'matching'] as const;
+export type QuizFormat = (typeof QUIZ_FORMATS)[number];
+
+/** Felder jeder Quizfrage. `cardId` verlangt die Inhaltsprüfung an jeder Frage einer Quiz-Station. */
+interface QuizQuestionBase {
+  readonly promptKey: string;
+  readonly cardId?: string;
+  readonly source: SourceData;
+}
+
+/** Multiple Choice: 2–4 Optionen, `correctIndex` zeigt auf die richtige (Platz in den Daten). */
+export interface QuizMultipleChoice extends QuizQuestionBase {
+  readonly format: 'multiple-choice';
+  readonly optionKeys: readonly string[];
+  readonly correctIndex: number;
+}
+
+/** Richtig/Falsch: `correct` ist die richtige Antwort auf die Aussage. */
+export interface QuizTrueFalse extends QuizQuestionBase {
+  readonly format: 'true-false';
+  readonly correct: boolean;
+}
+
+/** Paar einer Zuordnen-Frage. */
+export interface QuizPair {
+  readonly leftKey: string;
+  readonly rightKey: string;
+}
+
+/** Zuordnen: 2–4 Paare in der richtigen Zuordnung; die rechte Spalte mischt das Spiel. */
+export interface QuizMatching extends QuizQuestionBase {
+  readonly format: 'matching';
+  readonly pairs: readonly QuizPair[];
+}
+
+/** Quizfrage, unterschieden nach `format`. */
+export type QuizQuestion = QuizMultipleChoice | QuizTrueFalse | QuizMatching;
+
+/** Quiz-Datensatz (`quiz.schema.json`); fünf Fragen in fester Reihenfolge. */
+export interface QuizData {
+  readonly id: string;
+  readonly titleKey: string;
+  readonly questions: readonly QuizQuestion[];
 }
 
 /** Themen einer Wissenskarte; gleiche Wörter wie im Kartenschema. */

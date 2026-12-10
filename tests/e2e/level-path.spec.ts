@@ -7,6 +7,7 @@ import {
   hookState,
   openOverlay,
   openPath,
+  openPreviewPathWithStation5,
   PAGE_BEFORE,
   rapidTaps,
   SAVE_KEY,
@@ -19,6 +20,7 @@ import {
   waitForScene,
   waitForDialogue,
   waitForPuzzle,
+  waitForQuiz,
   waitOverlayClosed,
 } from './helpers';
 
@@ -338,28 +340,52 @@ test.describe('Stationen des Pfads', () => {
   });
 });
 
-/** Spielstand mit je 1 Stern an Station 1 bis 4: Station 5 (Quiz) ist offen und hat (noch) kein Minispiel. */
-async function goToPathWithStation5(page: Page, before = false): Promise<void> {
-  if (before) await page.goto(PAGE_BEFORE);
+/** Spielstand mit je 1 Stern an Station 1 bis 4: Station 5 (Quiz) ist offen und startet ohne Vorschau das Quiz. */
+async function goToPathWithStation5(page: Page): Promise<void> {
   await seedSave(page, jonas(ONE_EACH_TO_4));
   await openPath(page);
 }
 
-test.describe('„Kommt bald!“-Overlay', () => {
-  test('Quiz-Station antippen: Titel, Spielart Quiz, Quiz-Text, keine Lebenswerte, kein Minispiel', { tag: '@smoke' }, async ({ page }) => {
+test.describe('Station 5 startet das Quiz', () => {
+  test('Quiz-Station antippen: kein „Kommt bald!“, die Einführung der Quiz-Station erscheint', { tag: '@smoke' }, async ({ page }) => {
     await goToPathWithStation5(page);
+    await tapTarget(page, 'station:jonas-05');
+    await waitForScene(page, 'play');
+    await waitForQuiz(page, { phase: 'intro' });
+    const state = await hookState(page);
+    expect(state.overlay ?? null).toBeNull();
+    expect(state.texts).not.toContain('Kommt bald!');
+    expect(state.texts).toEqual(expect.arrayContaining([de.levels['jonas-05'].title, de.quiz.start]));
+    expect(state.targets?.some((t) => t.id === 'placeholder:try')).toBe(false);
+    expect(state.play).toMatchObject({ phase: 'playing', stationId: 'jonas-05', placeholder: false });
+  });
+
+  test('Wert 0 ist kein Game Over: Station 5 startet das Quiz', async ({ page }) => {
+    await seedSave(page, jonas(ONE_EACH_TO_4, { relationships: 50, budget: 50, serenity: 0 }));
+    await openPath(page);
+    const serenity = (await hookState(page)).lifeValues?.find((v) => v.key === 'serenity');
+    expect(serenity).toEqual({ key: 'serenity', value: 0, fill: 0 });
+    await tapTarget(page, 'station:jonas-05');
+    await waitForScene(page, 'play');
+    await waitForQuiz(page, { phase: 'intro' });
+  });
+});
+
+// Kein echtes Level zeigt mehr „Kommt bald!“ (Ansicht mit Testlevel: tests/unit/comingSoonOverlay.test.ts).
+// Verhalten des Overlays über dem Pfad prüft die Vorschau mit „Bereit?“ an Station 5 (design.md, Entscheidung 7).
+test.describe('Overlay von Station 5 in der Vorschau („Bereit?“)', () => {
+  test('Bereit?: Titel, Spielart Quiz, keine Lebenswerte, „Spiel starten“', async ({ page }) => {
+    await openPreviewPathWithStation5(page);
     await openOverlay(page, 'jonas-05');
     const overlay = ((await hookState(page)).textInfo ?? []).filter((i) => i.container === 'overlay').map((i) => i.text);
-    expect(overlay).toEqual(expect.arrayContaining(['Kommt bald!', 'Die erste Woche', de.comingSoon.textQuiz]));
+    expect(overlay).toEqual(expect.arrayContaining([de.overlay.playTitle, 'Die erste Woche', de.overlay.play]));
     expect(overlay.some((t) => t.includes(de.mechanics.quiz))).toBe(true);
-    expect(overlay.some((t) => t.includes('Quiz'))).toBe(true);
-    expect(overlay.some((t) => t.includes('Minispiel'))).toBe(false);
     expect(overlay.some((t) => t.includes('Hier geht’s um'))).toBe(false);
+    expect(overlay).not.toContain('Kommt bald!');
   });
 
   test('Nichts wird verbucht', async ({ page }) => {
-    await seedSave(page, jonas({ 'jonas-01': 2, 'jonas-02': 1, 'jonas-03': 1, 'jonas-04': 2 }, { relationships: 60, budget: 40, serenity: 55 }));
-    await openPath(page);
+    await openPreviewPathWithStation5(page);
     const before = await hookState(page);
     const rawBefore = await page.evaluate((key) => window.localStorage.getItem(key), SAVE_KEY);
     await openOverlay(page, 'jonas-05');
@@ -373,7 +399,7 @@ test.describe('„Kommt bald!“-Overlay', () => {
   });
 
   test('Alles klar: schließt, danach öffnet Station 5 das Overlay erneut', async ({ page }) => {
-    await goToPathWithStation5(page);
+    await openPreviewPathWithStation5(page);
     await openOverlay(page, 'jonas-05');
     await tapTarget(page, 'overlay:close');
     await waitOverlayClosed(page);
@@ -381,7 +407,7 @@ test.describe('„Kommt bald!“-Overlay', () => {
   });
 
   test('Alles klar doppelt antippen: Pfad bleibt, danach führt Zurück zur Stufenwahl', async ({ page }) => {
-    await goToPathWithStation5(page);
+    await openPreviewPathWithStation5(page);
     await openOverlay(page, 'jonas-05');
     const close = (await hookState(page)).targets?.find((t) => t.id === 'overlay:close');
     if (close === undefined) throw new Error('Alles klar fehlt');
@@ -397,12 +423,12 @@ test.describe('„Kommt bald!“-Overlay', () => {
   });
 
   test('Daneben tippen: schließt ohne neues Overlay oder Hinweis; der Hintergrund hüpft nicht', async ({ page }) => {
-    await goToPathWithStation5(page);
+    await openPreviewPathWithStation5(page);
     await openOverlay(page, 'jonas-05');
     const state = await hookState(page);
     const card = state.containers?.overlay;
     if (card === undefined) throw new Error('Overlay-Karte fehlt');
-    // Mitte des freien Hintergrunds oberhalb der Karte (unterhalb eines Vorschau-Streifens)
+    // Mitte des freien Hintergrunds oberhalb der Karte (unterhalb des Vorschau-Streifens)
     const top = state.preview === true ? 48 : 0;
     await tapTarget(page, 'overlay:backdrop', { dy: (top + card.y) / 2 - 640 });
     await waitOverlayClosed(page);
@@ -414,7 +440,7 @@ test.describe('„Kommt bald!“-Overlay', () => {
   });
 
   test('Zurück des Browsers schließt das Overlay, der Pfad bleibt', async ({ page }) => {
-    await goToPathWithStation5(page);
+    await openPreviewPathWithStation5(page);
     await openOverlay(page, 'jonas-05');
     await page.goBack();
     await waitOverlayClosed(page);
@@ -422,7 +448,7 @@ test.describe('„Kommt bald!“-Overlay', () => {
   });
 
   test('Vorwärts zum Overlay', async ({ page }) => {
-    await goToPathWithStation5(page);
+    await openPreviewPathWithStation5(page);
     await openOverlay(page, 'jonas-05');
     await tapTarget(page, 'overlay:close');
     await waitOverlayClosed(page);
@@ -432,7 +458,7 @@ test.describe('„Kommt bald!“-Overlay', () => {
   });
 
   test('Neuladen bei offenem Overlay: Stufenwahl; das erste Zurück verlässt das Spiel', async ({ page }) => {
-    await goToPathWithStation5(page, true);
+    await openPreviewPathWithStation5(page, { before: true });
     await openOverlay(page, 'jonas-05');
     await page.reload();
     await waitForScene(page, 'start');
@@ -441,25 +467,10 @@ test.describe('„Kommt bald!“-Overlay', () => {
     await expect(page).toHaveURL(/^data:/);
   });
 
-  test('Wert 0 ist kein Game Over: Station 5 öffnet das Overlay', async ({ page }) => {
-    await seedSave(page, jonas(ONE_EACH_TO_4, { relationships: 50, budget: 50, serenity: 0 }));
-    await openPath(page);
-    const serenity = (await hookState(page)).lifeValues?.find((v) => v.key === 'serenity');
-    expect(serenity).toEqual({ key: 'serenity', value: 0, fill: 0 });
+  test('Layout des Overlays von Station 5', async ({ page }) => {
+    await openPreviewPathWithStation5(page);
     await openOverlay(page, 'jonas-05');
-  });
-
-  test('Layout des Overlays jeder offenen Station ohne Minispiel', async ({ page }) => {
-    test.setTimeout(90_000);
-    await seedSave(page, jonas(ONE_EACH_TO_4));
-    await openPath(page);
-    // Station 1 bis 4 haben ein Minispiel und starten ohne Overlay
-    for (const id of JONAS.slice(4)) {
-      await openOverlay(page, id);
-      await expectLayoutOk(page);
-      await tapTarget(page, 'overlay:close');
-      await waitOverlayClosed(page);
-    }
+    await expectLayoutOk(page);
   });
 });
 

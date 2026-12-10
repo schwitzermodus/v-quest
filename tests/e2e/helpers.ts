@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { DialogueHookState, HiddenObjectHookState, PuzzleHookState, ReactionHookState } from '../../src/minigames/host';
+import type { QuizData } from '../../src/content';
+import quizJson from '../../src/content/data/quizzes/jonas-05-first-week.json' with { type: 'json' };
+import type { DialogueHookState, HiddenObjectHookState, PuzzleHookState, QuizHookState, ReactionHookState } from '../../src/minigames/host';
 import type { HookRect, VQuestTestState } from '../../src/testHook';
 
 export const SAVE_KEY = 'vquest.save';
@@ -841,4 +843,150 @@ export async function tapDialogueNext(page: Page): Promise<VQuestTestState> {
   await tapTarget(page, 'dialogue:next');
   if (before.roundNumber >= before.roundCount) return waitForDialogue(page, { phase: 'done' });
   return waitForDialogue(page, { phase: 'asking', roundNumber: before.roundNumber + 1 });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Quiz-Station „Die erste Woche“
+// ---------------------------------------------------------------------------------------------
+
+/** Quiz-Datensatz von Station 5; daraus bestimmen die Tests die richtigen Schlüssel (design.md, Entscheidung 6). */
+export const QUIZ = quizJson as QuizData;
+
+/**
+ * Vorschau mit offener Station 5: Station 1 bis 4 per 1-Stern-Knopf freischalten, danach Pfad
+ * (ohne offenes Overlay). Mit `before` liegt eine fremde Seite davor im Verlauf.
+ */
+export async function openPreviewPathWithStation5(page: Page, options: { readonly before?: boolean; readonly seed?: number } = {}): Promise<void> {
+  if (options.before === true) await page.goto(PAGE_BEFORE);
+  await page.goto(options.seed === undefined ? './?vorschau' : `./?vorschau&seed=${options.seed}`);
+  await openPath(page);
+  for (const id of ['jonas-01', 'jonas-02', 'jonas-03', 'jonas-04']) {
+    await openOverlay(page, id);
+    await tapTarget(page, 'preview:1');
+    await waitOverlayClosed(page);
+  }
+}
+
+export function quizOf(state: VQuestTestState): QuizHookState | undefined {
+  const game = state.play?.minigame;
+  return game?.kind === 'quiz' ? game : undefined;
+}
+
+export async function quizState(page: Page): Promise<QuizHookState> {
+  const game = quizOf(await hookState(page));
+  if (game === undefined) throw new Error('Keine Quiz-Station im Hook');
+  return game;
+}
+
+/** Bedingungen für einen Schnappschuss der Quiz-Station (alle optional). */
+export interface QuizWait {
+  readonly phase?: QuizHookState['phase'];
+  readonly questionNumber?: number;
+  readonly paused?: boolean;
+  /** Anzahl gebildeter Paare (Zuordnen). */
+  readonly pairs?: number;
+}
+
+/** Wartet atomar auf einen passenden Schnappschuss samt bedienbarer Schaltfläche der Phase. */
+export async function waitForQuiz(page: Page, wait: QuizWait, timeout = 10_000): Promise<VQuestTestState> {
+  const handle = await page.waitForFunction(
+    (w) => {
+      const state = window.__VQUEST__;
+      const game = state?.play?.minigame;
+      if (state?.scene !== 'play' || state.play?.phase !== 'playing' || game?.kind !== 'quiz') return false;
+      if (state.nav?.pending !== false) return false;
+      if (w.phase !== undefined && game.phase !== w.phase) return false;
+      if (w.questionNumber !== undefined && game.questionNumber !== w.questionNumber) return false;
+      if (w.paused !== undefined && game.paused !== w.paused) return false;
+      if (w.pairs !== undefined && game.fields.filter((f) => f.pairedWith !== null).length !== w.pairs) return false;
+      const targets = state.targets ?? [];
+      const has = (id: string): boolean => targets.some((t) => t.id === id);
+      if (game.phase === 'intro' && !has('quiz:start')) return false;
+      if (game.phase === 'asking' && !game.paused && !(has('quiz:pause') && game.fields.length > 0 && game.fields.every((f) => has(f.id)))) return false;
+      if (game.phase === 'feedback' && !has('quiz:next')) return false;
+      if (game.paused && !has('quiz:resume')) return false;
+      return JSON.stringify(state);
+    },
+    wait,
+    { timeout, polling: 50 },
+  );
+  return JSON.parse((await handle.jsonValue()) as string) as VQuestTestState;
+}
+
+/**
+ * Startet die Quiz-Station. Ohne Vorschau mit gespeichertem Spielstand (Station 1 bis 4: je 1 Stern)
+ * → Pfad → Station 5; in der Vorschau Station 1 bis 4 freischalten → „Bereit?“ → „Spiel starten“.
+ * Endet in der Einführung oder (mit `start`) bei Frage 1.
+ */
+export async function startQuiz(
+  page: Page,
+  options: { readonly seed?: number; readonly preview?: boolean; readonly start?: boolean; readonly seenCards?: readonly string[] } = {},
+): Promise<void> {
+  if (options.preview === true) {
+    await openPreviewPathWithStation5(page, { seed: options.seed });
+    await openOverlay(page, 'jonas-05');
+    await tapTarget(page, 'overlay:play');
+  } else {
+    const query = options.seed === undefined ? './' : `./?seed=${options.seed}`;
+    await seedSave(
+      page,
+      { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1, 'jonas-04': 1 } } },
+      query,
+      options.seenCards,
+    );
+    await openPath(page);
+    await tapTarget(page, 'station:jonas-05');
+  }
+  await waitForScene(page, 'play');
+  await waitForQuiz(page, { phase: 'intro' });
+  if (options.start !== true) return;
+  await tapTarget(page, 'quiz:start');
+  await waitForQuiz(page, { phase: 'asking', questionNumber: 1 });
+}
+
+/** Ziel-ID des Feldes mit Textschlüssel `key` (optional nur links bzw. rechts) aus dem Hook. */
+export function quizFieldId(game: QuizHookState, key: string, side?: 'left' | 'right'): string {
+  const field = game.fields.find((f) => f.key === key && (side === undefined || f.id.startsWith(`quiz:${side}:`)));
+  if (field === undefined) throw new Error(`Kein Feld mit Schlüssel ${key}`);
+  return field.id;
+}
+
+/**
+ * Beantwortet die offene Frage richtig oder falsch: richtige Schlüssel aus `QUIZ`, Felder über ihren
+ * `key` im Hook (nie feste Plätze). Falsch = ein Feld ohne richtigen Schlüssel bzw. Paare um eins
+ * verschoben. Wartet auf die Rückmeldung.
+ */
+export async function answerQuiz(page: Page, right: boolean): Promise<VQuestTestState> {
+  const game = await quizState(page);
+  const question = QUIZ.questions[game.questionNumber - 1];
+  if (question === undefined || game.phase !== 'asking') throw new Error('Keine offene Frage');
+  if (question.format === 'multiple-choice') {
+    const correctKey = question.optionKeys[question.correctIndex] ?? '';
+    const field = right ? quizFieldId(game, correctKey) : game.fields.find((f) => f.key !== correctKey)?.id;
+    if (field === undefined) throw new Error('Kein falsches Feld');
+    await tapTarget(page, field);
+  } else if (question.format === 'true-false') {
+    await tapTarget(page, right === question.correct ? 'quiz:true' : 'quiz:false');
+  } else {
+    const n = question.pairs.length;
+    for (let index = 0; index < n; index++) {
+      const pair = question.pairs[index];
+      const partner = question.pairs[right ? index : (index + 1) % n];
+      if (pair === undefined || partner === undefined) throw new Error('Paar fehlt');
+      const current = await quizState(page);
+      await tapTarget(page, quizFieldId(current, pair.leftKey, 'left'));
+      await tapTarget(page, quizFieldId(current, partner.rightKey, 'right'));
+      await waitForQuiz(page, { phase: 'asking', questionNumber: game.questionNumber, pairs: index + 1 });
+    }
+    await tapTarget(page, 'quiz:check');
+  }
+  return waitForQuiz(page, { phase: 'feedback', questionNumber: game.questionNumber });
+}
+
+/** „Weiter“ nach der Rückmeldung; wartet auf die nächste Frage bzw. das Ende. */
+export async function quizNext(page: Page): Promise<VQuestTestState> {
+  const before = await quizState(page);
+  await tapTarget(page, 'quiz:next');
+  if (before.questionNumber >= before.questionCount) return waitForQuiz(page, { phase: 'over' });
+  return waitForQuiz(page, { phase: 'asking', questionNumber: before.questionNumber + 1 });
 }

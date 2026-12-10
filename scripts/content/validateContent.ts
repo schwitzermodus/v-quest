@@ -275,6 +275,7 @@ export function validateContent(
   const levelIds = idsOf('levels');
   const cardIds = idsOf('cards');
   const dialogueIds = idsOf('dialogues');
+  const quizIds = idsOf('quizzes');
 
   // Stufe 2
   const stageOwners = new Map<number, string>();
@@ -284,12 +285,16 @@ export function validateContent(
     if (dir === 'characters') {
       checkCharacter(file, data, levelIds, stageOwners, errors);
     }
-    if (dir === 'quizzes') checkQuizOptions(file, data, errors);
+    if (dir === 'quizzes') {
+      checkQuizOptions(file, data, errors);
+      checkQuizQuestions(file, data, locale, errors);
+    }
     if (dir === 'levels') {
       checkReaction(file, data, errors);
       checkHiddenObject(file, data, errors);
       checkPuzzle(file, data, errors);
       checkDialogueRef(file, data, dialogueIds, errors);
+      checkQuizRef(file, data, quizIds, errors);
     }
     if (dir === 'dialogues') checkDialogue(file, data, locale, errors);
     if (dir === 'cards') checkCardLength(file, data, locale, errors);
@@ -588,6 +593,68 @@ function checkPuzzle(file: string, data: JsonObject, errors: ContentError[]): vo
 function checkDialogueRef(file: string, data: JsonObject, dialogueIds: ReadonlySet<string>, errors: ContentError[]): void {
   if (typeof data.dialogueId !== 'string' || dialogueIds.has(data.dialogueId)) return;
   errors.push({ file, pointer: '/dialogueId', message: `Dialog „${data.dialogueId}“ gibt es nicht im Ordner dialogues` });
+}
+
+/** Quiz-Verweis am Level (Spec `content-validation`); Pflicht bzw. Verbot prüft das Schema. */
+function checkQuizRef(file: string, data: JsonObject, quizIds: ReadonlySet<string>, errors: ContentError[]): void {
+  if (typeof data.quizId !== 'string' || quizIds.has(data.quizId)) return;
+  errors.push({ file, pointer: '/quizId', message: `Quiz „${data.quizId}“ gibt es nicht im Ordner quizzes` });
+}
+
+/** Grenzen der Quiz-Texte in Zeichen (Spec `content-validation`, „Stimmige Quiz-Fragen“). */
+export const QUIZ_LIMITS = Object.freeze({ maxPromptLength: 140, maxOptionLength: 50 });
+
+/**
+ * Quizfragen (Spec `content-validation`): jede Frage mit `cardId` (sonst gäbe ein Fehler keine Karte),
+ * eindeutige linke und rechte Schlüssel je Zuordnen-Frage und Längen von Prompt, Optionen und Paaren.
+ * Vorhandene Karten und Schlüssel prüft die generische Prüfung.
+ */
+function checkQuizQuestions(file: string, data: JsonObject, locale: unknown, errors: ContentError[]): void {
+  const questions = Array.isArray(data.questions) ? data.questions : [];
+  const checkLength = (key: unknown, pointer: string, max: number, label: string, number: number): void => {
+    if (typeof key !== 'string') return;
+    const text = resolveLocaleKey(locale, key);
+    if (typeof text === 'string' && text.length > max) {
+      errors.push({
+        file,
+        pointer,
+        message: `${label} „${key}“ hat ${text.length} Zeichen, erlaubt sind höchstens ${max} (Frage ${number})`,
+      });
+    }
+  };
+  questions.forEach((question, index) => {
+    if (!isObject(question)) return;
+    const at = `/questions/${index}`;
+    const number = index + 1;
+    if (question.cardId === undefined) {
+      errors.push({ file, pointer: `${at}/cardId`, message: `Frage ${number} hat keine Wissenskarte (cardId)` });
+    }
+    checkLength(question.promptKey, `${at}/promptKey`, QUIZ_LIMITS.maxPromptLength, 'Fragetext', number);
+    const optionKeys: unknown[] = Array.isArray(question.optionKeys) ? question.optionKeys : [];
+    optionKeys.forEach((key, optionIndex) => {
+      checkLength(key, `${at}/optionKeys/${optionIndex}`, QUIZ_LIMITS.maxOptionLength, 'Option', number);
+    });
+    const pairs = (Array.isArray(question.pairs) ? question.pairs : []).filter(isObject);
+    for (const side of ['leftKey', 'rightKey'] as const) {
+      const seen = new Set<string>();
+      pairs.forEach((pair, pairIndex) => {
+        const key = pair[side];
+        const pointer = `${at}/pairs/${pairIndex}/${side}`;
+        checkLength(key, pointer, QUIZ_LIMITS.maxOptionLength, 'Paar-Bezeichnung', number);
+        if (typeof key !== 'string') return;
+        const text = resolveLocaleKey(locale, key);
+        const sameText = typeof text === 'string' && [...seen].some((other) => resolveLocaleKey(locale, other) === text);
+        if (seen.has(key) || sameText) {
+          errors.push({
+            file,
+            pointer,
+            message: `${side === 'leftKey' ? 'Linke' : 'Rechte'} Bezeichnung „${key}“ kommt in Frage ${number} mehrfach vor`,
+          });
+        }
+        seen.add(key);
+      });
+    }
+  });
 }
 
 /** Grenzen der Dialoge (design.md, Entscheidung 5); Stimmung in Spielpunkten, Texte in Zeichen. */

@@ -14,6 +14,7 @@ import {
   tapTarget,
   toPage,
   waitForPhase,
+  waitForQuiz,
   waitForScene,
 } from './helpers';
 
@@ -367,8 +368,8 @@ test.describe('Zurück und Verlauf im Spiel', () => {
 });
 
 test.describe('Nicht ohne Vorschau', () => {
-  test('nirgends ein Platzhalter-Zugang: Stufenwahl, Pfad, Overlay und Lexikon', async ({ page }) => {
-    // Station 1 bis 4 starten ohne Vorschau direkt ihr Spiel; ein Overlay zeigt erst Station 5
+  test('nirgends ein Platzhalter-Zugang: Stufenwahl, Pfad, Quiz-Station und Lexikon', async ({ page }) => {
+    // Alle Stationen starten ohne Vorschau direkt ihr Spiel; ein Overlay gibt es nicht mehr
     await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1, 'jonas-04': 1 } } });
     const noPlaceholder = async (): Promise<void> => {
       const state = await hookState(page);
@@ -378,10 +379,12 @@ test.describe('Nicht ohne Vorschau', () => {
     await noPlaceholder();
     await openPath(page);
     await noPlaceholder();
-    await openOverlay(page, 'jonas-05');
+    await tapTarget(page, 'station:jonas-05');
+    await waitForScene(page, 'play');
+    await waitForQuiz(page, { phase: 'intro' });
     await noPlaceholder();
-    await tapTarget(page, 'overlay:close');
-    await page.waitForFunction(() => window.__VQUEST__?.overlay == null);
+    await tapTarget(page, 'back');
+    await waitForScene(page, 'path');
     await tapTarget(page, 'lexicon:open');
     await waitForScene(page, 'lexicon');
     await noPlaceholder();
@@ -408,10 +411,14 @@ test.describe('Nicht ohne Vorschau', () => {
     expect(state.save?.seenCards).toEqual([]);
   });
 
-  test('Normale Adresse: ein offene Station ohne Minispiel zeigt „Kommt bald!“', async ({ page }) => {
+  test('Normale Adresse: Station 5 startet das Quiz, „Kommt bald!“ erscheint nicht', async ({ page }) => {
     await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1, 'jonas-04': 1 } } });
     await openPath(page);
-    await openOverlay(page, 'jonas-05');
-    expect((await hookState(page)).texts).toContain('Kommt bald!');
+    await tapTarget(page, 'station:jonas-05');
+    await waitForScene(page, 'play');
+    await waitForQuiz(page, { phase: 'intro' });
+    const state = await hookState(page);
+    expect(state.overlay ?? null).toBeNull();
+    expect(state.texts).not.toContain('Kommt bald!');
   });
 });

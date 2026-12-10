@@ -49,7 +49,7 @@ Plausibilität: Das Abrufdatum liegt nicht nach dem heutigen Datum in Deutschlan
 - `cardId` in Dialogen und Quizfragen verweist auf eine vorhandene Wissenskarte.
 - Level mit Minispiel-Mechanik haben genau einen Lebensbereich (`area`); eine Quiz-Station hat keinen und keine betroffenen Lebenswerte.
 - Kartentext höchstens 40 Wörter (durch Leerraum getrennt).
-- Dialog: mindestens eine Runde, jede mit genau drei Antworten (`moodChange` ganzzahlig −100…100, weitere Regeln unter „Dialog-Level“). Quiz: genau fünf Fragen; `multiple-choice` (2–4 `optionKeys`, `correctIndex` innerhalb der Optionen), `true-false` (`correct`) oder `matching` (2–4 `pairs`).
+- Dialog: mindestens eine Runde, jede mit genau drei Antworten (`moodChange` ganzzahlig −100…100, weitere Regeln unter „Dialog-Level“). Quiz: genau fünf Fragen; `multiple-choice` (2–4 `optionKeys`, `correctIndex` innerhalb der Optionen), `true-false` (`correct`) oder `matching` (2–4 `pairs`), weitere Regeln unter „Quiz-Level“.
 - Die Spieldaten enthalten mindestens 5 Figuren und 5 Level, damit ein falscher Ordnerpfad nie als fehlerfrei gilt.
 
 ## Neues Level ergänzen
@@ -64,7 +64,7 @@ Plausibilität: Das Abrufdatum liegt nicht nach dem heutigen Datum in Deutschlan
      "affectedLifeValues": ["budget", "serenity"]
    }
    ```
-   `mechanic`: `reaction`, `hidden-object`, `puzzle`, `dialogue` oder `quiz`. `area`: `shopping-cooking`, `social`, `on-the-go` oder `society` (bei `quiz` weglassen). `affectedLifeValues`: Auswahl aus `relationships`, `budget`, `serenity` (bei `quiz` leer).
+   `mechanic`: `reaction`, `hidden-object`, `puzzle`, `dialogue` oder `quiz` (bei `quiz` zusätzlich `quizId`). `area`: `shopping-cooking`, `social`, `on-the-go` oder `society` (bei `quiz` weglassen). `affectedLifeValues`: Auswahl aus `relationships`, `budget`, `serenity` (bei `quiz` leer).
 2. Titel unter `levels.<id>.title` in `locales/de.json` eintragen.
 3. Die ID an der richtigen Stelle in `stations` der Figur einfügen.
 4. `npm run content:check` ausführen.
@@ -213,6 +213,48 @@ Regeln der Inhaltsprüfung:
 
 Inhaltliche Leitlinien: Die freundlich-souveräne Antwort gewinnt, die schlechteste ist nur belehrend oder ausweichend, nie bösartig; die Familie ist neugierig, niemand wird vorgeführt. Reaktionen sind kurz und warm. Antworten mit Wissensbezug verweisen über die Karte auf geprüftes Wissen (`docs/faktencheck.md`).
 
+## Quiz-Level (Mechanik `quiz`)
+
+Ein Level mit `"mechanic": "quiz"` braucht das Feld `quizId`; jedes andere Level darf es nicht haben (Schema, fünftes `if/then` im `allOf`). Das Quiz liegt unter `data/quizzes/<id>.json` (Dateiname = ID) und folgt `quiz.schema.json`. **Neues Quiz = neue Dateien** (Level, Quiz, Texte): Die Quiz-Station liest Fragen, Formate, Optionen, Paare und Karten nur aus den Daten.
+
+| Feld | Inhalt |
+| --- | --- |
+| `quizId` (Level) | ID eines vorhandenen Quiz (ID-Muster) |
+| `id` (Quiz) | ID, gleich dem Dateinamen |
+| `titleKey` | Titel des Quiz (`quizzes.<id>.title`) |
+| `questions` | genau 5 Fragen in fester Reihenfolge (so werden sie gezeigt) |
+| `questions[].format` | `multiple-choice`, `true-false` oder `matching` |
+| `questions[].promptKey` | Fragetext bzw. Aussage, höchstens 140 Zeichen |
+| `optionKeys`, `correctIndex` | nur `multiple-choice`: 2–4 Optionen (je höchstens 50 Zeichen), Platz der richtigen in den Daten; das Spiel mischt die Anzeige |
+| `correct` | nur `true-false`: `true`, wenn die Aussage stimmt |
+| `pairs` | nur `matching`: 2–4 Paare `{ leftKey, rightKey }` in der richtigen Zuordnung (je höchstens 50 Zeichen, links und rechts je eindeutig); das Spiel mischt die rechte Spalte |
+| `questions[].cardId` | Wissenskarte, die nach einer falschen Antwort erscheint (Pflicht laut Inhaltsprüfung) |
+| `questions[].source` | Quelle der Aussage (`url`, `title`, `accessed`) |
+
+```json
+{
+  "id": "jonas-05-first-week",
+  "titleKey": "quizzes.jonas-05-first-week.title",
+  "questions": [
+    {
+      "format": "true-false",
+      "promptKey": "quizzes.jonas-05-first-week.label.prompt",
+      "correct": false,
+      "cardId": "vegan-label",
+      "source": { "url": "https://www.verbraucherzentrale.de/…", "title": "Vegetarische und vegane Lebensmittel erkennen: Worauf muss ich achten?", "accessed": "2026-12-10" }
+    }
+  ]
+}
+```
+
+Regeln der Inhaltsprüfung:
+- `quizId` zeigt auf ein vorhandenes Quiz; der Dateiname eines Quiz ist seine ID.
+- Jede Frage hat `cardId` auf eine vorhandene Karte; `correctIndex` liegt innerhalb der Optionen.
+- Linke und rechte Bezeichnungen einer Zuordnen-Frage sind je eindeutig (Schlüssel und Text).
+- Längen in Zeichen: Fragetext ≤ 140, Option bzw. Paar-Bezeichnung ≤ 50; alle Schlüssel sind auflösbar.
+
+Inhaltliche Leitlinien: Falsche Optionen stehen nur als Antwortmöglichkeit da, die Rückmeldung nennt immer die richtige Lösung. Fragen zu Nährstoffen fragen nach der Position der Quelle (etwa der DGE), nicht nach Rat; bei Karten zum Thema `nutrition` hängt die Rückmeldung einen Hinweis auf ärztlichen Rat an. Jede Frage steht mit Quelle in `docs/faktencheck.md`.
+
 ## Neue Wissenskarte ergänzen
 
 1. Datei `src/content/data/cards/<id>.json` mit `id`, `topic` (`product`, `nutrition`, `environment`, `animals`, `practice`), `titleKey`, `textKey` und `source` anlegen.
@@ -240,7 +282,8 @@ Läuft auch in `npm test` und in der CI als Schritt „Inhalte prüfen (Schema u
 - `getCards()`: alle Wissenskarten (Thema, Titel- und Textschlüssel, Quelle)
 - `getCard(id)`: Karte oder `undefined`
 - `getDialogue(id)`: Dialog (Runden, Sprecher, Antworten) oder `undefined`
+- `getQuiz(id)`: Quiz (Titel, Fragen) oder `undefined`
 
-Neue Dateien in `data/characters`, `data/levels`, `data/cards` und `data/dialogues` sind nach dem nächsten Build ohne Codeänderung abfragbar (`import.meta.glob`). Quiz lädt das Spiel noch nicht; den Zugriff baut der Change, der sie anzeigt.
+Neue Dateien in `data/characters`, `data/levels`, `data/cards`, `data/dialogues` und `data/quizzes` sind nach dem nächsten Build ohne Codeänderung abfragbar (`import.meta.glob`).
 
 Beispiel: `getCard('whey-is-milk')?.source.title` liefert den Titel der Quelle, `t(card.titleKey)` den Kartentitel aus `locales/de.json`.
