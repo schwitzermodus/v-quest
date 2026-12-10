@@ -60,7 +60,7 @@ Verlässt jemand ein laufendes Minispiel über die Zurück-Schaltfläche, die Zu
 - **THEN** zeigt das Spiel den Pfad und Sterne, Lebenswerte, gesehene Karten und gespeicherter Spielstand sind unverändert
 
 ### Requirement: Registry der Minispiele
-Das Spiel SHALL jeder Mechanik höchstens ein Minispiel zuordnen. Das Antippen einer offenen Station, deren Mechanik ein Minispiel hat, MUST dieses Minispiel direkt starten (Ausnahme: Vorschau-Modus, siehe `preview-mode`). Hat die Mechanik keines, MUST das „Kommt bald!“-Overlay erscheinen. Registriert sind die Minispiele für Reaktion & Geschick, Such- & Wimmelbild, Puzzle & Kombinieren und Dialog-Duell; Quiz hat noch keines.
+Das Spiel SHALL jeder Mechanik höchstens ein Minispiel zuordnen. Das Antippen einer offenen Station, deren Mechanik ein Minispiel hat, MUST dieses Minispiel direkt starten (Ausnahme: Vorschau-Modus, siehe `preview-mode`). Hat die Mechanik keines, MUST das „Kommt bald!“-Overlay erscheinen. Registriert sind die Minispiele für Reaktion & Geschick, Such- & Wimmelbild, Puzzle & Kombinieren, Dialog-Duell und Quiz.
 
 #### Scenario: Station mit Minispiel
 - **WHEN** für die Mechanik Reaktion & Geschick ein Minispiel registriert ist und jemand ohne Vorschau-Modus auf die offene Station 1 tippt
@@ -78,17 +78,17 @@ Das Spiel SHALL jeder Mechanik höchstens ein Minispiel zuordnen. Das Antippen e
 - **WHEN** Jonas an Station 1 bis Station 3 je 1 Stern hat und jemand ohne Vorschau-Modus auf die offene Station 4 tippt
 - **THEN** startet das Dialog-Minispiel für `jonas-04` ohne Overlay
 
+#### Scenario: Quiz-Station
+- **WHEN** Jonas an Station 1 bis Station 4 je 1 Stern hat und jemand ohne Vorschau-Modus auf die offene Station 5 tippt
+- **THEN** startet das Quiz für `jonas-05` ohne Overlay
+
 #### Scenario: Registrierte Mechaniken
 - **WHEN** das Spiel die Registry für alle Mechaniken abfragt
-- **THEN** liefert sie für Reaktion & Geschick das Wocheneinkauf-Minispiel, für Such- & Wimmelbild das Minispiel „Das Kleingedruckte“, für Puzzle & Kombinieren das Minispiel „Kuchen ohne Ei“, für Dialog-Duell das Minispiel „Sonntagsessen bei Mias Eltern“ und für alle anderen Mechaniken keines
+- **THEN** liefert sie für Reaktion & Geschick das Wocheneinkauf-Minispiel, für Such- & Wimmelbild das Minispiel „Das Kleingedruckte“, für Puzzle & Kombinieren das Minispiel „Kuchen ohne Ei“, für Dialog-Duell das Minispiel „Sonntagsessen bei Mias Eltern“ und für Quiz die Quiz-Station „Die erste Woche“
 
 #### Scenario: Station ohne Minispiel
-- **WHEN** für die Mechanik kein Minispiel registriert ist und jemand auf die offene Station tippt
+- **WHEN** für die Mechanik kein Minispiel registriert ist (etwa in einem Test mit einer leeren Registry) und jemand auf die offene Station tippt
 - **THEN** erscheint das „Kommt bald!“-Overlay
-
-#### Scenario: Quiz-Station
-- **WHEN** jemand auf die offene Quiz-Station tippt, solange keine Quiz-Station gebaut ist
-- **THEN** erscheint das „Kommt bald!“-Overlay mit dem Quiz-Text
 
 ### Requirement: Platzhalter-Minispiel nur in der Vorschau
 Das Spiel SHALL ein Platzhalter-Minispiel enthalten, das die echte Schnittstelle benutzt und nur im Vorschau-Modus erreichbar ist. Es MUST deutlich als Platzhalter gekennzeichnet sein und vier Knöpfe zeigen: 3 Sterne fehlerfrei, 2 Sterne mit einem Fehler, 1 Stern mit zwei Fehlern, 0 Sterne mit drei Fehlern.

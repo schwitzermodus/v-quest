@@ -66,6 +66,10 @@ Der Pfad SHALL die erste offene Station ohne mindestens einen Stern als nächste
 ### Requirement: Offene Station antippen
 Das Antippen einer offenen Station SHALL ein Overlay „Kommt bald!“ öffnen, solange es für die Station kein spielbares Minispiel gibt. Das Overlay MUST Titel und Spielart der Station, ihre betroffenen Lebenswerte (falls vorhanden) und einen freundlichen Hinweis zeigen, dass das Spiel bald kommt. Dabei MUST nichts verbucht und nichts gespeichert werden.
 
+#### Scenario: Quiz-Station antippen
+- **WHEN** Jonas an Station 1 bis Station 4 je 1 Stern hat und jemand ohne Vorschau-Modus auf die offene Station 5 tippt
+- **THEN** erscheint kein „Kommt bald!“-Overlay, sondern das Quiz „Die erste Woche“ startet
+
 #### Scenario: Station 4 antippen
 - **WHEN** Jonas an Station 1 bis Station 3 je 1 Stern hat und jemand ohne Vorschau-Modus auf die offene Station 4 tippt
 - **THEN** erscheint kein „Kommt bald!“-Overlay, sondern das Spiel „Sonntagsessen bei Mias Eltern“ startet
@@ -82,10 +86,10 @@ Das Antippen einer offenen Station SHALL ein Overlay „Kommt bald!“ öffnen, 
 - **WHEN** Jonas an Station 1 und Station 2 je 1 Stern hat und jemand ohne Vorschau-Modus auf die offene Station 3 tippt
 - **THEN** erscheint kein „Kommt bald!“-Overlay, sondern das Spiel „Kuchen ohne Ei“ startet
 
-#### Scenario: Quiz-Station antippen
-- **WHEN** Jonas an Station 1 bis Station 4 je 1 Stern hat und jemand ohne Vorschau-Modus auf die offene Station 5 tippt
-- **THEN** erscheint das Overlay mit „Die erste Woche“ und der Spielart „Quiz“ und nennt keine Lebenswerte
-- **AND** spricht der freundliche Hinweis vom Quiz und nicht von einem Minispiel
+#### Scenario: Station ohne Minispiel antippen
+- **WHEN** eine offene Station eine Mechanik ohne registriertes Minispiel hat (Testdaten mit leerer Registry) und jemand darauf tippt
+- **THEN** erscheint das Overlay mit Titel und Spielart und einem freundlichen Hinweis, dass das Spiel bald kommt
+- **AND** spricht der Hinweis bei einer Quiz-Station vom Quiz und nicht von einem Minispiel
 
 #### Scenario: Nichts wird verbucht
 - **WHEN** jemand das Overlay einer offenen Station öffnet und wieder schließt
@@ -149,7 +153,7 @@ Zurück und Vorwärts SHALL immer die Ansicht zeigen, zu der der Verlaufsschritt
 - **THEN** erscheint der Pfad von Jonas
 
 #### Scenario: Vorwärts zum Overlay
-- **WHEN** Jonas an Station 1 bis Station 4 je 1 Stern hat und jemand das Overlay von Station 5 mit „Alles klar“ schließt und im Browser Vorwärts wählt
+- **WHEN** Jonas an Station 1 bis Station 4 je 1 Stern hat und jemand im Vorschau-Modus das Overlay von Station 5 („Bereit?“) mit „Alles klar“ schließt und im Browser Vorwärts wählt
 - **THEN** erscheint das Overlay von Station 5 wieder über dem Pfad
 
 #### Scenario: Zurück nach Neuladen auf dem Pfad

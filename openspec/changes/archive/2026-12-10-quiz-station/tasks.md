@@ -31,5 +31,5 @@
 
 - [x] 6.1 Faktencheck-Sammelliste (Inhalts-Agent): Abschnitt „Sammelliste MVP“ in `docs/faktencheck.md` mit allen 11 Karten und 5 Quizfragen (Aussage, Quelle, Abrufdatum, Urteil, Ton-Urteil); unsichere Aussagen entfernen; prüfen: Zeilenzahl = 16, jede mit URL
 - [x] 6.2 `src/ui/README.md` (Ziel-IDs `quiz:*`, `play.minigame` mit `kind: 'quiz'`) aktualisieren; prüfen: README nennt alle neuen Ziel-IDs
-- [ ] 6.3 PR-Beschreibung (Orchestrator): neue Texte, Quizfragen mit Urteil des Inhalts-Agenten, Annahmen 1–7, Hinweis „Kommt bald!“ erscheint nicht mehr, Sammelliste für den PO (Meilenstein)
-- [ ] 6.4 Abschluss: `bash .claude/skills/vq/scripts/check.sh` grün, `--e2e=all` einmal; `npx -y @fission-ai/openspec@2.2.0 validate quiz-station --strict` besteht
+- [x] 6.3 PR-Beschreibung (Orchestrator): neue Texte, Quizfragen mit Urteil des Inhalts-Agenten, Annahmen 1–7, Hinweis „Kommt bald!“ erscheint nicht mehr, Sammelliste für den PO (Meilenstein)
+- [x] 6.4 Abschluss: `bash .claude/skills/vq/scripts/check.sh` grün, `--e2e=all` einmal; `npx -y @fission-ai/openspec@2.2.0 validate quiz-station --strict` besteht

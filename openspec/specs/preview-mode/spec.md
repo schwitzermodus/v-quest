@@ -79,7 +79,7 @@ Im Vorschau-Modus SHALL das Overlay jeder offenen Station („Kommt bald!“ bzw
 
 #### Scenario: Ohne Vorschau
 - **WHEN** Jonas an Station 1 bis Station 4 je 1 Stern hat und jemand ohne `vorschau` in der Adresse Station 5 antippt
-- **THEN** zeigt das „Kommt bald!“-Overlay keine Schaltfläche „Rahmen ausprobieren“
+- **THEN** startet das Quiz ohne Overlay und ohne Schaltfläche „Rahmen ausprobieren“
 - **AND** erscheint beim Antippen von Station 1 bis 4 ohne `vorschau` weder ein Overlay noch diese Schaltfläche, sondern das Spiel startet
 
 #### Scenario: Gespeicherter Spielstand bleibt unberührt
