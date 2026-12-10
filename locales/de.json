@@ -294,6 +294,69 @@
       }
     }
   },
+  "quiz": {
+    "intro": "Eine Woche vegan liegt hinter Jonas. Was ist hängen geblieben? {{count}} Fragen, ganz ohne Zeitdruck. Beim Zuordnen tippst du erst links, dann rechts.",
+    "start": "Los geht’s!",
+    "question": "Frage {{index}} von {{count}}",
+    "pause": "Pause",
+    "pausedTitle": "Kurze Pause",
+    "pausedText": "Die Fragen warten geduldig auf dich.",
+    "resume": "Weiter geht’s",
+    "true": "Richtig",
+    "false": "Falsch",
+    "check": "Prüfen",
+    "next": "Weiter",
+    "pairLabel": "{{number}} · {{text}}",
+    "markedRight": "✓ {{text}}",
+    "markedWrong": "✗ {{text}}",
+    "feedback": {
+      "correct": "✓ Genau richtig!",
+      "wrongOption": "✗ Knapp daneben! Richtig ist: {{answer}}",
+      "wrongTrue": "✗ Knapp daneben! Die Aussage stimmt.",
+      "wrongFalse": "✗ Knapp daneben! Die Aussage stimmt so nicht.",
+      "wrongMatching": "✗ Knapp daneben! So gehört es zusammen.",
+      "health": "Die Details klärst du am besten mit deiner Ärztin oder deinem Arzt."
+    },
+    "end": "Woche geschafft!"
+  },
+  "quizzes": {
+    "jonas-05-first-week": {
+      "title": "Die erste Woche",
+      "whey": {
+        "prompt": "Auf Jonas’ Proteinpulver steht „Whey“. Woraus wird das gewonnen?",
+        "milk": "Aus Molke, also aus Milch",
+        "peas": "Aus Erbsen",
+        "soy": "Aus Sojabohnen"
+      },
+      "label": {
+        "prompt": "Richtig oder falsch? Auf allem Veganen steht „vegan“ drauf."
+      },
+      "origins": {
+        "prompt": "Woher kommen diese Zutaten? Ordne zu.",
+        "gelatine": "Gelatine",
+        "carmine": "Karmin (E 120)",
+        "beeswax": "Bienenwachs (E 901)",
+        "tissue": "Bindegewebe von Tieren",
+        "scaleInsects": "Schildläuse",
+        "honeycombs": "Bienenwaben"
+      },
+      "baking": {
+        "prompt": "Kuchen ohne Ei: Was ersetzt was beim veganen Backen? Ordne zu.",
+        "egg": "Ei",
+        "butter": "Butter",
+        "milk": "Milch",
+        "applesauce": "Apfelmus",
+        "rapeseedOil": "Rapsöl",
+        "oatDrink": "Haferdrink"
+      },
+      "b12": {
+        "prompt": "Vegan und gesund: Was nennt die DGE dafür als Voraussetzung beim Vitamin B12?",
+        "supplement": "Ein Vitamin-B12-Präparat nehmen",
+        "fruit": "Mehr Obst und Gemüse essen",
+        "nothing": "Nichts, das klappt von allein"
+      }
+    }
+  },
   "placeholder": {
     "notice": "Platzhalter: nur ein Test des Rahmens, kein echtes Spiel",
     "choose": "Wie soll der Test ausgehen?",

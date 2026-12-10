@@ -5,8 +5,8 @@ Gemeinsamer Minispiel-Rahmen (Start, Wissenskarten, Ergebnis) und die Mechaniken
 | Datei | Inhalt |
 | --- | --- |
 | `types.ts` | `MinigameInput` (Leveldaten, Lebenswerte, `seed`), `MinigameResult`, `MinigameHandle`, `MinigameModule` |
-| `host.ts` | `MinigameHost`: was der Rahmen einem Minispiel anbietet (`scene`, `ui`, `area`, `addLabel`, `addButton`, `publish`, `finish`) und die Hook-Typen: `MinigameHookState` = `ReactionHookState | HiddenObjectHookState | PuzzleHookState | DialogueHookState`, unterschieden über `kind` (`'reaction'`, `'hidden-object'`, `'puzzle'` bzw. `'dialogue'`) |
-| `registry.ts` | `getMinigame(mechanic)`: registrierte Minispiele, in diesem Stand `reaction`, `hidden-object`, `puzzle` und `dialogue` |
+| `host.ts` | `MinigameHost`: was der Rahmen einem Minispiel anbietet (`scene`, `ui`, `area`, `addLabel`, `addButton`, `publish`, `finish`) und die Hook-Typen: `MinigameHookState` = `ReactionHookState | HiddenObjectHookState | PuzzleHookState | DialogueHookState | QuizHookState`, unterschieden über `kind` (`'reaction'`, `'hidden-object'`, `'puzzle'`, `'dialogue'` bzw. `'quiz'`) |
+| `registry.ts` | `getMinigame(mechanic)`: registrierte Minispiele, in diesem Stand `reaction`, `hidden-object`, `puzzle`, `dialogue` und `quiz` (alle bekannten Mechaniken; „Kommt bald!“ erscheint nur noch mit Testdaten ohne Minispiel) |
 | `result.ts` | `validateMinigameResult`, `toResultInput`: Ergebnis prüfen und in eine Spielkern-Eingabe wandeln |
 | `placeholder.ts` | Platzhalter-Minispiel zum Ausprobieren des Rahmens, nicht in der Registry |
 | `shared/` | Gemeinsame Bausteine aller Minispiele, siehe unten |
@@ -14,6 +14,7 @@ Gemeinsamer Minispiel-Rahmen (Start, Wissenskarten, Ergebnis) und die Mechaniken
 | `hiddenObject/` | Das Kleingedruckte (Mechanik `hidden-object`, Station `jonas-02`), siehe unten |
 | `puzzle/` | Kuchen ohne Ei (Mechanik `puzzle`, Station `jonas-03`), siehe unten |
 | `dialogue/` | Sonntagsessen bei Mias Eltern (Mechanik `dialogue`, Station `jonas-04`), siehe unten |
+| `quiz/` | Quiz-Station „Die erste Woche“ (Mechanik `quiz`, Station `jonas-05`), siehe unten |
 
 ## Schnittstelle
 
@@ -149,3 +150,23 @@ Der Rahmen (`src/ui/playFlow.ts`, `finishMinigame`) prüft das Ergebnis mit `val
 ## Platzhalter
 
 `createPlaceholderMinigame` zeigt vier Knöpfe (3 bis 0 ★) und liefert Beispielkarten (`PLACEHOLDER_CARD_IDS`). Er ist nur in der Vorschau (`?vorschau`) über „Rahmen ausprobieren“ erreichbar.
+
+## Quiz-Station „Die erste Woche“ (`quiz/`)
+
+| Datei | Inhalt |
+| --- | --- |
+| `quiz/rules.ts` | Phaser-freier Zustandsautomat `intro` → `asking` → `feedback` (wartet auf „Weiter“) → … → `over`: `createRound`, `start`, `chooseOption`, `chooseTruth`, `tapLeft`/`tapRight` (bzw. `pairItems`, `unpair`), `canCheck`, `check`, `next`, `toResult`, dazu Marker `choiceMark`, `leftMark`, `rightMark` und `starsOf`, `cardIdsOf`. Aus `src/content` und `src/core` nur `import type` (Test in `quizRules.test.ts`) |
+| `quiz/quizView.ts` | Lage der Bereiche (`LAYOUT`), Fragekarte und Antwortfeld (offen, gewählt, richtig ✓, falsch ✗; nie Farbe allein) |
+| `quiz/index.ts` | `quizMinigame`: lädt das Quiz über `getQuiz(level.quizId)`; Einführung, Kopfleiste („Frage n von 5“, Pause), Fragekarte, Felder je Format, Rückmeldungszeile, „Prüfen“/„Weiter“, Pause-Tafel, Banner, Hook-Meldung |
+
+Regeln (Zahlen aus `rules.ts` und `jonas-05-first-week.json`):
+
+- **Ablauf**: Einführung, dann die 5 Fragen in Datensatz-Reihenfolge, je eine pro Bild. Kein Zeitdruck, keine Uhr. Nach jeder Antwort Rückmeldung, Felder gesperrt, „Weiter“; nach Frage 5 Banner „Woche geschafft!“ 1 s, dann genau ein `host.finish`.
+- **Multiple Choice** (Felder 640 × 100 untereinander, Lücken 16, ab 372 unter der Oberkante der Spielfläche): Tipp wertet sofort. Reihenfolge der Optionen aus dem Startwert (`shuffle`).
+- **Richtig/Falsch** (zwei Felder 310 × 150 nebeneinander): „Richtig“ links, „Falsch“ rechts, Tipp wertet sofort.
+- **Zuordnen** (zwei Spalten à 330 × 100): Tipp links wählt aus, Tipp rechts bildet das Paar (beide zeigen die Paarnummer „1 · …“), Tipp auf ein gepaartes Feld löst das Paar. „Prüfen“ erst mit allen Paaren; richtig nur, wenn alle stimmen. Die rechte Spalte ist per Startwert gemischt und steht nie schon vollständig richtig. Nach dem Prüfen rücken die richtigen Partner nebeneinander, jede Zeile mit ✓ oder ✗.
+- **Rückmeldung**: „✓ Genau richtig!“ bzw. „✗ Knapp daneben! …“ mit der richtigen Lösung; bei Karten zum Thema `nutrition` zusätzlich der Hinweis auf ärztlichen Rat. Vor der Antwort sehen alle Felder gleich aus.
+- **Doppeltipp** zählt nicht (Antworten wirken nur in `asking`). **Pause** nur bei offener Frage (auch automatisch), verdeckt Fragekarte, Felder und Rückmeldung; Paare bleiben erhalten.
+- **Sterne**: 5 richtig → 3, 4 → 2, 3 → 1, sonst 0. **Lebenswerte**: nie (`lifeValueChanges` leer).
+- **Karten**: `cardId` der falsch beantworteten Fragen in Fragenreihenfolge, ohne Wiederholung (Frage 1 → `whey-is-milk`, 2 → `vegan-label`, 3 → `carmine`, 4 → `egg-substitutes`, 5 → `b12-supplement`).
+- `host.publish` meldet bei Start und jedem wirksamen Tipp. `fields` ist in Einführung, Pause und nach dem Ende leer; jedes Feld trägt Ziel-ID, Textschlüssel `key`, Lage, Marker `offen`/`gewählt`/`richtig`/`falsch` und (links) `pairedWith`. Die Lösung steht erst nach der Antwort im Hook.

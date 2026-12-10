@@ -12,11 +12,14 @@ import {
   getLevel,
   getLevels,
   getPathStationIds,
+  getQuiz,
   MECHANICS,
   PRODUCT_SHAPES,
+  QUIZ_FORMATS,
 } from '../../../src/content';
 import cardSchema from '../../../src/content/schemas/knowledge-card.schema.json';
 import levelSchema from '../../../src/content/schemas/level.schema.json';
+import quizSchema from '../../../src/content/schemas/quiz.schema.json';
 import { bookResult, createInitialState, getCharacter, isUnlocked, LIFE_VALUE_KEYS } from '../../../src/core';
 import { t } from '../../../src/i18n';
 
@@ -156,6 +159,13 @@ describe('Typen passen zum Schema', () => {
 
   it('PRODUCT_SHAPES ist gleich der Aufzählung der Packungsformen im Level-Schema', () => {
     expect([...PRODUCT_SHAPES]).toEqual(levelSchema.$defs.product.properties.shape.enum);
+  });
+
+  it('QUIZ_FORMATS sind die Formate des Quiz-Schemas', () => {
+    const formats = [quizSchema.$defs.multipleChoice, quizSchema.$defs.trueFalse, quizSchema.$defs.matching].map(
+      (entry) => entry.properties.format.const,
+    );
+    expect([...QUIZ_FORMATS]).toEqual(formats);
   });
 
   it('CARD_TOPICS ist gleich der Aufzählung im Kartenschema', () => {
@@ -483,5 +493,55 @@ describe('Daten von Sonntagsessen bei Mias Eltern', () => {
     expect(getDialogue('gibt-es-nicht')).toBeUndefined();
     expect(Object.isFrozen(dialogue)).toBe(true);
     expect(Object.isFrozen(dialogue?.rounds[0]?.answers)).toBe(true);
+  });
+});
+
+describe('Daten der Quiz-Station', () => {
+  const level = getLevel('jonas-05');
+  const quiz = getQuiz(level?.quizId ?? '');
+  const LEVEL_OF_CARD: Readonly<Record<string, number>> = {
+    'whey-is-milk': 1,
+    'vegan-label': 1,
+    gelatine: 2,
+    carmine: 2,
+    'glazing-agents': 2,
+    'egg-substitutes': 3,
+    'butter-substitutes': 3,
+    'milk-substitutes': 3,
+    'plant-protein': 4,
+    'b12-supplement': 4,
+  };
+
+  it('Quiz abfragen: jonas-05 zeigt auf jonas-05-first-week, fünf Fragen, jedes Format, Quelle und Karte je Frage', () => {
+    expect(level?.quizId).toBe('jonas-05-first-week');
+    expect(quiz?.id).toBe('jonas-05-first-week');
+    expect(t(quiz?.titleKey ?? '')).toBe('Die erste Woche');
+    expect(quiz?.questions).toHaveLength(5);
+    expect(new Set(quiz?.questions.map((question) => question.format))).toEqual(new Set(QUIZ_FORMATS));
+    for (const question of quiz?.questions ?? []) {
+      expect(question.source.url).toMatch(/^https:\/\//);
+      expect(question.source.title.trim()).not.toBe('');
+      expect(getCard(question.cardId ?? '')).toBeDefined();
+      expect(t(question.promptKey).trim()).not.toBe('');
+    }
+  });
+
+  it('Abdeckung der Level: Karten aus Level 1 bis 4, in aufsteigender Reihenfolge', () => {
+    const levels = (quiz?.questions ?? []).map((question) => LEVEL_OF_CARD[question.cardId ?? ''] ?? 0);
+    expect(new Set(levels)).toEqual(new Set([1, 2, 3, 4]));
+    expect([...levels].sort((a, b) => a - b)).toEqual(levels);
+    expect(quiz?.questions.map((question) => question.cardId)).toEqual(['whey-is-milk', 'vegan-label', 'carmine', 'egg-substitutes', 'b12-supplement']);
+  });
+
+  it('Richtig/Falsch „Auf allem Veganen steht ‚vegan‘ drauf“ ist falsch', () => {
+    const question = quiz?.questions.find((entry) => entry.format === 'true-false');
+    expect(question?.format === 'true-false' && question.correct).toBe(false);
+    expect(t(question?.promptKey ?? '')).toContain('Auf allem Veganen steht „vegan“ drauf');
+  });
+
+  it('Unbekanntes Quiz: kein Datensatz; Rückgaben eingefroren', () => {
+    expect(getQuiz('gibt-es-nicht')).toBeUndefined();
+    expect(Object.isFrozen(quiz)).toBe(true);
+    expect(Object.isFrozen(quiz?.questions[0])).toBe(true);
   });
 });

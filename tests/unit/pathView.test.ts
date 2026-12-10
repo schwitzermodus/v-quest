@@ -127,10 +127,10 @@ describe('resolveStationAction mit Vorschau', () => {
   });
 });
 
-describe('resolveStationAction für Station 2 bis 4 mit echter Registry', () => {
+describe('resolveStationAction für Station 2 bis 5 mit echter Registry', () => {
   const station2 = getLevel('jonas-02');
 
-  it('Station 2 bis 4 offen → play, in der Vorschau previewPlay, gesperrt → locked; Station 5 → comingSoon', async () => {
+  it('Station 2 bis 4 offen → play, in der Vorschau previewPlay, gesperrt → locked; Station 5 (Quiz) → play', async () => {
     const { getMinigame } = await import('../../src/minigames/registry');
     if (station2 === undefined) throw new Error('jonas-02 fehlt');
     expect(resolveStationAction(station2, getMinigame, { open: true })).toBe('play');
@@ -146,6 +146,9 @@ describe('resolveStationAction für Station 2 bis 4 mit echter Registry', () => 
     expect(resolveStationAction(station4, getMinigame, { open: true, preview: true })).toBe('previewPlay');
     const station5 = getLevel('jonas-05');
     if (station5 === undefined) throw new Error('jonas-05 fehlt');
-    expect(resolveStationAction(station5, getMinigame, { open: true })).toBe('comingSoon');
+    expect(resolveStationAction(station5, getMinigame, { open: true })).toBe('play');
+    expect(resolveStationAction(station5, getMinigame, { open: true, preview: true })).toBe('previewPlay');
+    // Ohne registriertes Minispiel (leere Registry) bleibt es beim Overlay
+    expect(resolveStationAction(station5, () => undefined, { open: true })).toBe('comingSoon');
   });
 });

@@ -193,8 +193,50 @@ export interface DialogueHookState {
   readonly answers: readonly DialogueHookAnswer[];
 }
 
+/**
+ * Feld der Quiz-Station im Test-Hook (Fläche in Spielpixeln). `key` ist der Textschlüssel des Feldes
+ * (bei Richtig/Falsch `quiz.true` bzw. `quiz.false`); eine Lösung steht hier erst nach der Antwort
+ * (Marker `richtig`/`falsch`).
+ */
+export interface QuizHookField {
+  /** Ziel-ID: `quiz:option:<i>`, `quiz:true`, `quiz:false`, `quiz:left:<i>` oder `quiz:right:<i>`. */
+  readonly id: string;
+  readonly key: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly mark: 'offen' | 'gewählt' | 'richtig' | 'falsch';
+  /** Nur Zuordnen, links: Ziel-ID des gepaarten rechten Feldes oder `null`. */
+  readonly pairedWith: string | null;
+}
+
+/** Zustand der Quiz-Station „Die erste Woche“ im nur lesenden Test-Hook (`play.minigame`). */
+export interface QuizHookState {
+  readonly kind: 'quiz';
+  readonly phase: 'intro' | 'asking' | 'feedback' | 'over';
+  /** Pause-Tafel offen (Frage und Felder verdeckt). */
+  readonly paused: boolean;
+  readonly seed: number;
+  /** Nummer der aktuellen Frage ab 1 und Anzahl der Fragen. */
+  readonly questionNumber: number;
+  readonly questionCount: number;
+  readonly format: 'multiple-choice' | 'true-false' | 'matching' | null;
+  readonly promptKey: string | null;
+  /** Richtige Antworten bisher. */
+  readonly correct: number;
+  /** Wertung der aktuellen Frage, erst nach der Antwort. */
+  readonly answerCorrect: boolean | null;
+  /** „Prüfen“ (`quiz:check`) antippbar, nur Zuordnen; „Weiter“ (`quiz:next`) gibt es nur in `feedback`. */
+  readonly canCheck: boolean;
+  /** `performance.now()` beim Erfassen dieses Schnappschusses. */
+  readonly publishedAt: number;
+  /** Felder der Frage; nur in `asking` und `feedback` ohne Pause, sonst leer. */
+  readonly fields: readonly QuizHookField[];
+}
+
 /** Was ein Minispiel dem Test-Hook meldet; nur serialisierbare Daten, unterschieden über `kind`. */
-export type MinigameHookState = ReactionHookState | HiddenObjectHookState | PuzzleHookState | DialogueHookState;
+export type MinigameHookState = ReactionHookState | HiddenObjectHookState | PuzzleHookState | DialogueHookState | QuizHookState;
 
 export interface MinigameHost {
   readonly scene: Phaser.Scene;

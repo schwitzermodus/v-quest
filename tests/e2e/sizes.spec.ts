@@ -16,6 +16,10 @@ import {
   startHiddenObject,
   startDialogue,
   startPuzzle,
+  startQuiz,
+  quizOf,
+  answerQuiz,
+  waitForQuiz,
   dialogueOf,
   waitForDialogue,
   puzzleOf,
@@ -44,7 +48,7 @@ for (const [name, url] of [
   test(`Touch-Ziele, Schriftgrößen und Texte in ihrer Fläche bei 375 × 635 (${name})`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobil-hochkant', 'nur im Mobil-Projekt');
     const errors = collectErrors(page);
-    // Je 1 Stern an Station 1 bis 4: ohne Vorschau starten alle vier ihr Spiel, das Overlay zeigt Station 5
+    // Je 1 Stern an Station 1 bis 4: ohne Vorschau startet jede Station ihr Spiel (Station 5 das Quiz), mit Vorschau zeigt Station 1 „Bereit?“
     await seedSave(page, { jonas: { lifeValues: { relationships: 50, budget: 50, serenity: 50 }, stars: { 'jonas-01': 1, 'jonas-02': 1, 'jonas-03': 1, 'jonas-04': 1 } } }, url);
     const box = await page.locator('canvas').boundingBox();
     expect(box?.height).toBeLessThanOrEqual(636);
@@ -53,7 +57,13 @@ for (const [name, url] of [
     await openPath(page);
     await expectLayoutOk(page, CSS);
 
-    await openOverlay(page, url === './' ? 'jonas-05' : 'jonas-01');
+    if (url === './') {
+      await tapTarget(page, 'station:jonas-05');
+      await waitForScene(page, 'play');
+      await waitForQuiz(page, { phase: 'intro' });
+    } else {
+      await openOverlay(page, 'jonas-01');
+    }
     await expectLayoutOk(page, CSS);
     expect(errors).toEqual([]);
   });
@@ -713,6 +723,96 @@ for (const [name, preview] of [
     );
     const done = JSON.parse((await handle.jsonValue()) as string) as VQuestTestState;
     expect(dialogueOf(done)?.answers).toEqual([]);
+    await expectLayoutOk(page, { ...CSS, state: done });
+    await expectNoScroll(page);
+    expect(errors).toEqual([]);
+  });
+}
+
+/** Quiz-Station: Felder ≥ 100, im Spielfeld, Felder überlappen nicht; Layout-Prüfung mit genau diesem Schnappschuss. */
+async function checkQuizView(page: Page, state: VQuestTestState): Promise<void> {
+  const game = quizOf(state);
+  if (game === undefined) throw new Error('Keine Quiz-Station im Hook');
+  const area: HookRect = { x: 0, y: 0, width: 720, height: 1280 };
+  const fields = game.fields;
+  for (const field of fields) {
+    expect(Math.min(field.width, field.height), field.id).toBeGreaterThanOrEqual(100);
+    expect(field.x >= area.x && field.y >= area.y && field.x + field.width <= area.width && field.y + field.height <= area.height, field.id).toBe(true);
+  }
+  for (let i = 0; i < fields.length; i++) {
+    for (let j = i + 1; j < fields.length; j++) {
+      const a = fields[i];
+      const b = fields[j];
+      if (a && b) expect(rectsOverlap(a, b), `${a.id} / ${b.id}`).toBe(false);
+    }
+  }
+  // Fragetext höchstens vier Zeilen zu je etwa 44 Spielpixeln
+  for (const info of (state.textInfo ?? []).filter((entry) => entry.container === 'quiz:card')) {
+    expect(info.bounds.height, info.text).toBeLessThanOrEqual(4 * 50);
+  }
+  // Zurück-Knopf und (beim Zuordnen) „Prüfen“ gleichzeitig antippbar
+  const ids = (state.targets ?? []).map((target) => target.id);
+  expect(ids).toContain('back');
+  await expectLayoutOk(page, { ...CSS, state });
+  await expectNoScroll(page);
+}
+
+for (const [name, preview] of [
+  ['ohne Vorschau', false],
+  ['mit Vorschau', true],
+] as const) {
+  test(`Quiz-Station: Einführung, jedes Format offen und mit Rückmeldung, Zuordnen vollständig, Pause, Banner bei 375 × 635 (${name})`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobil-hochkant', 'nur im Mobil-Projekt');
+    test.setTimeout(150_000);
+    const errors = collectErrors(page);
+    await startQuiz(page, { seed: 7, preview });
+    await expectLayoutOk(page, CSS);
+    await expectNoScroll(page);
+    await tapTarget(page, 'quiz:start');
+
+    for (let number = 1; number <= 5; number++) {
+      const open = await waitForQuiz(page, { phase: 'asking', questionNumber: number });
+      await checkQuizView(page, open);
+      if (number === 1) {
+        await tapTarget(page, 'quiz:pause');
+        const paused = await waitForQuiz(page, { paused: true });
+        await expectLayoutOk(page, { ...CSS, state: paused });
+        await tapTarget(page, 'quiz:resume');
+        await waitForQuiz(page, { phase: 'asking', questionNumber: 1, paused: false });
+      }
+      const game = quizOf(open);
+      if (game?.format === 'matching') {
+        // Zuordnen vollständig (alle Paare gesetzt, „Prüfen“ antippbar), Schnappschuss vor dem Prüfen
+        const pairs = game.fields.filter((field) => field.id.startsWith('quiz:left:')).length;
+        for (let index = 0; index < pairs; index++) {
+          await tapTarget(page, `quiz:left:${index}`);
+          await tapTarget(page, `quiz:right:${index}`);
+          await waitForQuiz(page, { phase: 'asking', questionNumber: number, pairs: index + 1 });
+        }
+        const full = await waitForQuiz(page, { phase: 'asking', questionNumber: number, pairs });
+        expect(quizOf(full)?.canCheck).toBe(true);
+        expect((full.targets ?? []).map((target) => target.id)).toContain('quiz:check');
+        await checkQuizView(page, full);
+        await tapTarget(page, 'quiz:check');
+        await checkQuizView(page, await waitForQuiz(page, { phase: 'feedback', questionNumber: number }));
+      } else {
+        // Falsch beantworten: längere Rückmeldung mit der richtigen Lösung
+        await checkQuizView(page, await answerQuiz(page, false));
+      }
+      await tapTarget(page, 'quiz:next');
+    }
+
+    // Abschluss-Banner: Schnappschuss mit Banner in einem Schritt lesen und genau diesen prüfen
+    const handle = await page.waitForFunction(
+      () => {
+        const hook = window.__VQUEST__;
+        return hook?.textInfo?.some((info) => info.container === 'quiz:banner') === true ? JSON.stringify(hook) : false;
+      },
+      null,
+      { timeout: 10_000, polling: 50 },
+    );
+    const done = JSON.parse((await handle.jsonValue()) as string) as VQuestTestState;
+    expect(quizOf(done)?.fields).toEqual([]);
     await expectLayoutOk(page, { ...CSS, state: done });
     await expectNoScroll(page);
     expect(errors).toEqual([]);

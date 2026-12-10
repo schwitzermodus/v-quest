@@ -980,6 +980,108 @@ describe('Dialog-Verweis an Dialog-Leveln', () => {
   });
 });
 
+describe('Quiz-Verweis an Quiz-Leveln', () => {
+  it('Quiz-Level ohne Verweis: Fehler mit Datei und fehlendem Feld', () => {
+    const files = copy();
+    delete dataOf(files, 'test-02').quizId;
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-02');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/quizId' }));
+    expect(errors.find((error) => error.pointer === '/quizId')?.message).toContain('quizId');
+  });
+
+  it('Verweis im falschen Level: Dialog-Level mit quizId ist ein Fehler', () => {
+    const files = copy();
+    dataOf(files, 'test-01').quizId = 'beispielquiz';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'test-01');
+    expect(errors).toContainEqual(expect.objectContaining({ pointer: '/quizId' }));
+  });
+
+  it('Quiz fehlt: Fehler mit Datei des Levels und Quiz-ID', () => {
+    const files = copy();
+    dataOf(files, 'test-02').quizId = 'gibt-es-nicht';
+    const errors = validate(files);
+    expect(errors).toHaveLength(1);
+    expectErrorsIn(errors, 'test-02');
+    expect(errors[0]?.pointer).toBe('/quizId');
+    expect(errors[0]?.message).toContain('gibt-es-nicht');
+  });
+
+  it('Dateiname eines Quiz muss seiner ID entsprechen', () => {
+    const files = copy();
+    dataOf(files, 'beispielquiz').id = 'anderes-quiz';
+    const errors = validate(files);
+    expectErrorsIn(errors, 'beispielquiz');
+    expect(errors[0]?.pointer).toBe('/id');
+  });
+});
+
+describe('Stimmige Quiz-Fragen', () => {
+  function pairsOf(files: MutableFile[]): Json[] {
+    return arr(obj(questionsOf(files)[2]).pairs).map(obj);
+  }
+
+  it('Frage ohne Karte: Fehler mit Datei und Frage', () => {
+    const files = copy();
+    delete obj(questionsOf(files)[1]).cardId;
+    const errors = validate(files);
+    expect(errors).toHaveLength(1);
+    expectErrorsIn(errors, 'beispielquiz');
+    expect(errors[0]?.pointer).toBe('/questions/1/cardId');
+    expect(errors[0]?.message).toContain('Frage 2');
+  });
+
+  it('Doppelte rechte Bezeichnung: zwei Paare mit demselben rechten Schlüssel sind ein Fehler', () => {
+    const files = copy();
+    const pairs = pairsOf(files);
+    const first = pairs[0];
+    const second = pairs[1];
+    if (first === undefined || second === undefined) throw new Error('Paare fehlen');
+    second.rightKey = first.rightKey;
+    const errors = validate(files);
+    expect(errors).toHaveLength(1);
+    expectErrorsIn(errors, 'beispielquiz');
+    expect(errors[0]?.pointer).toBe('/questions/2/pairs/1/rightKey');
+  });
+
+  it('Doppelte linke Bezeichnung (gleicher Text unter anderem Schlüssel) ist ein Fehler', () => {
+    const locale = copyLocale();
+    const q3 = obj(obj(obj(locale.quizzes).beispielquiz).q3);
+    q3.left2 = q3.left1;
+    const errors = validate(loaded.files, locale);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.pointer).toBe('/questions/2/pairs/1/leftKey');
+  });
+
+  it('Zu langer Prompt: 141 Zeichen sind ein Fehler mit Datei und Frage, 140 sind erlaubt', () => {
+    const locale = copyLocale();
+    const q1 = obj(obj(obj(locale.quizzes).beispielquiz).q1);
+    q1.prompt = 'x'.repeat(140);
+    expect(validate(loaded.files, locale)).toEqual([]);
+    q1.prompt = 'x'.repeat(141);
+    const errors = validate(loaded.files, locale);
+    expect(errors).toHaveLength(1);
+    expectErrorsIn(errors, 'beispielquiz');
+    expect(errors[0]?.pointer).toBe('/questions/0/promptKey');
+    expect(errors[0]?.message).toContain('Frage 1');
+  });
+
+  it('Zu lange Option oder Paar-Bezeichnung: 51 Zeichen sind ein Fehler', () => {
+    const locale = copyLocale();
+    const quiz = obj(obj(locale.quizzes).beispielquiz);
+    obj(quiz.q5).option2 = 'x'.repeat(51);
+    obj(quiz.q3).right2 = 'y'.repeat(51);
+    const errors = validate(loaded.files, locale);
+    expect(errors.map((error) => error.pointer).sort()).toEqual(['/questions/2/pairs/1/rightKey', '/questions/4/optionKeys/1']);
+  });
+
+  it('Gültiges Quiz-Level: der Beispielsatz mit Quiz-Verweis meldet keinen Fehler', () => {
+    expect(dataOf(copy(), 'test-02').quizId).toBe('beispielquiz');
+    expect(validate(loaded.files)).toEqual([]);
+  });
+});
+
 describe('Stimmige Dialoge und ihre Texte', () => {
   function answersOf(files: MutableFile[]): Json[] {
     return arr(obj(arr(dataOf(files, 'beispieldialog').rounds)[0]).answers).map(obj);

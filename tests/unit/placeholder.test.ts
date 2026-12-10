@@ -134,7 +134,7 @@ describe('Platzhalter-Minispiel', () => {
     for (const mechanic of MECHANICS) expect(getMinigame(mechanic)).not.toBe(createPlaceholderMinigame(mechanic));
     expect(getMinigame('reaction')?.start).not.toBe(createPlaceholderMinigame('reaction').start);
     expect(getMinigame('dialogue')).toBeDefined();
-    expect(getMinigame('quiz')).toBeUndefined();
+    expect(getMinigame('quiz')).toBeDefined();
     expect(createPlaceholderMinigame('reaction').mechanic).toBe('reaction');
   });
 

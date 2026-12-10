@@ -14,6 +14,7 @@
       "format": "true-false",
       "promptKey": "quizzes.beispielquiz.q2.prompt",
       "correct": true,
+      "cardId": "beispielkarte",
       "source": { "url": "https://example.org/quelle", "title": "Beispielquelle (nur Testdaten)", "accessed": "2026-12-06" }
     },
     {
@@ -23,12 +24,14 @@
         { "leftKey": "quizzes.beispielquiz.q3.left1", "rightKey": "quizzes.beispielquiz.q3.right1" },
         { "leftKey": "quizzes.beispielquiz.q3.left2", "rightKey": "quizzes.beispielquiz.q3.right2" }
       ],
+      "cardId": "beispielkarte",
       "source": { "url": "https://example.org/quelle", "title": "Beispielquelle (nur Testdaten)", "accessed": "2026-12-06" }
     },
     {
       "format": "true-false",
       "promptKey": "quizzes.beispielquiz.q4.prompt",
       "correct": false,
+      "cardId": "beispielkarte",
       "source": { "url": "https://example.org/quelle", "title": "Beispielquelle (nur Testdaten)", "accessed": "2026-12-06" }
     },
     {
@@ -36,6 +39,7 @@
       "promptKey": "quizzes.beispielquiz.q5.prompt",
       "optionKeys": ["quizzes.beispielquiz.q5.option1", "quizzes.beispielquiz.q5.option2"],
       "correctIndex": 0,
+      "cardId": "beispielkarte",
       "source": { "url": "https://example.org/quelle", "title": "Beispielquelle (nur Testdaten)", "accessed": "2026-12-06" }
     }
   ]

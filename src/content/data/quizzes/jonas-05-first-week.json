@@ -1,0 +1,79 @@
+{
+  "id": "jonas-05-first-week",
+  "titleKey": "quizzes.jonas-05-first-week.title",
+  "questions": [
+    {
+      "format": "multiple-choice",
+      "promptKey": "quizzes.jonas-05-first-week.whey.prompt",
+      "optionKeys": [
+        "quizzes.jonas-05-first-week.whey.milk",
+        "quizzes.jonas-05-first-week.whey.peas",
+        "quizzes.jonas-05-first-week.whey.soy"
+      ],
+      "correctIndex": 0,
+      "cardId": "whey-is-milk",
+      "source": {
+        "url": "https://www.verbraucherzentrale.de/wissen/lebensmittel/nahrungsergaenzungsmittel/wheyprotein-was-sollten-sie-ueber-molkenprotein-wissen-80650",
+        "title": "Whey-Protein: Was sollten Sie über Molkenprotein wissen?",
+        "accessed": "2026-12-10"
+      }
+    },
+    {
+      "format": "true-false",
+      "promptKey": "quizzes.jonas-05-first-week.label.prompt",
+      "correct": false,
+      "cardId": "vegan-label",
+      "source": {
+        "url": "https://www.verbraucherzentrale.de/wissen/lebensmittel/gesund-ernaehren/vegetarische-und-vegane-lebensmittel-erkennen-worauf-muss-ich-achten-68457",
+        "title": "Vegetarische und vegane Lebensmittel erkennen: Worauf muss ich achten?",
+        "accessed": "2026-12-10"
+      }
+    },
+    {
+      "format": "matching",
+      "promptKey": "quizzes.jonas-05-first-week.origins.prompt",
+      "pairs": [
+        { "leftKey": "quizzes.jonas-05-first-week.origins.gelatine", "rightKey": "quizzes.jonas-05-first-week.origins.tissue" },
+        { "leftKey": "quizzes.jonas-05-first-week.origins.carmine", "rightKey": "quizzes.jonas-05-first-week.origins.scaleInsects" },
+        { "leftKey": "quizzes.jonas-05-first-week.origins.beeswax", "rightKey": "quizzes.jonas-05-first-week.origins.honeycombs" }
+      ],
+      "cardId": "carmine",
+      "source": {
+        "url": "https://www.verbraucherzentrale.de/wissen/lebensmittel/gesund-ernaehren/vegetarische-und-vegane-lebensmittel-erkennen-worauf-muss-ich-achten-68457",
+        "title": "Vegetarische und vegane Lebensmittel erkennen: Worauf muss ich achten?",
+        "accessed": "2026-12-10"
+      }
+    },
+    {
+      "format": "matching",
+      "promptKey": "quizzes.jonas-05-first-week.baking.prompt",
+      "pairs": [
+        { "leftKey": "quizzes.jonas-05-first-week.baking.egg", "rightKey": "quizzes.jonas-05-first-week.baking.applesauce" },
+        { "leftKey": "quizzes.jonas-05-first-week.baking.butter", "rightKey": "quizzes.jonas-05-first-week.baking.rapeseedOil" },
+        { "leftKey": "quizzes.jonas-05-first-week.baking.milk", "rightKey": "quizzes.jonas-05-first-week.baking.oatDrink" }
+      ],
+      "cardId": "egg-substitutes",
+      "source": {
+        "url": "https://proveg.org/de/5-pros/pro-genuss/vegan-backen",
+        "title": "Vegan backen: So gelingen Kekse, Kuchen, Muffins und Co.",
+        "accessed": "2026-12-10"
+      }
+    },
+    {
+      "format": "multiple-choice",
+      "promptKey": "quizzes.jonas-05-first-week.b12.prompt",
+      "optionKeys": [
+        "quizzes.jonas-05-first-week.b12.supplement",
+        "quizzes.jonas-05-first-week.b12.fruit",
+        "quizzes.jonas-05-first-week.b12.nothing"
+      ],
+      "correctIndex": 0,
+      "cardId": "b12-supplement",
+      "source": {
+        "url": "https://ernaehrungs-umschau.de/download/neubewertung-der-dge-position-zu-veganer-ernaehrung/",
+        "title": "Neubewertung der DGE-Position zu veganer Ernährung",
+        "accessed": "2026-12-10"
+      }
+    }
+  ]
+}
