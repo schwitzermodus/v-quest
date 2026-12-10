@@ -1,6 +1,6 @@
 ## 1. Quellen, Quiz-Daten und Verweis
 
-- [ ] 1.1 Quellen selbst öffnen (Inhalts-Agent): Aussagen der fünf Quizfragen samt allen Optionen und Zuordnen-Paaren gegen die Quelle der jeweiligen Karte prüfen, wo nötig bessere Quelle wählen; Ergebnis in `docs/faktencheck.md`; prüfen: jede Zeile hat URL, Titel, Abrufdatum
+- [x] 1.1 Quellen selbst öffnen (Inhalts-Agent): Aussagen der fünf Quizfragen samt allen Optionen und Zuordnen-Paaren gegen die Quelle der jeweiligen Karte prüfen, wo nötig bessere Quelle wählen; Ergebnis in `docs/faktencheck.md`; prüfen: jede Zeile hat URL, Titel, Abrufdatum
 - [x] 1.2 Schema und Typen: `level.schema.json` um `quizId` (Pflicht bei `quiz`, verboten sonst, `allOf`-Eintrag), `QuizData`/`QuizQuestion` (Union nach `format`) und `LevelData.quizId` in `types.ts`, Loader `getQuiz(id)` in `src/content/index.ts`; prüfen: Unit-Tests in `tests/unit/content/` mit Fixtures für gültig, Verweis fehlt, Verweis im falschen Level
 - [x] 1.3 `scripts/content/validateContent.ts`: Quiz existiert, Dateiname = ID, `cardId` an jeder Frage, eindeutige Paar-Bezeichnungen, Textlängen (Prompt 140, Option 50), Schlüssel in `de.json`; prüfen: je ein Fixture-Test je Szenario aus `content-validation`
 - [x] 1.4 `src/content/data/quizzes/jonas-05-first-week.json` (Fragen nach Annahme 6), `jonas-05.json` mit `quizId`, Texte `quiz.*` und `quizzes.jonas-05-first-week.*` in `locales/de.json` (Entwurf des Produkt-Agenten, Ton und Wortlaut prüft der Inhalts-Agent); prüfen: `tests/unit/content/gameContent.test.ts` belegt fünf Fragen, drei Formate, Karten aus Level 1 bis 4, Quelle je Frage; `npm run content:check`
@@ -29,7 +29,7 @@
 
 ## 6. Faktencheck-Meilenstein, Dokumentation und Abnahme
 
-- [ ] 6.1 Faktencheck-Sammelliste (Inhalts-Agent): Abschnitt „Sammelliste MVP“ in `docs/faktencheck.md` mit allen 11 Karten und 5 Quizfragen (Aussage, Quelle, Abrufdatum, Urteil, Ton-Urteil); unsichere Aussagen entfernen; prüfen: Zeilenzahl = 16, jede mit URL
+- [x] 6.1 Faktencheck-Sammelliste (Inhalts-Agent): Abschnitt „Sammelliste MVP“ in `docs/faktencheck.md` mit allen 11 Karten und 5 Quizfragen (Aussage, Quelle, Abrufdatum, Urteil, Ton-Urteil); unsichere Aussagen entfernen; prüfen: Zeilenzahl = 16, jede mit URL
 - [x] 6.2 `src/ui/README.md` (Ziel-IDs `quiz:*`, `play.minigame` mit `kind: 'quiz'`) aktualisieren; prüfen: README nennt alle neuen Ziel-IDs
 - [ ] 6.3 PR-Beschreibung (Orchestrator): neue Texte, Quizfragen mit Urteil des Inhalts-Agenten, Annahmen 1–7, Hinweis „Kommt bald!“ erscheint nicht mehr, Sammelliste für den PO (Meilenstein)
 - [ ] 6.4 Abschluss: `bash .claude/skills/vq/scripts/check.sh` grün, `--e2e=all` einmal; `npx -y @fission-ai/openspec@2.2.0 validate quiz-station --strict` besteht
