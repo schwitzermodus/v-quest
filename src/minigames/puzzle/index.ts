@@ -352,6 +352,7 @@ export const puzzleMinigame: MinigameModule = {
       const result = pick(state, optionId);
       if (result.event === 'none') return;
       state = result.state;
+      ui.outcome(result.event === 'fit' || result.event === 'end' ? 'hit' : 'miss');
       if (result.event === 'notFit') wobble(before.order[before.stepIndex]?.indexOf(optionId) ?? -1);
       if (result.event === 'fit' || result.event === 'end') {
         const option = optionById(config, optionId);

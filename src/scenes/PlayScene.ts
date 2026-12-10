@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { currentAudio } from '../audio/current';
+import { loopForLevel } from '../audio/loops';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { getCard, getCards, getLevel, getPathStationIds, type LevelData } from '../content';
 import { t } from '../i18n';
@@ -8,6 +10,7 @@ import type { ButtonOptions, LabelOptions, MinigameHookState, MinigameHost, Rect
 import type { MinigameHandle, MinigameInput, MinigameModule } from '../minigames/types';
 import { nextSeed, readSeed } from '../seed';
 import { publishTestState, resetSceneTestState, type VQuestTestState } from '../testHook';
+import { addAudioToggle } from '../ui/audioToggle';
 import { buildKnowledgeCard } from '../ui/knowledgeCardView';
 import { navigationLock } from '../ui/navigation';
 import { finishMinigame } from '../ui/playFlow';
@@ -101,7 +104,11 @@ export class PlayScene extends Phaser.Scene {
     this.ui = new SceneUi(this);
     this.top = addPreviewStrip(this.ui, preview);
     this.buildBackButton();
+    addAudioToggle(this.ui, this.top);
+    // Loop des Lebensbereichs: beim Verlassen des Levels endet er sofort
+    currentAudio().setLoop(loopForLevel(this.level));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      currentAudio().setLoop(null);
       this.built = false;
       this.handle?.destroy();
       this.handle = null;

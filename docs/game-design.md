@@ -130,12 +130,12 @@ Der erste spielbare Stand zeigt Jonas’ Pfad mit vier Minispielen (je eins pro 
 **Fertig, wenn:**
 
 - [ ] Das Spiel läuft im mobilen Browser und auf dem Desktop über den GitHub-Pages-Link.
-- [ ] Alle vier Level und die Quiz-Station sind durchspielbar und vergeben 1–3 Sterne.
-- [ ] Lebenswerte ändern sich nachvollziehbar und beeinflussen das jeweils nächste Level.
-- [ ] Jede Wissenskarte hat eine Quelle, das Lexikon zeigt alle gesehenen Karten.
-- [ ] Nach einem Neuladen ist der Spielstand noch da.
-- [ ] Kein Text steht fest im Code, alles kommt aus `de.json`.
-- [ ] Drei Testspieler aus unterschiedlichen Stufen haben gespielt, ihr Feedback ist erfasst.
+- [x] Alle vier Level und die Quiz-Station sind durchspielbar und vergeben 1–3 Sterne.
+- [x] Lebenswerte ändern sich nachvollziehbar und beeinflussen das jeweils nächste Level.
+- [x] Jede Wissenskarte hat eine Quelle, das Lexikon zeigt alle gesehenen Karten.
+- [x] Nach einem Neuladen ist der Spielstand noch da.
+- [x] Kein Text steht fest im Code, alles kommt aus `de.json`.
+- [ ] Drei Testspieler aus unterschiedlichen Stufen haben gespielt, ihr Feedback ist erfasst (Vorlage: [playtest.md](playtest.md)).
 
 ## Technik & Architektur
 

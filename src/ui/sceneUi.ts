@@ -2,6 +2,7 @@
 // Test-Hook. Positionen werden in Ruhelage berechnet (ohne die Größe eines gerade hüpfenden
 // Elements), damit Layout-Prüfungen nicht vom Zeitpunkt abhängen.
 import Phaser from 'phaser';
+import { currentAudio } from '../audio/current';
 import { COLORS, FONT_FAMILY, GAME_WIDTH, MIN_FONT_SIZE, PREVIEW_STRIP_HEIGHT } from '../config';
 import { t } from '../i18n';
 import {
@@ -123,6 +124,11 @@ export class SceneUi {
   trackFeedback(id: string, object: Phaser.GameObjects.Container, base: number): void {
     const entry = this.feedback.get(id);
     this.feedback.set(id, { count: entry?.count ?? 0, object, base });
+  }
+
+  /** Gemeinsame Rückmeldung eines Minispiels: Treffer (`hit`) oder Fehler (`miss`), je Aktion genau einmal. */
+  outcome(kind: 'hit' | 'miss'): void {
+    currentAudio().play(kind);
   }
 
   publishFeedback(): void {

@@ -3,7 +3,7 @@
 // nach dem Zustand (rules.ts). Das Ergebnis geht nach dem Abschluss-Banner genau einmal an `host.finish`.
 import Phaser from 'phaser';
 import { COLORS } from '../../config';
-import { getDialogue } from '../../content';
+import { getCharacterData, getDialogue } from '../../content';
 import { t } from '../../i18n';
 import { makeTappable, type Tappable } from '../../ui/tapTarget';
 import type { DialogueHookAnswer, MinigameHost, Rect } from '../host';
@@ -33,6 +33,8 @@ import {
 } from './rules';
 import { CARD, createTableView, type TableView } from './tableView';
 
+/** Figuren am Tisch, von rechts nach links. */
+const TABLE_FIGURE_IDS = ['mia', 'tom'] as const;
 const CENTER_X = 360;
 /** Lage der Bereiche relativ zur Oberkante der Spielfläche (design.md, Entscheidung 4). */
 const BAR = { top: 10, height: 100 } as const;
@@ -322,7 +324,12 @@ export const dialogueMinigame: MinigameModule = {
       setContainer(BAR_CONTAINER, barRect);
       setContainer(REACTION_CONTAINER, reactionRect);
       setContainer(NAV_CONTAINER, navRect);
-      table = createTableView(scene, ui, { top });
+      // Mia und Tom sitzen mit am Tisch, jede in ihrer Figurenfarbe aus den Daten
+      const figures = TABLE_FIGURE_IDS.flatMap((id) => {
+        const character = getCharacterData(id);
+        return character === undefined ? [] : [{ characterId: id, color: character.color }];
+      });
+      table = createTableView(scene, ui, { top, figures });
       tableLayer.add(table.root);
       pauseButton = addRoundButton(host, round, {
         id: 'dialogue:pause',
@@ -357,6 +364,9 @@ export const dialogueMinigame: MinigameModule = {
       const result = answer(state, id);
       if (result.event === 'none') return;
       state = result.state;
+      // Patzer (Stimmung sinkt) klingt nach Fehler, alles andere nach Treffer
+      const chosen = currentAnswers(state).find((entry) => entry.id === state.chosenId);
+      ui.outcome(chosen !== undefined && chosen.moodChange < 0 ? 'miss' : 'hit');
       updateTexts();
       syncView();
       publish();
@@ -437,6 +447,7 @@ export const dialogueMinigame: MinigameModule = {
       state = step.state;
       updateTexts();
       if (step.event === 'silence') {
+        ui.outcome('miss');
         syncView();
         publish();
       } else if (lastPublishedLeft - state.leftMs >= PUBLISH_EVERY_MS) {

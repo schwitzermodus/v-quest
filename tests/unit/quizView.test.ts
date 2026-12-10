@@ -299,3 +299,15 @@ describe('Darstellung und Lesbarkeit', () => {
     }
   });
 });
+
+describe('Rückmeldung für den Ton', () => {
+  it('meldet je gewertete Antwort genau eine Rückmeldung, Zuordnen erst beim Prüfen', () => {
+    const game = startGame();
+    tapTarget('quiz:start');
+    game.answer(true);
+    expect(game.fake.outcomes).toEqual(['hit']);
+    tapTarget('quiz:next');
+    game.answer(false);
+    expect(game.fake.outcomes).toEqual(['hit', 'miss']);
+  });
+});

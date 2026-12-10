@@ -290,6 +290,7 @@ export const hiddenObjectMinigame: MinigameModule = {
       const result = tapIngredient(state, index);
       if (result.event === 'none') return;
       state = result.state;
+      ui.outcome(result.event === 'found' ? 'hit' : 'miss');
       if (result.event === 'notAnimal') label?.wobble(index);
       updateTexts();
       syncView();

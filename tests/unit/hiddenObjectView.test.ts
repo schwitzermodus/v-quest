@@ -176,3 +176,19 @@ describe('Pause im Kleingedruckten', () => {
     expect(game.fake.visibleTexts()).not.toContain('Kurze Pause');
   });
 });
+
+describe('Rückmeldung für den Ton', () => {
+  it('meldet eine tierische Zutat als Treffer und eine harmlose als Fehler, je Tipp einmal', () => {
+    const { fake, state } = startGame();
+    tapTarget('hidden:start');
+    const animal = state().chips.find((chip) => chip.animal);
+    const plain = state().chips.find((chip) => !chip.animal);
+    if (animal === undefined || plain === undefined) throw new Error('Felder fehlen');
+    tapTarget(`hidden:chip:${animal.index}`);
+    expect(fake.outcomes).toEqual(['hit']);
+    tapTarget(`hidden:chip:${plain.index}`);
+    expect(fake.outcomes).toEqual(['hit', 'miss']);
+    tapTarget(`hidden:chip:${plain.index}`);
+    expect(fake.outcomes).toEqual(['hit', 'miss']);
+  });
+});

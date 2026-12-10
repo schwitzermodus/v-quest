@@ -4,6 +4,10 @@
     "title": "V Quest",
     "subtitle": "Fünf Freunde. Ein Alltag. Viele kleine Abenteuer."
   },
+  "audio": {
+    "on": "Ton an",
+    "off": "Ton aus"
+  },
   "stageSelect": {
     "prompt": "Wo stehst du gerade? Wähl deine Stufe.",
     "stage": "Stufe {{stage}} · {{stageName}}",

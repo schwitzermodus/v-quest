@@ -16,6 +16,14 @@ export const PREVIEW_STRIP_HEIGHT = 48;
 /** Verzögerung des sichtbaren Wechsels nach einem Tipp, damit das Hüpfen sichtbar bleibt. */
 export const SWITCH_DELAY_MS = 120;
 
+/**
+ * Ton-Schalter auf jeder Szene: rechts oben in der Kopfzeile (Höhe 120), neben dem Zurück-Knopf.
+ * Mitte und Maße in Spielpixeln; links davon bleibt Platz für Titel und Sternezahl.
+ */
+export const AUDIO_TOGGLE = { width: 140, height: 100, margin: 20, centerY: 60 } as const;
+/** Linke Kante des Ton-Schalters; rechtsbündige Anzeigen der Kopfzeile enden davor. */
+export const AUDIO_TOGGLE_LEFT = GAME_WIDTH - AUDIO_TOGGLE.margin - AUDIO_TOGGLE.width;
+
 export const COLORS = {
   background: 0xfff6e5,
   primary: 0x2e8b57,

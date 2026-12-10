@@ -54,6 +54,7 @@ export const example: MinigameModule = {
 | `shared/random.ts` | `nextRandom`, `mulberry32` (Zufall aus dem Startwert) und `shuffle` (Fisher-Yates, gleicher Zustand → gleiche Reihenfolge) |
 | `shared/clock.ts` | `formatClock`: Sekunden als `m:ss` |
 | `shared/text.ts` | `breakAtHyphens`: fester Umbruch nach Bindestrichen für Wörter breiter als die Umbruchbreite |
+| `host.ui.outcome` | gemeinsame Rückmeldung für den Ton: `outcome('hit')` bei Treffer, `outcome('miss')` bei Fehler, genau einmal je Aktion (Effekt `hit`/`miss`) |
 | `shared/roundUi.ts` | `addRoundButton`, `drawPill` (Kopfleiste), `showPausePanel` (deckende Pause-Tafel mit „Weiter“), `showEndBanner` (Abschluss-Banner mit Zeitglied), `bindAutoPause` (Pause bei `HIDDEN`/`BLUR`) |
 
 `reaction/random.ts`, `reaction/rules.ts` (`formatClock`) und `reaction/productView.ts` (`breakAtHyphens`) reichen die gemeinsamen Bausteine weiter; das Verhalten des Wocheneinkaufs ist unverändert.

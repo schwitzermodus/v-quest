@@ -197,6 +197,7 @@ export function createFakeHost() {
   const containers = new Map<string, unknown>();
   const unreported = new Set<string>();
   const published: MinigameHookState[] = [];
+  const outcomes: string[] = [];
   const results: MinigameResult[] = [];
   const make = (kind: string, args: unknown[]): FakeObject => {
     const object = new FakeObject(kind, args);
@@ -209,6 +210,7 @@ export function createFakeHost() {
       graphics: () => make('graphics', []),
       rectangle: (...args: unknown[]) => make('rectangle', args),
     },
+    textures: { exists: () => false },
     time: {
       delayedCall: (delay: number, callback: () => void) => {
         const timer: FakeTimer = { delay, callback, removed: false };
@@ -232,6 +234,9 @@ export function createFakeHost() {
   };
   const ui = {
     scene,
+    outcome: (kind: string) => {
+      outcomes.push(kind);
+    },
     addText: (parent: FakeObject | null, x: number, y: number, text: string, container: string, style: Record<string, unknown> = {}) => {
       const object = new FakeText(x, y, text, container, style);
       texts.push(object);
@@ -276,5 +281,5 @@ export function createFakeHost() {
   const last = (): MinigameHookState | undefined => published.at(-1);
   const visibleTexts = (): string[] =>
     texts.filter((text) => !text.destroyed && text.text !== '' && !unreported.has(text.container)).map((text) => text.text);
-  return { host, scene, ui, created, texts, timers, tweens, containers, unreported, published, results, frames, fireTimers, last, visibleTexts };
+  return { host, scene, ui, created, texts, timers, tweens, containers, unreported, published, results, outcomes, frames, fireTimers, last, visibleTexts };
 }

@@ -432,6 +432,8 @@ export const reactionMinigame: MinigameModule = {
       if (result.event === 'none') return;
       state = result.state;
       const product = result.productId === undefined ? undefined : products.get(result.productId);
+      if (result.event === 'cart') ui.outcome('hit');
+      if (result.event === 'notVegan' || result.event === 'noMoney') ui.outcome('miss');
       if (result.event === 'cart' && result.key !== undefined) flyToCart(result.key);
       if (result.event === 'notVegan' && result.key !== undefined) {
         wobble(result.key);

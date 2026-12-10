@@ -189,6 +189,26 @@ describe('Ablauf in der Ansicht', () => {
   });
 });
 
+describe('Rückmeldung für den Ton', () => {
+  it('meldet je Antwort genau eine Rückmeldung: Treffer bei freundlich, Fehler bei belehrend', () => {
+    const game = startGame();
+    tapTarget('dialogue:start');
+    game.choose(20);
+    game.choose(-15);
+    expect(game.fake.outcomes).toEqual(['hit']);
+    tapTarget('dialogue:next');
+    game.choose(-15);
+    expect(game.fake.outcomes).toEqual(['hit', 'miss']);
+  });
+
+  it('meldet Stille am Tisch einmal als Fehler', () => {
+    const game = startGame();
+    tapTarget('dialogue:start');
+    game.fake.frames(26_000);
+    expect(game.fake.outcomes).toEqual(['miss']);
+  });
+});
+
 describe('Darstellung und Lesbarkeit', () => {
   it('Felder: drei untereinander, mindestens 100 × 100, Lücken mindestens 20, im Spielfeld', () => {
     const game = startGame();

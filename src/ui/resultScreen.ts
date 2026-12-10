@@ -1,6 +1,7 @@
 // Ergebnis-Screen zeichnen (Modell: resultView.ts). Maße nach design.md, Entscheidung 8.
 import Phaser from 'phaser';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { currentAudio } from '../audio/current';
+import { AUDIO_TOGGLE_LEFT, COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { currentLanguage, t } from '../i18n';
 import type { HookRect } from '../testHook';
 import { formatDelta, type ResultView } from './resultView';
@@ -13,7 +14,8 @@ export const RESULT_CONTAINER = 'result';
 
 const HEADER_HEIGHT = 120;
 const TITLE_X = 220;
-const TITLE_WIDTH = 480;
+/** Der Titel endet vor dem Ton-Schalter (12 Abstand). */
+const TITLE_WIDTH = AUDIO_TOGGLE_LEFT - TITLE_X - 12;
 const STAR_Y = 250;
 const STAR_RADIUS = 60;
 const STAR_SPACING = 140;
@@ -22,6 +24,8 @@ const BUTTON_HEIGHT = 100;
 const BUTTON_GAP = 24;
 const BUTTON_Y = 1130;
 const GAP = 16;
+/** Abstand der Stern-Töne, der erste kurz nach dem Erscheinen. */
+const STAR_SOUND_MS = 300;
 const TEXT_WIDTH = 640;
 
 export interface ResultScreenOptions {
@@ -50,7 +54,7 @@ export function buildResultScreen(options: ResultScreenOptions): ResultScreen {
 
   // Stationstitel rechts neben der Zurück-Schaltfläche (Fläche „header“ gehört der Szene)
   ui.addText(layer, TITLE_X, top + HEADER_HEIGHT / 2, t(view.stationTitleKey), 'header', {
-    fontSize: '40px',
+    fontSize: '32px',
     fontStyle: 'bold',
     wordWrap: { width: TITLE_WIDTH, useAdvancedWrap: true },
   }).setOrigin(0, 0.5);
@@ -65,6 +69,9 @@ export function buildResultScreen(options: ResultScreenOptions): ResultScreen {
     stars.lineStyle(4, COLORS.white, 1);
     stars.strokePoints(points, true);
   }
+
+  // Ein Ton je vergebenem Stern, nacheinander
+  for (let i = 0; i < view.stars; i++) scene.time.delayedCall(STAR_SOUND_MS * (i + 1), () => currentAudio().play('star'));
 
   let y = top + STAR_Y + STAR_RADIUS + 40;
   const centered = (

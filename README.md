@@ -4,7 +4,7 @@ Ein kostenloses Browser-Spiel aus Minispielen: Fünf befreundete Figuren, vom Al
 
 **Spielen:** https://schwitzermodus.github.io/v-quest/
 
-- Produktvision: [docs/game-design.md](docs/game-design.md)
+- Produktvision: [docs/game-design.md](docs/game-design.md), Playtest-Vorlage: [docs/playtest.md](docs/playtest.md)
 - Specs: [openspec/](openspec/)
 - Konventionen: [CLAUDE.md](CLAUDE.md)
 
