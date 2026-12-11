@@ -375,6 +375,7 @@ export const quizMinigame: MinigameModule = {
       const result = step();
       if (result.event === 'none') return;
       state = result.state;
+      ui.outcome(currentCorrect(state) === true ? 'hit' : 'miss');
       syncView();
       publish();
     }

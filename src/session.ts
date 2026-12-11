@@ -1,3 +1,4 @@
+import { AudioService } from './audio/audioService';
 import {
   GameSession,
   InMemorySaveRepository,
@@ -48,3 +49,20 @@ export const previewMode = typeof window !== 'undefined' && isPreviewMode(window
 
 /** Spielsitzung der laufenden Seite. Einzige Stelle im Code mit Zugriff auf `window.localStorage`. */
 export const session = createBrowserSession(() => window.localStorage, { preview: previewMode });
+
+/**
+ * Ton der laufenden Seite. Der Zustand liegt unter `vquest.audio`, nicht im Spielstand. Ist der Speicher
+ * nicht erreichbar, gilt der Schalter nur für diese Sitzung (ohne Fehlermeldung).
+ */
+export function createBrowserAudio(getStorage: () => StorageLike | null | undefined): AudioService {
+  const storage = ((): StorageLike | null => {
+    try {
+      return getStorage() ?? null;
+    } catch {
+      return null;
+    }
+  })();
+  return new AudioService({ storage, warn: (message, cause) => console.warn(`[Ton] ${message}`, cause) });
+}
+
+export const audio = createBrowserAudio(() => window.localStorage);

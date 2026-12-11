@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
-import { COLORS, GAME_WIDTH, SWITCH_DELAY_MS } from '../config';
+import { AUDIO_TOGGLE_LEFT, COLORS, GAME_WIDTH, SWITCH_DELAY_MS } from '../config';
 import { getCard, getCharacterData, getLevel, getPathStationIds, type CharacterData } from '../content';
 import type { Stars } from '../core';
 import { t } from '../i18n';
 import { getMinigame } from '../minigames/registry';
 import { previewResult } from '../preview';
 import { publishTestState, resetSceneTestState } from '../testHook';
+import { addAudioToggle } from '../ui/audioToggle';
 import { ComingSoonOverlay } from '../ui/comingSoonOverlay';
 import { Hint } from '../ui/hint';
 import { buildLexiconPages } from '../ui/lexiconView';
@@ -41,6 +42,8 @@ const TITLE_WIDTH = 380;
 const STAR_RADIUS = 16;
 const STAR_SPACING = 42;
 const STAR_OFFSET_Y = STATION_RADIUS + 24;
+/** Mitte von Name und Stufe: zwischen Zurück-Knopf und Sternezahl, die vor dem Ton-Schalter endet. */
+const HEADER_TITLE_X = 305;
 const BACK_WIDTH = 172;
 const BACK_HEIGHT = 76;
 
@@ -102,6 +105,7 @@ export class PathScene extends Phaser.Scene {
     this.view = this.buildView();
 
     this.buildHeader();
+    addAudioToggle(this.ui, this.top);
     this.bar = new LifeValuesBar(this.ui, 20, this.top + BAR_TOP, GAME_WIDTH - 40, session.getCharacter(this.characterId).lifeValues);
     this.ui.setContainer('lifeValues', this.bar.rect);
     this.buildLexiconRow();
@@ -236,14 +240,14 @@ export class PathScene extends Phaser.Scene {
     const character = this.character;
     if (character !== undefined) {
       this.ui
-        .addText(null, GAME_WIDTH / 2, top + 38, t(character.nameKey), 'header', { fontSize: '40px', fontStyle: 'bold' })
+        .addText(null, HEADER_TITLE_X, top + 38, t(character.nameKey), 'header', { fontSize: '40px', fontStyle: 'bold' })
         .setOrigin(0.5);
       this.ui
-        .addText(null, GAME_WIDTH / 2, top + 86, t(character.stageNameKey), 'header', { color: COLORS.textMuted })
+        .addText(null, HEADER_TITLE_X, top + 86, t(character.stageNameKey), 'header', { color: COLORS.textMuted })
         .setOrigin(0.5);
     }
     this.starsText = this.ui
-      .addText(null, GAME_WIDTH - 20, centerY, this.starsLabel(), 'header', { fontSize: '36px', fontStyle: 'bold' })
+      .addText(null, AUDIO_TOGGLE_LEFT - 12, centerY, this.starsLabel(), 'header', { fontStyle: 'bold' })
       .setOrigin(1, 0.5);
   }
 

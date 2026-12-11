@@ -2,6 +2,7 @@
 // Alles wird gezeichnet, keine Bilder. Die Zahl steht als Text neben dem Balken (ohne Farbe lesbar).
 import type Phaser from 'phaser';
 import { COLORS } from '../../config';
+import { drawCharacter } from '../../ui/characterArt';
 import type { SceneUi } from '../../ui/sceneUi';
 import { MOOD_MAX } from './rules';
 
@@ -27,11 +28,23 @@ const PROMPT_Y = 66;
 const PROMPT_FONT = '34px';
 const PROMPT_WRAP = 620;
 /** Farbpunkte der Sprecher der Reihe nach (nur Schmuck, keine Bedeutung). */
+/** Größe und Abstand der Figuren in der Kartenecke. */
+const FIGURE_SIZE = 56;
+const FIGURE_GAP = 8;
+const FIGURE_MARGIN = 16;
 const SPEAKER_DOTS: readonly number[] = [0xe05d8a, 0x4a90d9, 0x3a9d5d, 0xff8c42, 0x8a6bc9];
+
+/** Figur am Tisch (Id und Farbe aus den Leveldaten). */
+export interface TableFigure {
+  readonly characterId: string;
+  readonly color: string;
+}
 
 export interface TableViewOptions {
   /** Oberkante der Spielfläche (alle Lagen relativ dazu). */
   readonly top: number;
+  /** Figuren in der rechten oberen Ecke der Karte, von rechts nach links; Schmuck ohne Tippfläche. */
+  readonly figures?: readonly TableFigure[];
 }
 
 export interface TableView {
@@ -90,6 +103,10 @@ export function createTableView(scene: Phaser.Scene, ui: SceneUi, options: Table
   root.add(card);
   const dot = scene.add.graphics();
   root.add(dot);
+  (options.figures ?? []).forEach((figure, index) => {
+    const x = CARD.right - FIGURE_MARGIN - FIGURE_SIZE / 2 - index * (FIGURE_SIZE + FIGURE_GAP);
+    drawCharacter(scene, root, figure.characterId, figure.color, x, rect.y + SPEAKER_Y, FIGURE_SIZE);
+  });
   const speakerText = ui
     .addText(root, CARD.left + SPEAKER_X, rect.y + SPEAKER_Y, '', CARD_CONTAINER, { fontStyle: 'bold', color: COLORS.primaryText })
     .setOrigin(0, 0.5);

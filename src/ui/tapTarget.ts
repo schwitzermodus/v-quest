@@ -2,6 +2,7 @@
 // Aufsetzen, Aktion beim Loslassen auf demselben Element, Einmal-Sperre über `lock`.
 // Jedes antippbare Element im Spiel läuft über makeTappable (siehe src/ui/README.md).
 import Phaser from 'phaser';
+import { currentAudio } from '../audio/current';
 import { MIN_TAP_SIZE } from '../config';
 import type { SceneUi } from './sceneUi';
 import { createTapBounce } from './tapBounce';
@@ -24,6 +25,8 @@ export interface TappableOptions {
   readonly bounce?: boolean;
   /** Faktor beim Hüpfen; große Karten hüpfen etwas dezenter. */
   readonly peakFactor?: number;
+  /** `true` ohne Tipp-Ton (nur der Ton-Schalter). */
+  readonly silent?: boolean;
 }
 
 export interface Tappable {
@@ -61,6 +64,7 @@ export function makeTappable(ui: SceneUi, object: Phaser.GameObjects.Container, 
     const { feedback } = guard.press(pointer.id, pointer.downTime);
     if (feedback && playBounce !== null) {
       playBounce();
+      if (options.silent !== true) currentAudio().play('tap');
       ui.countFeedback(options.id, object, baseScale);
     }
   });

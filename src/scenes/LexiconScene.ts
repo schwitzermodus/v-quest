@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH, SWITCH_DELAY_MS } from '../config';
+import { AUDIO_TOGGLE_LEFT, COLORS, GAME_HEIGHT, GAME_WIDTH, SWITCH_DELAY_MS } from '../config';
 import { getCard } from '../content';
 import { t } from '../i18n';
 import { publishTestState, resetSceneTestState } from '../testHook';
+import { addAudioToggle } from '../ui/audioToggle';
 import { buildKnowledgeCard, type KnowledgeCardView } from '../ui/knowledgeCardView';
 import { buildLexiconPages, clampPage, LEXICON_LAYOUT, type LexiconPages } from '../ui/lexiconView';
 import { navigationLock } from '../ui/navigation';
@@ -16,6 +17,8 @@ export interface LexiconSceneData {
   readonly cardId?: string;
 }
 
+/** Mitte des Titels: zwischen Zurück-Knopf und Kartenzahl, die vor dem Ton-Schalter endet. */
+const HEADER_TITLE_X = 300;
 const BACK_WIDTH = 172;
 const BACK_HEIGHT = 76;
 const {
@@ -69,6 +72,7 @@ export class LexiconScene extends Phaser.Scene {
     this.top = addPreviewStrip(this.ui, preview);
     this.pages = buildLexiconPages(session.state.seenCards, getCard);
     this.buildHeader();
+    addAudioToggle(this.ui, this.top);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.built = false;
     });
@@ -141,11 +145,10 @@ export class LexiconScene extends Phaser.Scene {
       onTap: () => this.context.navigation.requestBack(this.openCardId === null ? 'lexicon' : 'card'),
     });
     this.ui
-      .addText(null, GAME_WIDTH / 2, top + HEADER_HEIGHT / 2, t('lexicon.title'), 'header', { fontSize: '40px', fontStyle: 'bold' })
+      .addText(null, HEADER_TITLE_X, top + HEADER_HEIGHT / 2, t('lexicon.title'), 'header', { fontSize: '40px', fontStyle: 'bold' })
       .setOrigin(0.5);
     this.ui
-      .addText(null, GAME_WIDTH - 20, centerY, t('lexicon.count', { count: this.pages.total }), 'header', {
-        fontSize: '36px',
+      .addText(null, AUDIO_TOGGLE_LEFT - 12, centerY, t('lexicon.count', { count: this.pages.total }), 'header', {
         fontStyle: 'bold',
       })
       .setOrigin(1, 0.5);

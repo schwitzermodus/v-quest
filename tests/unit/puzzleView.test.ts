@@ -237,3 +237,17 @@ describe('Darstellung und Lesbarkeit', () => {
     expect(names.every((text) => text instanceof FakeObject)).toBe(true);
   });
 });
+
+describe('Rückmeldung für den Ton', () => {
+  it('meldet ein passendes Feld als Treffer und ein unpassendes als Fehler, je Tipp einmal', () => {
+    const game = startGame();
+    tapTarget('puzzle:start');
+    const wrong = game.state().tiles.find((tile) => !tile.fit);
+    const right = game.state().tiles.find((tile) => tile.fit && tile.affordable);
+    if (wrong === undefined || right === undefined) throw new Error('Felder fehlen');
+    game.choose(wrong.optionId);
+    expect(game.fake.outcomes).toEqual(['miss']);
+    game.choose(right.optionId);
+    expect(game.fake.outcomes).toEqual(['miss', 'hit']);
+  });
+});

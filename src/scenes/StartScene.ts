@@ -1,8 +1,12 @@
 import Phaser from 'phaser';
+import { currentAudio } from '../audio/current';
+import { preloadAssets } from '../audio/phaserBackend';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, SWITCH_DELAY_MS } from '../config';
 import { getCharacters, type CharacterData } from '../content';
 import { t } from '../i18n';
 import { publishTestState, resetSceneTestState } from '../testHook';
+import { addAudioToggle } from '../ui/audioToggle';
+import { drawCharacter, hexColor } from '../ui/characterArt';
 import { Hint } from '../ui/hint';
 import { navigationLock } from '../ui/navigation';
 import { addPreviewStrip, SceneUi } from '../ui/sceneUi';
@@ -14,16 +18,13 @@ const CARD_GAP = 8;
 const CARDS_BOTTOM = 1270;
 const CARD_RADIUS = 28;
 const AVATAR_RADIUS = 44;
+const AVATAR_SIZE = 2 * AVATAR_RADIUS;
 /** Textspalte ab Kartenrand + 130, Breite 496 (design.md, Entscheidung 4). */
 const COLUMN_OFFSET = 130;
 const COLUMN_WIDTH = 496;
 const ROW1_HEIGHT = 48;
 const BADGE_PADDING_X = 18;
 const UNAVAILABLE_ALPHA = 0.55;
-
-function hexColor(value: string): number {
-  return Number.parseInt(value.replace('#', ''), 16);
-}
 
 /** Stufenwahl: alle fünf Figuren als Karten, Jonas spielbar, die übrigen „Bald verfügbar“. */
 export class StartScene extends Phaser.Scene {
@@ -37,8 +38,14 @@ export class StartScene extends Phaser.Scene {
     this.context = context;
   }
 
+  /** Figurengrafik und Sounds laden; Ladefehler werden nur gemeldet, das Spiel läuft weiter. */
+  preload(): void {
+    preloadAssets(this);
+  }
+
   create(): void {
     const { preview, session } = this.context;
+    currentAudio().setLoop(null);
     resetSceneTestState({ scene: 'start', preview, save: session.state });
     this.ui = new SceneUi(this);
     this.characters = [];
@@ -71,6 +78,7 @@ export class StartScene extends Phaser.Scene {
       .setOrigin(0.5, 0);
     prompt.y = Math.max(top + 228 - prompt.height / 2, subtitle.y + subtitle.height + 10);
     this.ui.setContainer('screen', { x: 0, y: 0, width: GAME_WIDTH, height: GAME_HEIGHT });
+    addAudioToggle(this.ui, top);
 
     const cardsTop = Math.max(top + 262, prompt.y + prompt.height + 12);
     const characters = getCharacters();
@@ -101,17 +109,16 @@ export class StartScene extends Phaser.Scene {
     card.add(bg);
 
     const name = t(character.nameKey);
-    const avatar = this.add.graphics();
-    avatar.fillStyle(color, 1);
-    avatar.fillCircle(left + 20 + AVATAR_RADIUS, 0, AVATAR_RADIUS);
-    card.add(avatar);
-    this.ui
-      .addText(card, left + 20 + AVATAR_RADIUS, 0, name.charAt(0), id, {
-        fontSize: '44px',
-        fontStyle: 'bold',
-        color: COLORS.whiteText,
-      })
-      .setOrigin(0.5);
+    const avatar = drawCharacter(this, card, character.id, character.color, left + 20 + AVATAR_RADIUS, 0, AVATAR_SIZE);
+    if (!avatar.textured) {
+      this.ui
+        .addText(card, left + 20 + AVATAR_RADIUS, 0, name.charAt(0), id, {
+          fontSize: '44px',
+          fontStyle: 'bold',
+          color: COLORS.whiteText,
+        })
+        .setOrigin(0.5);
+    }
 
     const columnX = left + COLUMN_OFFSET;
     const columnRight = columnX + COLUMN_WIDTH;

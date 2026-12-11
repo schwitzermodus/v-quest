@@ -2,6 +2,7 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import de from '../../locales/de.json';
+import { checkCredits } from '../../scripts/content/checkCredits';
 import { loadContentDir } from '../../scripts/content/loadContentDir';
 import {
   formatContentErrors,
@@ -33,5 +34,17 @@ describe('Spieldaten', () => {
       found,
       `Zu wenige Spieldaten in ${dir}: ${found} gefunden, mindestens ${minimum} erwartet (Ordner ${GAME_DATA})`,
     ).toBeGreaterThanOrEqual(minimum ?? 0);
+  });
+});
+
+describe('Asset-Credits', () => {
+  it('führen jede Datei unter public/assets mit Quelle und Lizenz CC0 oder CC-BY und halten das Größenbudget', () => {
+    const errors = checkCredits({
+      creditsPath: fileURLToPath(new URL('../../assets/CREDITS.md', import.meta.url)),
+      publicDir: fileURLToPath(new URL('../../public/assets', import.meta.url)),
+      rawDir: fileURLToPath(new URL('../../assets', import.meta.url)),
+      locale: de,
+    });
+    expect(errors, `Credits-Prüfung fehlgeschlagen:\n${errors.join('\n')}`).toEqual([]);
   });
 });
