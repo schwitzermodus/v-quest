@@ -23,4 +23,4 @@
 
 - [x] 5.1 Alle Szenen einmal gegen Mindestgrößen (100 px Tippfläche, 32 px Schrift) und Rückfall bei Asset-Fehlern prüfen, Funde beheben; Prüfung: bestehende E2E-Layout-Tests laufen grün
 - [x] 5.2 `docs/playtest.md` mit Ablauf, Fragen (Verständlichkeit, Ton, Figuren unterscheidbar, Stimmung) und Ergebnistabelle für drei Spieler aus verschiedenen Stufen; Prüfung: Datei vorhanden, in `docs/` verlinkt
-- [ ] 5.3 `bash .claude/skills/vq/scripts/check.sh` und einmal `--e2e=all`, GDD-Checkliste „Fertig, wenn“ abhaken, soweit erfüllt
+- [x] 5.3 `bash .claude/skills/vq/scripts/check.sh` und einmal `--e2e=all`, GDD-Checkliste „Fertig, wenn“ abhaken, soweit erfüllt

@@ -1,6 +1,6 @@
 # Credits für Grafik und Ton
 
-Jede Datei unter `public/assets/` steht hier mit Quelle, Urheber und Lizenz. Erlaubt sind nur CC0 und CC-BY; die Inhaltsprüfung (`npm run content:check`) schlägt sonst fehl. Pfade der Spalte „Datei“ sind relativ zu `public/assets/`. Fremde Rohdateien unter `assets/` (nicht ausgeliefert) stehen mit dem Pfad `assets/…` ebenfalls hier. Die Lizenz wurde je Datei auf der Quellseite geprüft (Stand 10.12.2026).
+Jede Datei unter `public/assets/` steht hier mit Quelle, Urheber und Lizenz. Erlaubt sind nur CC0 und CC-BY; die Inhaltsprüfung (`npm run content:check`) schlägt sonst fehl. Pfade der Spalte „Datei“ sind relativ zu `public/assets/`. Fremde Rohdateien unter `assets/` (nicht ausgeliefert) stehen mit dem Pfad `assets/…` ebenfalls hier. Lizenz und Urheber je Quellseite vom Product Owner bestätigt (Stand 11.12.2026, Issue #41).
 
 | Datei | Quelle | Urheber | Lizenz |
 | --- | --- | --- | --- |
@@ -12,6 +12,6 @@ Jede Datei unter `public/assets/` steht hier mit Quelle, Urheber und Lizenz. Erl
 | audio/miss.ogg | https://opengameart.org/content/interface-sounds | Kenney (kenney.nl), Pack „Interface Sounds“, drop_001 | CC0 |
 | audio/star.ogg | https://opengameart.org/content/interface-sounds | Kenney (kenney.nl), Pack „Interface Sounds“, glass_003 | CC0 |
 | audio/tap.ogg | https://opengameart.org/content/interface-sounds | Kenney (kenney.nl), Pack „Interface Sounds“, click_001 | CC0 |
-| audio/loop-shopping.mp3 | https://opengameart.org/content/calm-loop | wipics, „Calm Loop“ (Relaxing_0.mp3) | CC0 |
+| audio/loop-shopping.mp3 | https://opengameart.org/content/calm-loop | wipics, „Calm Loop“ (relaxing.mp3) | CC0 |
 | audio/loop-cooking.mp3 | https://opengameart.org/content/happy-lullaby-song17 | cynicmusic, „Happy Lullaby (song17)“ | CC0 |
 | audio/loop-social.mp3 | https://opengameart.org/content/jrpg-piano | Joth, „JRPG Piano“ | CC0 |
