@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import de from '../../locales/de.json' with { type: 'json' };
-import type { AudioSnapshot } from '../../src/audio/audioService';
+import type { AudioPlaybackStatus, AudioSnapshot } from '../../src/audio/audioService';
 import {
   answerQuiz,
   collectErrors,
@@ -24,11 +24,29 @@ const MOBILE = 'mobil-hochkant';
 const TOGGLE = 'audio:toggle';
 const AUDIO_KEY = 'vquest.audio';
 
-async function audioOf(page: Page): Promise<AudioSnapshot & { label: string }> {
+type HookAudio = AudioSnapshot & AudioPlaybackStatus & { label: string };
+
+async function audioOf(page: Page): Promise<HookAudio> {
   const audio = (await hookState(page)).audio;
   if (audio === undefined) throw new Error('Kein Ton-Zustand im Hook');
-  return audio as AudioSnapshot & { label: string };
+  return audio as HookAudio;
 }
+
+/** Wartet, bis der Audio-Kontext läuft und der Loop tatsächlich spielt; liefert diesen Schnappschuss. */
+async function waitForAudiblePlayback(page: Page, loop: string): Promise<HookAudio> {
+  const handle = await page.waitForFunction(
+    (name) => {
+      const audio = window.__VQUEST__?.audio;
+      return audio?.contextState === 'running' && audio.loopPlaying && audio.loop === name ? JSON.stringify(audio) : false;
+    },
+    loop,
+    { timeout: 10_000 },
+  );
+  return JSON.parse(String(await handle.jsonValue())) as HookAudio;
+}
+
+const DIAGNOSE = '#audio-diagnose';
+const diagnosePrefix = de.audio.diagnose.line.split('{{')[0] ?? '';
 
 async function waitForEffects(page: Page, effect: keyof AudioSnapshot['effects'], count: number): Promise<void> {
   await page.waitForFunction(([name, n]) => window.__VQUEST__?.audio?.effects[name] === n, [effect, count] as const);
@@ -92,6 +110,44 @@ test.describe('Ton', () => {
     await page.waitForFunction(() => window.__VQUEST__?.audio?.muted === true);
     await tapTarget(page, TOGGLE);
     await page.waitForFunction(() => window.__VQUEST__?.audio?.muted === false);
+    expect(errors).toEqual([]);
+  });
+
+  test('Level 1: nach dem ersten Tipp läuft der Audio-Kontext und der Loop spielt wirklich', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startReaction(page, { seed: 7, start: false });
+    const audio = await waitForAudiblePlayback(page, 'shopping');
+    // Ein abspielbares Format ist gewählt und alle Sounds sind geladen, keiner übersprungen
+    expect(['m4a', 'ogg']).toContain(audio.format);
+    expect(audio.soundsLoaded).toBe(audio.soundsTotal);
+    expect(audio.soundsTotal).toBe(7);
+    // Verlassen: der Loop endet auch tatsächlich
+    await tapTarget(page, 'back');
+    await waitForScene(page, 'path');
+    await page.waitForFunction(() => window.__VQUEST__?.audio?.loop === null && window.__VQUEST__.audio.loopPlaying === false);
+    expect(errors).toEqual([]);
+  });
+
+  test('Ton-Diagnose: Zeile nur mit ?tondiagnose, Texte aus de.json, folgt dem Zustand', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('./');
+    await waitForScene(page, 'start');
+    await expect(page.locator(DIAGNOSE)).toHaveCount(0);
+
+    await page.goto('./?tondiagnose');
+    await waitForScene(page, 'start');
+    const line = page.locator(DIAGNOSE);
+    await expect(line).toBeVisible();
+    await expect(line).toContainText(diagnosePrefix);
+    // Die Zeile nimmt keine Eingaben an: der Tipp auf die Karte wirkt
+    await tapTarget(page, 'character:jonas');
+    await waitForScene(page, 'path');
+    await tapTarget(page, 'station:jonas-01');
+    await waitForScene(page, 'play');
+    await waitForAudiblePlayback(page, 'shopping');
+    await expect(line).toContainText(de.audio.diagnose.state.running);
+    await expect(line).toContainText(de.audio.diagnose.loopPlaying);
+    await expect(line).toContainText('7/7');
     expect(errors).toEqual([]);
   });
 

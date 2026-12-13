@@ -3,7 +3,7 @@
 // Sitzung, ein Ansichtsmodell oder ein Phaser-Objekt selbst. Eine Änderung am Hook von außen wirkt
 // daher nie auf Spiel oder Speicher. Es gibt keine schreibende Testfunktion.
 import type { GameState, LifeValueKey, LifeValues, Stars } from './core';
-import type { AudioSnapshot } from './audio/audioService';
+import type { AudioPlaybackStatus, AudioSnapshot } from './audio/audioService';
 import type { MinigameHookState } from './minigames/host';
 import type { ViewName } from './ui/navigation';
 import type { PathStationView } from './ui/pathView';
@@ -51,8 +51,11 @@ export interface VQuestTestState {
   readonly lifeValues?: ReadonlyArray<{ readonly key: LifeValueKey; readonly value: number; readonly fill: number }>;
   readonly overlay?: { readonly stationId: string; readonly previewButtons: readonly number[] } | null;
   readonly hint?: string | null;
-  /** Ton: Stummschaltung, Beschriftung des Schalters, gewünschter Loop und Zahl der ausgelösten Effekte. */
-  readonly audio?: AudioSnapshot & { readonly label: string };
+  /**
+   * Ton: Stummschaltung, Beschriftung des Schalters, gewünschter Loop und Zahl der ausgelösten Effekte;
+   * dazu der echte Zustand am Gerät (Audio-Kontext, spielender Loop, Format, geladene Sounds).
+   */
+  readonly audio?: AudioSnapshot & AudioPlaybackStatus & { readonly label: string };
   /** Aktueller Spielstand der Sitzung, nach jeder Verbuchung neu. */
   readonly save?: GameState;
   /** Spielszene: Phase, Station und Eingabe des Minispiels. */

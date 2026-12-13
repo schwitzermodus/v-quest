@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test --project=mobil-hochkant --project=desktop",
     "test:e2e:smoke": "playwright test --grep @smoke",
-    "content:check": "vitest run tests/content"
+    "content:check": "vitest run tests/content",
+    "assets:audio": "node scripts/assets/convert-audio.mjs"
   },
   "dependencies": {
     "i18next": "^27.2.10",

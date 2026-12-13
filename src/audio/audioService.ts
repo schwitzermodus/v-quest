@@ -27,6 +27,18 @@ export interface AudioSnapshot {
   readonly effects: Readonly<Record<EffectName, number>>;
 }
 
+/** Was am Gerät tatsächlich passiert (Test-Hook und Ton-Diagnose), im Unterschied zum gewünschten Zustand. */
+export interface AudioPlaybackStatus {
+  /** Zustand des Audio-Kontexts (`running`, `suspended`, `interrupted`, `closed`); `none` ohne Web Audio. */
+  readonly contextState: string;
+  /** Der Loop spielt wirklich: gestartet und der Kontext läuft. */
+  readonly loopPlaying: boolean;
+  /** Geladenes Tonformat, `null` ohne abspielbares. */
+  readonly format: 'm4a' | 'ogg' | null;
+  readonly soundsLoaded: number;
+  readonly soundsTotal: number;
+}
+
 export interface AudioServiceOptions {
   readonly storage?: StorageLike | null;
   readonly backend?: AudioBackend;
