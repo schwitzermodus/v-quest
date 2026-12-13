@@ -52,3 +52,10 @@ Meilenstein nach Change quiz-station (Stand 2026-12-10): alle 11 Wissenskarten u
 | 14 | Quizfrage 3 `origins` | Gelatine/Bindegewebe, Karmin/Schildläuse, Bienenwachs/Bienenwaben | [VZ vegane Lebensmittel erkennen](https://www.verbraucherzentrale.de/wissen/lebensmittel/gesund-ernaehren/vegetarische-und-vegane-lebensmittel-erkennen-worauf-muss-ich-achten-68457) (Gelatine, Karmin); [VZ Hamburg Trennmittel](https://www.vzhh.de/themen/lebensmittel-ernaehrung/zusatzstoffe-e-nummern/trennmittel-untrennbar-von-lebensmitteln) (Bienenwachs) | 2026-12-10 | belegt (zwei Quellen, `source` nennt eine) | ok |
 | 15 | Quizfrage 4 `baking` | Ei → Apfelmus, Butter → Rapsöl, Milch → Haferdrink | [ProVeg Vegan backen](https://proveg.org/de/5-pros/pro-genuss/vegan-backen); [ProVeg International](https://proveg.org/news/top-dairy-and-egg-substitutes-for-plant-based-baking/) (Hafer) | 2026-12-10 | belegt | ok |
 | 16 | Quizfrage 5 `b12` | DGE-Voraussetzung: Vitamin-B12-Präparat; Hinweis auf ärztlichen Rat | [Ernährungs Umschau 7/2024](https://ernaehrungs-umschau.de/download/neubewertung-der-dge-position-zu-veganer-ernaehrung/) | 2026-12-10 | belegt | ok |
+
+Change `stil-pop-comic` (Stand 2026-12-13, Prüfer: vq-inhalt): keine Wissensaussagen, nur Ton (`sticker.zack`, `sticker.combo`: ok) und Schrift-Lizenzen. Quellen geöffnet am 2026-12-13.
+
+| Nr. | Schlüssel | Aussage (gekürzt) | Quelle | Abgerufen | Urteil | Ton |
+| --- | --- | --- | --- | --- | --- | --- |
+| 17 | Asset `fonts/lilita-one-400.woff2` | Lilita One, OFL-1.1, Juan Montoreano, reservierter Name „Lilita“; unverändert (nur WOFF2-Verpackung), Lizenztext identisch | [google/fonts OFL.txt](https://github.com/google/fonts/blob/main/ofl/lilitaone/OFL.txt) | 2026-12-13 | belegt | - |
+| 18 | Asset `fonts/nunito-700/900.woff2` | Nunito, OFL-1.1, The Nunito Project Authors, kein reservierter Name, Subset erlaubt; Lizenztext identisch | [google/fonts OFL.txt](https://github.com/google/fonts/blob/main/ofl/nunito/OFL.txt) | 2026-12-13 | belegt | - |
