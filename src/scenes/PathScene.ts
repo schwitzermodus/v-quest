@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { AUDIO_TOGGLE_LEFT, COLORS, GAME_WIDTH, SWITCH_DELAY_MS } from '../config';
+import { AUDIO_TOGGLE_LEFT, COLORS, GAME_WIDTH, PALETTE, STYLE, SWITCH_DELAY_MS } from '../config';
 import { getCard, getCharacterData, getLevel, getPathStationIds, type CharacterData } from '../content';
 import type { Stars } from '../core';
 import { t } from '../i18n';
@@ -8,12 +8,16 @@ import { previewResult } from '../preview';
 import { publishTestState, resetSceneTestState } from '../testHook';
 import { addAudioToggle } from '../ui/audioToggle';
 import { ComingSoonOverlay } from '../ui/comingSoonOverlay';
+import { addDotBackground } from '../ui/dotBackground';
 import { Hint } from '../ui/hint';
 import { buildLexiconPages } from '../ui/lexiconView';
 import { LifeValuesBar } from '../ui/lifeValuesBar';
+import { prefersReducedMotion } from '../ui/motion';
 import { navigationLock } from '../ui/navigation';
 import { buildPathView, resolveStationAction, type PathStationView, type PathView } from '../ui/pathView';
 import { addPreviewStrip, SceneUi } from '../ui/sceneUi';
+import { addStickerButton } from '../ui/stickerButton';
+import { drawStickerPanel, tiltFor } from '../ui/stickerPanel';
 import { makeTappable, type Tappable } from '../ui/tapTarget';
 import type { GameContext } from './context';
 
@@ -46,6 +50,13 @@ const STAR_OFFSET_Y = STATION_RADIUS + 24;
 const HEADER_TITLE_X = 305;
 const BACK_WIDTH = 172;
 const BACK_HEIGHT = 76;
+/** Puls der nächsten Station (Skalierung 1,0 ↔ 1,05) und Wackeln einer gesperrten (±6). */
+const PULSE_SCALE = 1.05;
+const PULSE_MS = 900;
+const LOCKED_SHAKE_X = 6;
+const LOCKED_SHAKE_MS = 200;
+/** Ring in Figurenfarbe innerhalb der nächsten Station. */
+const NEXT_RING_RADIUS = STATION_RADIUS - 14;
 
 function hexColor(value: string): number {
   return Number.parseInt(value.replace('#', ''), 16);
@@ -103,6 +114,7 @@ export class PathScene extends Phaser.Scene {
     this.ui = new SceneUi(this);
     this.top = addPreviewStrip(this.ui, preview);
     this.view = this.buildView();
+    addDotBackground(this.ui, PALETTE.yellow);
 
     this.buildHeader();
     addAudioToggle(this.ui, this.top);
@@ -219,35 +231,30 @@ export class PathScene extends Phaser.Scene {
     const centerY = top + HEADER_HEIGHT / 2;
     this.ui.setContainer('header', { x: 0, y: top, width: GAME_WIDTH, height: HEADER_HEIGHT });
 
-    const back = this.add.container(20 + 180 / 2, centerY);
-    const bg = this.add.graphics();
-    bg.fillStyle(COLORS.card, 1);
-    bg.fillRoundedRect(-BACK_WIDTH / 2, -BACK_HEIGHT / 2, BACK_WIDTH, BACK_HEIGHT, BACK_HEIGHT / 2);
-    bg.lineStyle(3, COLORS.cardMutedBorder, 1);
-    bg.strokeRoundedRect(-BACK_WIDTH / 2, -BACK_HEIGHT / 2, BACK_WIDTH, BACK_HEIGHT, BACK_HEIGHT / 2);
-    back.add(bg);
-    this.ui.addText(back, 0, 0, t('path.back'), 'header', { fontStyle: 'bold' }).setOrigin(0.5);
-    this.backButton = makeTappable(this.ui, back, {
+    this.backButton = addStickerButton(this.ui, null, {
       id: 'back',
+      x: 20 + 180 / 2,
+      y: centerY,
       width: BACK_WIDTH,
       height: BACK_HEIGHT,
       tapWidth: 180,
       tapHeight: 100,
+      label: t('path.back'),
+      container: 'header',
+      fontSize: 32,
       lock: navigationLock(this.context.navigation),
       onTap: () => this.context.navigation.requestBack('path'),
-    });
+    }).tappable;
 
     const character = this.character;
     if (character !== undefined) {
-      this.ui
-        .addText(null, HEADER_TITLE_X, top + 38, t(character.nameKey), 'header', { fontSize: '40px', fontStyle: 'bold' })
-        .setOrigin(0.5);
+      this.ui.addText(null, HEADER_TITLE_X, top + 38, t(character.nameKey), 'header', { fontSize: '44px' }, 'title').setOrigin(0.5);
       this.ui
         .addText(null, HEADER_TITLE_X, top + 86, t(character.stageNameKey), 'header', { color: COLORS.textMuted })
         .setOrigin(0.5);
     }
     this.starsText = this.ui
-      .addText(null, AUDIO_TOGGLE_LEFT - 12, centerY, this.starsLabel(), 'header', { fontStyle: 'bold' })
+      .addText(null, AUDIO_TOGGLE_LEFT - 12, centerY, this.starsLabel(), 'header', { fontStyle: '900' })
       .setOrigin(1, 0.5);
   }
 
@@ -258,14 +265,18 @@ export class PathScene extends Phaser.Scene {
     this.ui.setContainer('lexicon:row', { x: GAME_WIDTH / 2 - LEXICON_WIDTH / 2, y, width: LEXICON_WIDTH, height: LEXICON_HEIGHT });
     this.lexiconCount = buildLexiconPages(this.context.session.state.seenCards, getCard).total;
     const row = this.add.container(GAME_WIDTH / 2, y + LEXICON_HEIGHT / 2);
-    const bg = this.add.graphics();
-    bg.fillStyle(COLORS.card, 1);
-    bg.fillRoundedRect(-LEXICON_WIDTH / 2, -LEXICON_HEIGHT / 2, LEXICON_WIDTH, LEXICON_HEIGHT, LEXICON_HEIGHT / 2);
-    bg.lineStyle(4, COLORS.accentValue, 1);
-    bg.strokeRoundedRect(-LEXICON_WIDTH / 2, -LEXICON_HEIGHT / 2, LEXICON_WIDTH, LEXICON_HEIGHT, LEXICON_HEIGHT / 2);
-    row.add(bg);
+    const panel = drawStickerPanel(this, row, {
+      width: LEXICON_WIDTH - STYLE.shadow,
+      height: LEXICON_HEIGHT - STYLE.shadow,
+      fill: PALETTE.white,
+      radius: STYLE.radiusLarge,
+      angle: tiltFor(1) / 2,
+      x: -STYLE.shadow / 2,
+      y: -STYLE.shadow / 2,
+    });
+    this.ui.trackPanel('lexicon:open', panel);
     this.ui
-      .addText(row, 0, 0, t('path.lexicon', { count: this.lexiconCount }), 'lexicon:row', { fontSize: '36px', fontStyle: 'bold' })
+      .addText(row, 0, -STYLE.shadow / 2, t('path.lexicon', { count: this.lexiconCount }), 'lexicon:row', { fontSize: '36px', fontStyle: '900' })
       .setOrigin(0.5);
     this.lexiconButton = makeTappable(this.ui, row, {
       id: 'lexicon:open',
@@ -296,6 +307,7 @@ export class PathScene extends Phaser.Scene {
 
     const road = this.add.graphics();
     this.stationLayer.add(road);
+    this.ui.setPulse(null);
     for (let i = 0; i + 1 < positions.length; i++) {
       const a = positions[i];
       const b = positions[i + 1];
@@ -314,6 +326,9 @@ export class PathScene extends Phaser.Scene {
     this.stationLayer.add(container);
     const open = station.state === 'open';
     const characterColor = this.character !== undefined ? hexColor(this.character.color) : COLORS.primary;
+    // Innerer Teil (Fläche, Nummer, Schloss, Sterne) pulsiert oder wackelt, die Tippfläche bleibt ruhig
+    const body = this.add.container(0, 0);
+    container.add(body);
 
     this.ui.setContainer(`circle:${station.id}`, {
       x: x - STATION_RADIUS,
@@ -328,32 +343,40 @@ export class PathScene extends Phaser.Scene {
         width: RING_EXTENT * 2,
         height: RING_EXTENT * 2,
       });
-      const ring = this.add.graphics();
-      ring.lineStyle(8, characterColor, 1);
-      ring.strokeCircle(0, 0, STATION_RADIUS + 18);
-      container.add(ring);
-      ring.once(Phaser.GameObjects.Events.DESTROY, () => this.tweens.killTweensOf(ring));
-      this.tweens.add({ targets: ring, scale: 1.12, alpha: 0.35, duration: 750, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
 
-    const shape = this.add.graphics();
-    const fill = !open ? COLORS.locked : station.kind === 'quiz' ? COLORS.accentValue : characterColor;
-    shape.fillStyle(fill, 1);
-    shape.lineStyle(6, COLORS.white, 1);
-    if (station.kind === 'quiz') {
-      shape.fillRoundedRect(-STATION_RADIUS, -STATION_RADIUS, STATION_RADIUS * 2, STATION_RADIUS * 2, 28);
-      shape.strokeRoundedRect(-STATION_RADIUS, -STATION_RADIUS, STATION_RADIUS * 2, STATION_RADIUS * 2, 28);
-    } else {
-      shape.fillCircle(0, 0, STATION_RADIUS);
-      shape.strokeCircle(0, 0, STATION_RADIUS);
+    // Weiße Sticker-Station (Quiz eckig), gesperrt in Creme, die nächste mit Schatten 12 und Ring
+    const panel = drawStickerPanel(this, body, {
+      width: STATION_RADIUS * 2,
+      height: STATION_RADIUS * 2,
+      fill: open ? PALETTE.white : PALETTE.locked,
+      shape: station.kind === 'quiz' ? 'rounded' : 'circle',
+      radius: STYLE.radiusLarge,
+      shadow: station.next ? STYLE.shadowHighlight : STYLE.shadow,
+      angle: station.kind === 'quiz' ? tiltFor(station.number) : 0,
+    });
+    this.ui.trackPanel(id, panel);
+    const accent = station.kind === 'quiz' ? PALETTE.hint : characterColor;
+    if (station.next) {
+      const ring = this.add.graphics();
+      ring.lineStyle(STYLE.outline, accent, 1);
+      if (station.kind === 'quiz') {
+        const side = NEXT_RING_RADIUS * 2;
+        ring.strokeRoundedRect(-side / 2, -side / 2, side, side, STYLE.radius - 6).setAngle(tiltFor(station.number));
+      } else ring.strokeCircle(0, 0, NEXT_RING_RADIUS);
+      body.add(ring);
     }
-    container.add(shape);
     this.ui
-      .addText(container, 0, 0, String(station.number), id, { fontSize: '48px', fontStyle: 'bold', color: COLORS.whiteText })
+      .addText(body, 0, 0, String(station.number), id, { fontSize: '56px', color: open ? `#${accent.toString(16).padStart(6, '0')}` : COLORS.textMuted }, 'title')
       .setOrigin(0.5);
 
-    if (!open) container.add(this.drawLock(STATION_RADIUS - 16, STATION_RADIUS - 16));
-    if (station.stars !== null) container.add(this.drawStars(station.stars));
+    if (!open) body.add(this.drawLock(STATION_RADIUS - 16, STATION_RADIUS - 16));
+    if (station.stars !== null) body.add(this.drawStars(station.stars));
+    if (station.next && !prefersReducedMotion()) {
+      body.once(Phaser.GameObjects.Events.DESTROY, () => this.tweens.killTweensOf(body));
+      this.tweens.add({ targets: body, scale: PULSE_SCALE, duration: PULSE_MS / 2, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.ui.setPulse(station.id, body);
+    }
 
     const titleX = titleRight ? STATION_RADIUS + TITLE_GAP : -(STATION_RADIUS + TITLE_GAP);
     this.ui
@@ -378,13 +401,13 @@ export class PathScene extends Phaser.Scene {
       tapHeight: STATION_TAP_SIZE,
       peakFactor: 1.1,
       lock: open ? navigationLock(this.context.navigation) : undefined,
-      onTap: () => this.onStationTap(station),
+      onTap: () => this.onStationTap(station, body),
     });
     tappable.setEnabled(this.pathEnabled);
     this.stationTappables.push(tappable);
   }
 
-  private onStationTap(station: PathStationView): void {
+  private onStationTap(station: PathStationView, body: Phaser.GameObjects.Container): void {
     const level = getLevel(station.id);
     const action =
       level === undefined
@@ -403,14 +426,35 @@ export class PathScene extends Phaser.Scene {
       );
       return;
     }
+    this.shakeLocked(body);
     const nextId = this.view.nextStationId;
     const next = nextId === null ? undefined : this.view.stations.find((s) => s.id === nextId);
     if (next !== undefined) this.hint.show(t('path.lockedHint', { title: t(next.titleKey) }));
   }
 
+  /** Gesperrte Station wackelt kurz seitlich, ohne Fehlerton; bei reduzierter Bewegung nicht. */
+  private shakeLocked(body: Phaser.GameObjects.Container): void {
+    if (prefersReducedMotion() || !body.active) return;
+    this.tweens.killTweensOf(body);
+    body.x = 0;
+    this.tweens.add({
+      targets: body,
+      x: LOCKED_SHAKE_X,
+      duration: LOCKED_SHAKE_MS / 4,
+      yoyo: true,
+      repeat: 1,
+      ease: 'Sine.easeInOut',
+      onComplete: () => {
+        if (body.active) body.x = 0;
+      },
+    });
+    this.ui.countStyle('lockedShakes');
+  }
+
   private drawLock(x: number, y: number): Phaser.GameObjects.Graphics {
     const lock = this.add.graphics();
-    lock.fillStyle(COLORS.lockedDark, 1);
+    lock.fillStyle(PALETTE.ink, 1);
+    lock.fillCircle(x + 3, y + 3, 26);
     lock.fillCircle(x, y, 26);
     lock.lineStyle(5, COLORS.white, 1);
     lock.beginPath();
@@ -425,9 +469,9 @@ export class PathScene extends Phaser.Scene {
     const stars = this.add.graphics();
     for (let i = 0; i < 3; i++) {
       const points = starPoints((i - 1) * STAR_SPACING, STAR_OFFSET_Y, STAR_RADIUS);
-      stars.fillStyle(i < filled ? COLORS.starFilled : COLORS.starEmpty, 1);
+      stars.fillStyle(i < filled ? PALETTE.star : PALETTE.white, 1);
       stars.fillPoints(points, true);
-      stars.lineStyle(3, COLORS.white, 1);
+      stars.lineStyle(3, PALETTE.ink, 1);
       stars.strokePoints(points, true);
     }
     return stars;
@@ -466,7 +510,7 @@ function drawDashedCurve(graphics: Phaser.GameObjects.Graphics, a: { x: number; 
     };
   };
   const samples = 40;
-  graphics.lineStyle(12, COLORS.path, 1);
+  graphics.lineStyle(10, PALETTE.ink, 1);
   for (let i = 0; i < samples; i += 2) {
     const p = point(i / samples);
     const q = point((i + 1) / samples);

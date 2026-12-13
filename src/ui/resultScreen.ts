@@ -1,14 +1,21 @@
-// Ergebnis-Screen zeichnen (Modell: resultView.ts). Maße nach design.md, Entscheidung 8.
+// Ergebnis-Screen zeichnen (Modell: resultView.ts). Pop-Comic: Sterne stempeln einzeln ein
+// (stamp.ts) mit Bildschirmwackeln und Ton, die Figur jubelt oder wippt, „Nochmal“ ist der größte,
+// bunteste Knopf. Der Endzustand entspricht dem bisherigen Ergebnis.
 import Phaser from 'phaser';
 import { currentAudio } from '../audio/current';
-import { AUDIO_TOGGLE_LEFT, COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { AUDIO_TOGGLE_LEFT, COLORS, GAME_HEIGHT, GAME_WIDTH, PALETTE, STYLE } from '../config';
 import { currentLanguage, t } from '../i18n';
 import type { HookRect } from '../testHook';
+import { cheer, drawCharacter, hexColor, wobble, type DrawnCharacter } from './characterArt';
+import { prefersReducedMotion } from './motion';
 import { formatDelta, type ResultView } from './resultView';
 import type { SceneUi } from './sceneUi';
+import { stampEnd, stampSchedule } from './stamp';
 import { starPoints } from './starShape';
+import { addStickerButton } from './stickerButton';
+import { drawStickerPanel } from './stickerPanel';
 import type { TapLock } from './tapGuard';
-import { makeTappable, type Tappable } from './tapTarget';
+import type { Tappable } from './tapTarget';
 
 export const RESULT_CONTAINER = 'result';
 
@@ -18,15 +25,25 @@ const TITLE_X = 220;
 const TITLE_WIDTH = AUDIO_TOGGLE_LEFT - TITLE_X - 12;
 const STAR_Y = 250;
 const STAR_RADIUS = 60;
-const STAR_SPACING = 140;
-const BUTTON_WIDTH = 300;
+const STAR_SPACING = 136;
+/** Sterne rücken nach rechts, links daneben steht die Figur auf ihrer Plakette. */
+const STARS_CENTER_X = 420;
+const FIGURE_X = 104;
+const FIGURE_SIZE = 96;
+/** „Nochmal“ ist größer und bunter als „Weiter“. */
+const AGAIN_WIDTH = 340;
+const AGAIN_HEIGHT = 112;
+const CONTINUE_WIDTH = 256;
 const BUTTON_HEIGHT = 100;
 const BUTTON_GAP = 24;
 const BUTTON_Y = 1130;
 const GAP = 16;
-/** Abstand der Stern-Töne, der erste kurz nach dem Erscheinen. */
-const STAR_SOUND_MS = 300;
 const TEXT_WIDTH = 640;
+/** Titel poppt nach dem letzten Stern kurz auf. */
+const TITLE_POP_SCALE = 1.15;
+const TITLE_POP_MS = 220;
+/** Zwischen letztem Einschlag und Jubeln. */
+const CHEER_DELAY_MS = 120;
 
 export interface ResultScreenOptions {
   readonly ui: SceneUi;
@@ -37,6 +54,8 @@ export interface ResultScreenOptions {
   readonly againLock: TapLock;
   readonly onAgain: () => void;
   readonly onContinue: () => void;
+  /** Figur der Station: jubelt bei mindestens einem Stern, wippt sonst freundlich. */
+  readonly character?: { readonly id: string; readonly color: string };
 }
 
 export interface ResultScreen {
@@ -59,19 +78,89 @@ export function buildResultScreen(options: ResultScreenOptions): ResultScreen {
     wordWrap: { width: TITLE_WIDTH, useAdvancedWrap: true },
   }).setOrigin(0, 0.5);
 
-  // Drei Sternplätze
-  const stars = scene.add.graphics();
-  layer.add(stars);
-  for (let i = 0; i < 3; i++) {
-    const points = starPoints(centerX + (i - 1) * STAR_SPACING, top + STAR_Y, STAR_RADIUS);
-    stars.fillStyle(i < view.stars ? COLORS.starFilled : COLORS.starEmpty, 1);
-    stars.fillPoints(points, true);
-    stars.lineStyle(4, COLORS.white, 1);
-    stars.strokePoints(points, true);
-  }
+  // Drei Sternplätze: leere Umrisse sofort, vergebene Sterne stempeln nacheinander ein
+  const reduced = prefersReducedMotion();
+  const timers: Phaser.Time.TimerEvent[] = [];
+  let destroyed = false;
+  const slots = Array.from({ length: 3 }, (_, i) => {
+    const x = STARS_CENTER_X + (i - 1) * STAR_SPACING;
+    const y = top + STAR_Y;
+    const empty = scene.add.graphics();
+    drawStar(empty, x, y, PALETTE.white, STYLE.shadow);
+    layer.add(empty);
+    const stamp = scene.add.container(x, y).setVisible(false);
+    const filled = scene.add.graphics();
+    drawStar(filled, 0, 0, PALETTE.star, STYLE.shadowHighlight);
+    stamp.add(filled);
+    layer.add(stamp);
+    return { stamp, stamped: false };
+  });
+  ui.setStars(() => slots.map((slot) => ({ filled: slot.stamped, scale: slot.stamp.active ? slot.stamp.scale : 1 })));
 
-  // Ein Ton je vergebenem Stern, nacheinander
-  for (let i = 0; i < view.stars; i++) scene.time.delayedCall(STAR_SOUND_MS * (i + 1), () => currentAudio().play('star'));
+  // Figur auf ihrer Plakette links neben den Sternen
+  const character = options.character;
+  let figure: DrawnCharacter | null = null;
+  if (character !== undefined) {
+    drawStickerPanel(scene, layer, {
+      width: FIGURE_SIZE + 24,
+      height: FIGURE_SIZE + 24,
+      fill: hexColor(character.color),
+      shape: 'circle',
+      x: FIGURE_X,
+      y: top + STAR_Y,
+    });
+    figure = drawCharacter(scene, layer, character.id, character.color, FIGURE_X, top + STAR_Y, FIGURE_SIZE);
+    // Originalfarben der Grafik heben sich von der farbigen Plakette ab
+    for (const child of figure.inner.list) if (child instanceof Phaser.GameObjects.Image) child.setTint(PALETTE.white);
+  }
+  let titleText: Phaser.GameObjects.Text | null = null;
+
+  const later = (ms: number, callback: () => void): void => {
+    timers.push(
+      scene.time.delayedCall(ms, () => {
+        if (!destroyed) callback();
+      }),
+    );
+  };
+  const steps = stampSchedule(view.stars, reduced);
+  for (const step of steps) {
+    const slot = slots[step.index];
+    if (slot === undefined) continue;
+    later(step.at, () => {
+      slot.stamp.setVisible(true).setScale(step.fromScale).setAlpha(reduced ? 0 : 1);
+      scene.tweens.add({
+        targets: slot.stamp,
+        scale: 1,
+        alpha: 1,
+        duration: step.duration,
+        ease: reduced ? 'Linear' : 'Quad.easeIn',
+        onComplete: () => {
+          if (destroyed) return;
+          // Einschlag: Ton, Bildschirmwackeln (nicht bei reduzierter Bewegung), Meldung
+          slot.stamped = true;
+          currentAudio().play('star');
+          if (step.shake) {
+            scene.cameras.main.shake(STYLE.shakeMs, STYLE.shakeIntensity);
+            ui.countStyle('shakes');
+          }
+          ui.countStyle('stamped');
+        },
+      });
+    });
+  }
+  // Danach jubelt die Figur (oder wippt bei 0 Sternen), zuletzt poppt der Titel
+  const end = stampEnd(steps);
+  later(end + CHEER_DELAY_MS, () => {
+    if (figure !== null) {
+      if (view.stars > 0) {
+        if (cheer(scene, figure)) ui.countStyle('cheers');
+      } else if (wobble(scene, figure)) ui.countStyle('wobbles');
+    }
+    if (!reduced && titleText !== null && titleText.active) {
+      titleText.setScale(TITLE_POP_SCALE);
+      scene.tweens.add({ targets: titleText, scale: 1, duration: TITLE_POP_MS, ease: 'Back.easeOut' });
+    }
+  });
 
   let y = top + STAR_Y + STAR_RADIUS + 40;
   const centered = (
@@ -89,12 +178,19 @@ export function buildResultScreen(options: ResultScreenOptions): ResultScreen {
     return text;
   };
 
-  centered(t(view.titleKey), { fontSize: '44px', fontStyle: 'bold' }, GAP);
+  titleText = ui.addText(layer, centerX, y, t(view.titleKey), RESULT_CONTAINER, {
+    align: 'center',
+    fontSize: '48px',
+    color: PALETTE.text,
+    wordWrap: { width: TEXT_WIDTH, useAdvancedWrap: true },
+  }, 'title');
+  titleText.setOrigin(0.5, 0);
+  y += titleText.height + GAP;
   if (view.bestNoteKey !== null) {
     centered(t(view.bestNoteKey, { count: view.bestStars }), { color: COLORS.textMuted }, GAP);
   }
   if (view.unlockedTitleKey !== null) {
-    centered(t('result.unlocked', { title: t(view.unlockedTitleKey) }), { fontSize: '36px', fontStyle: 'bold', color: COLORS.accent }, GAP * 2);
+    centered(t('result.unlocked', { title: t(view.unlockedTitleKey) }), { fontSize: '36px', fontStyle: '900', color: COLORS.accent }, GAP * 2);
   }
   if (view.lifeValueRows.length === 0) {
     centered(t('result.noChange'), { color: COLORS.textMuted }, GAP);
@@ -106,33 +202,64 @@ export function buildResultScreen(options: ResultScreenOptions): ResultScreen {
           delta: formatDelta(row.delta, currentLanguage()),
           value: row.value,
         }),
-        { fontStyle: 'bold', color: row.delta > 0 ? COLORS.primaryText : COLORS.text },
+        { fontStyle: '900', color: row.delta > 0 ? COLORS.primaryText : COLORS.text },
         GAP,
       );
     }
   }
 
   const buttons: Tappable[] = [];
-  const addButton = (id: string, label: string, x: number, fill: number, lock: TapLock, onTap: () => void): void => {
-    const button = scene.add.container(x, BUTTON_Y);
-    const bg = scene.add.graphics();
-    bg.fillStyle(fill, 1);
-    bg.fillRoundedRect(-BUTTON_WIDTH / 2, -BUTTON_HEIGHT / 2, BUTTON_WIDTH, BUTTON_HEIGHT, BUTTON_HEIGHT / 2);
-    button.add(bg);
-    ui.addText(button, 0, 0, label, RESULT_CONTAINER, { fontStyle: 'bold', color: COLORS.whiteText }).setOrigin(0.5);
-    layer.add(button);
-    buttons.push(makeTappable(ui, button, { id, width: BUTTON_WIDTH, height: BUTTON_HEIGHT, lock, onTap }));
-  };
-  const offset = (BUTTON_WIDTH + BUTTON_GAP) / 2;
-  addButton('result:again', t('result.again'), centerX - offset, COLORS.accentValue, options.againLock, options.onAgain);
-  addButton('result:continue', t('result.continue'), centerX + offset, COLORS.primary, options.continueLock, options.onContinue);
+  const rowLeft = centerX - (AGAIN_WIDTH + BUTTON_GAP + CONTINUE_WIDTH) / 2;
+  buttons.push(
+    addStickerButton(ui, layer, {
+      id: 'result:again',
+      x: rowLeft + AGAIN_WIDTH / 2,
+      y: BUTTON_Y,
+      width: AGAIN_WIDTH,
+      height: AGAIN_HEIGHT,
+      label: t('result.again'),
+      container: RESULT_CONTAINER,
+      fill: PALETTE.hint,
+      fontSize: 44,
+      lock: options.againLock,
+      onTap: options.onAgain,
+    }).tappable,
+    addStickerButton(ui, layer, {
+      id: 'result:continue',
+      x: rowLeft + AGAIN_WIDTH + BUTTON_GAP + CONTINUE_WIDTH / 2,
+      y: BUTTON_Y,
+      width: CONTINUE_WIDTH,
+      height: BUTTON_HEIGHT,
+      label: t('result.continue'),
+      container: RESULT_CONTAINER,
+      fill: PALETTE.white,
+      lock: options.continueLock,
+      onTap: options.onContinue,
+    }).tappable,
+  );
 
   return {
     buttons,
     destroy() {
+      destroyed = true;
+      for (const timer of timers) timer.remove(false);
+      for (const slot of slots) scene.tweens.killTweensOf(slot.stamp);
+      if (titleText !== null) scene.tweens.killTweensOf(titleText);
+      if (figure !== null) scene.tweens.killTweensOf(figure.inner);
+      ui.setStars(null);
       ui.forgetTexts(RESULT_CONTAINER);
       ui.setContainer(RESULT_CONTAINER, null);
       layer.destroy();
     },
   };
+}
+
+/** Stern mit harter Schattenkopie und schwarzer Kontur um (x, y). */
+function drawStar(graphics: Phaser.GameObjects.Graphics, x: number, y: number, fill: number, shadow: number): void {
+  graphics.fillStyle(PALETTE.ink, 1);
+  graphics.fillPoints(starPoints(x + shadow, y + shadow, STAR_RADIUS), true);
+  graphics.fillStyle(fill, 1);
+  graphics.fillPoints(starPoints(x, y, STAR_RADIUS), true);
+  graphics.lineStyle(STYLE.outline, PALETTE.ink, 1);
+  graphics.strokePoints(starPoints(x, y, STAR_RADIUS), true);
 }

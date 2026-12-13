@@ -200,7 +200,7 @@ test.describe('Wocheneinkauf in der Vorschau', () => {
     await openOverlay(page, 'jonas-01');
     const state = await hookState(page);
     const overlay = (state.textInfo ?? []).filter((i) => i.container === 'overlay').map((i) => i.text);
-    expect(overlay).toEqual(expect.arrayContaining(['Bereit?', 'Der große Wocheneinkauf', 'Spiel starten']));
+    expect(overlay).toEqual(expect.arrayContaining(['Bereit?', 'Der große Wocheneinkauf', 'SPIEL STARTEN']));
     expect(state.texts).not.toContain('Kommt bald!');
     expect(state.texts).not.toContain('Dieses Minispiel ist noch im Ofen. Bald kannst du hier loslegen!');
     expect(state.overlay?.previewButtons).toEqual([0, 1, 2, 3]);
@@ -248,7 +248,7 @@ test.describe('Wocheneinkauf in der Vorschau', () => {
     expect(state.overlay ?? null).toBeNull();
     expect(state.targets?.some((t) => t.id === 'overlay:play' || t.id === 'placeholder:try')).toBe(false);
     expect(state.texts).not.toContain('Bereit?');
-    expect(state.texts).not.toContain('Rahmen ausprobieren');
+    expect(state.texts).not.toContain('RAHMEN AUSPROBIEREN');
     await tapTarget(page, 'back');
     await waitForScene(page, 'path');
     await tapTarget(page, 'station:jonas-01');
@@ -265,7 +265,7 @@ test.describe('Wocheneinkauf in der Vorschau', () => {
     state = await hookState(page);
     expect(state.overlay ?? null).toBeNull();
     expect(state.texts).not.toContain('Bereit?');
-    expect(state.texts).not.toContain('Rahmen ausprobieren');
+    expect(state.texts).not.toContain('RAHMEN AUSPROBIEREN');
     await tapTarget(page, 'back');
     await waitForScene(page, 'path');
     await tapTarget(page, 'station:jonas-04');
@@ -274,7 +274,7 @@ test.describe('Wocheneinkauf in der Vorschau', () => {
     state = await hookState(page);
     expect(state.overlay ?? null).toBeNull();
     expect(state.texts).not.toContain('Bereit?');
-    expect(state.texts).not.toContain('Rahmen ausprobieren');
+    expect(state.texts).not.toContain('RAHMEN AUSPROBIEREN');
   });
 });
 
@@ -286,7 +286,7 @@ test.describe('Kleingedrucktes in der Vorschau', () => {
     await openOverlay(page, 'jonas-02');
     let state = await hookState(page);
     const overlay = (state.textInfo ?? []).filter((i) => i.container === 'overlay').map((i) => i.text);
-    expect(overlay).toEqual(expect.arrayContaining(['Bereit?', 'Das Kleingedruckte', 'Spiel starten']));
+    expect(overlay).toEqual(expect.arrayContaining(['Bereit?', 'Das Kleingedruckte', 'SPIEL STARTEN']));
     expect(overlay.some((t) => t.includes('Such- & Wimmelbild'))).toBe(true);
     expect(overlay.some((t) => t.includes('Gelassenheit'))).toBe(true);
     expect(state.texts).not.toContain('Kommt bald!');
@@ -318,7 +318,7 @@ test.describe('Kuchen ohne Ei in der Vorschau', () => {
     await openOverlay(page, 'jonas-03');
     let state = await hookState(page);
     const overlay = (state.textInfo ?? []).filter((i) => i.container === 'overlay').map((i) => i.text);
-    expect(overlay).toEqual(expect.arrayContaining(['Bereit?', 'Kuchen ohne Ei', 'Spiel starten']));
+    expect(overlay).toEqual(expect.arrayContaining(['Bereit?', 'Kuchen ohne Ei', 'SPIEL STARTEN']));
     expect(overlay.some((t) => t.includes('Puzzle & Kombinieren'))).toBe(true);
     expect(state.texts).not.toContain('Kommt bald!');
     expect((state.targets ?? []).map((t) => t.id)).toEqual(expect.arrayContaining(['overlay:play', 'placeholder:try', 'preview:0', 'preview:3']));
@@ -338,7 +338,7 @@ test.describe('Sonntagsessen in der Vorschau', () => {
     await openOverlay(page, 'jonas-04');
     let state = await hookState(page);
     const overlay = (state.textInfo ?? []).filter((i) => i.container === 'overlay').map((i) => i.text);
-    expect(overlay).toEqual(expect.arrayContaining(['Bereit?', 'Sonntagsessen bei Mias Eltern', 'Spiel starten']));
+    expect(overlay).toEqual(expect.arrayContaining(['Bereit?', 'Sonntagsessen bei Mias Eltern', 'SPIEL STARTEN']));
     expect(overlay.some((t) => t.includes('Dialog-Duell'))).toBe(true);
     expect(state.texts).not.toContain('Kommt bald!');
     expect((state.targets ?? []).map((t) => t.id)).toEqual(expect.arrayContaining(['overlay:play', 'placeholder:try', 'preview:0', 'preview:3']));
@@ -358,7 +358,7 @@ test.describe('Quiz-Station in der Vorschau', () => {
     await openOverlay(page, 'jonas-05');
     let state = await hookState(page);
     const overlay = (state.textInfo ?? []).filter((i) => i.container === 'overlay').map((i) => i.text);
-    expect(overlay).toEqual(expect.arrayContaining(['Bereit?', 'Die erste Woche', 'Spiel starten']));
+    expect(overlay).toEqual(expect.arrayContaining(['Bereit?', 'Die erste Woche', 'SPIEL STARTEN']));
     expect(overlay.some((t) => t.includes('Quiz'))).toBe(true);
     expect(state.texts).not.toContain('Kommt bald!');
     expect((state.targets ?? []).map((t) => t.id)).toEqual(expect.arrayContaining(['overlay:play', 'placeholder:try', 'preview:0', 'preview:3']));

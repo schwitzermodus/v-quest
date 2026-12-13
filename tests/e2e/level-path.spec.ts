@@ -378,7 +378,7 @@ test.describe('Overlay von Station 5 in der Vorschau („Bereit?“)', () => {
     await openPreviewPathWithStation5(page);
     await openOverlay(page, 'jonas-05');
     const overlay = ((await hookState(page)).textInfo ?? []).filter((i) => i.container === 'overlay').map((i) => i.text);
-    expect(overlay).toEqual(expect.arrayContaining([de.overlay.playTitle, 'Die erste Woche', de.overlay.play]));
+    expect(overlay).toEqual(expect.arrayContaining([de.overlay.playTitle, 'Die erste Woche', de.overlay.play.toLocaleUpperCase('de')]));
     expect(overlay.some((t) => t.includes(de.mechanics.quiz))).toBe(true);
     expect(overlay.some((t) => t.includes('Hier geht’s um'))).toBe(false);
     expect(overlay).not.toContain('Kommt bald!');

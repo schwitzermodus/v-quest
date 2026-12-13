@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { currentAudio } from '../audio/current';
 import { loopForLevel } from '../audio/loops';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
-import { getCard, getCards, getLevel, getPathStationIds, type LevelData } from '../content';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config';
+import { getCard, getCards, getCharacterData, getLevel, getPathStationIds, type LevelData } from '../content';
 import { t } from '../i18n';
 import { getMinigame } from '../minigames/registry';
 import { createPlaceholderMinigame } from '../minigames/placeholder';
@@ -11,14 +11,17 @@ import type { MinigameHandle, MinigameInput, MinigameModule } from '../minigames
 import { nextSeed, readSeed } from '../seed';
 import { publishTestState, resetSceneTestState, type VQuestTestState } from '../testHook';
 import { addAudioToggle } from '../ui/audioToggle';
+import { addDotBackground, setDotBackground } from '../ui/dotBackground';
 import { buildKnowledgeCard } from '../ui/knowledgeCardView';
 import { navigationLock } from '../ui/navigation';
 import { finishMinigame } from '../ui/playFlow';
 import { buildResultScreen, type ResultScreen } from '../ui/resultScreen';
 import type { ResultView } from '../ui/resultView';
 import { addPreviewStrip, SceneUi } from '../ui/sceneUi';
+import { addStickerButton } from '../ui/stickerButton';
+import { drawStickerPanel } from '../ui/stickerPanel';
 import { createTapLock } from '../ui/tapGuard';
-import { makeTappable, type Tappable } from '../ui/tapTarget';
+import type { Tappable } from '../ui/tapTarget';
 import type { GameContext } from './context';
 
 export interface PlaySceneData {
@@ -103,6 +106,8 @@ export class PlayScene extends Phaser.Scene {
     resetSceneTestState({ scene: 'play', preview, save: session.state });
     this.ui = new SceneUi(this);
     this.top = addPreviewStrip(this.ui, preview);
+    // Spielfläche Hellblau mit Raster; Minispiele erben das, ohne davon zu wissen
+    addDotBackground(this.ui, PALETTE.sky);
     this.buildBackButton();
     addAudioToggle(this.ui, this.top);
     // Loop des Lebensbereichs: beim Verlassen des Levels endet er sofort
@@ -132,23 +137,26 @@ export class PlayScene extends Phaser.Scene {
   private buildBackButton(): void {
     const centerY = this.top + HEADER_HEIGHT / 2;
     this.ui.setContainer('header', { x: 0, y: this.top, width: GAME_WIDTH, height: HEADER_HEIGHT });
-    const back = this.add.container(20 + 180 / 2, centerY);
-    const bg = this.add.graphics();
-    bg.fillStyle(COLORS.card, 1);
-    bg.fillRoundedRect(-BACK_WIDTH / 2, -BACK_HEIGHT / 2, BACK_WIDTH, BACK_HEIGHT, BACK_HEIGHT / 2);
-    bg.lineStyle(3, COLORS.cardMutedBorder, 1);
-    bg.strokeRoundedRect(-BACK_WIDTH / 2, -BACK_HEIGHT / 2, BACK_WIDTH, BACK_HEIGHT, BACK_HEIGHT / 2);
-    back.add(bg);
-    this.ui.addText(back, 0, 0, t('path.back'), 'header', { fontStyle: 'bold' }).setOrigin(0.5);
-    makeTappable(this.ui, back, {
+    addStickerButton(this.ui, null, {
       id: 'back',
+      x: 20 + 180 / 2,
+      y: centerY,
       width: BACK_WIDTH,
       height: BACK_HEIGHT,
       tapWidth: 180,
       tapHeight: 100,
+      label: t('path.back'),
+      container: 'header',
+      fontSize: 32,
       lock: navigationLock(this.context.navigation),
       onTap: () => this.context.navigation.requestBack('play'),
     });
+  }
+
+  /** Grundfarbe der Phase: Hellblau im Spiel und auf Wissenskarten, Gelb im Ergebnis. */
+  private setBackgroundColor(color: number): void {
+    if (!this.built) return;
+    setDotBackground(this.ui, color);
   }
 
   /** (Neu) starten: auch für „Nochmal“, ohne Verlaufseintrag. */
@@ -162,6 +170,7 @@ export class PlayScene extends Phaser.Scene {
     this.finished = false;
     this.phase = 'playing';
     this.resultView = null;
+    this.setBackgroundColor(PALETTE.sky);
 
     const round = this.round;
     const area = this.area;
@@ -227,10 +236,17 @@ export class PlayScene extends Phaser.Scene {
     const width = text.width + 2 * padX;
     const height = text.height + 2 * padY;
     if (options.pill !== undefined && layer !== null) {
-      const pill = this.add.graphics();
-      pill.fillStyle(COLORS.accentValue, 1);
-      pill.fillRoundedRect(options.x - width / 2, options.y, width, height, Math.min(36, height / 2));
-      layer.addAt(pill, 0);
+      const pill = drawStickerPanel(this, null, {
+        width,
+        height,
+        fill: PALETTE.hint,
+        radius: Math.min(30, height / 2),
+        shadow: 6,
+        outline: 4,
+        x: options.x,
+        y: options.y + height / 2,
+      });
+      layer.addAt(pill.object, 0);
     }
     return { x: options.x - width / 2, y: options.y, width, height };
   }
@@ -238,14 +254,20 @@ export class PlayScene extends Phaser.Scene {
   private addButton(options: ButtonOptions): void {
     const layer = this.gameLayer;
     if (layer === null) return;
-    const button = this.add.container(options.x, options.y);
-    const bg = this.add.graphics();
-    bg.fillStyle(options.fill === 'primary' ? COLORS.primary : COLORS.accentValue, 1);
-    bg.fillRoundedRect(-options.width / 2, -options.height / 2, options.width, options.height, 28);
-    button.add(bg);
-    this.ui.addText(button, 0, 0, options.label, options.container, { fontStyle: 'bold', color: COLORS.whiteText }).setOrigin(0.5);
-    layer.add(button);
-    makeTappable(this.ui, button, { id: options.id, width: options.width, height: options.height, onTap: options.onTap });
+    // Antwortfelder bleiben in normaler Schreibung (Nunito), sind aber gedrückte Sticker
+    addStickerButton(this.ui, layer, {
+      id: options.id,
+      x: options.x,
+      y: options.y,
+      width: options.width,
+      height: options.height,
+      label: options.label,
+      container: options.container,
+      fill: options.fill === 'primary' ? PALETTE.success : PALETTE.hint,
+      fontSize: 32,
+      role: 'body',
+      onTap: options.onTap,
+    });
   }
 
   /** Genau einmal je Runde: prüfen und verbuchen, bevor irgendetwas angezeigt wird. */
@@ -313,6 +335,8 @@ export class PlayScene extends Phaser.Scene {
     if (view === null) return;
     this.clearPhase();
     this.phase = 'result';
+    this.setBackgroundColor(PALETTE.yellow);
+    const character = getCharacterData(this.characterId);
     const screen: ResultScreen = buildResultScreen({
       ui: this.ui,
       top: this.top,
@@ -321,6 +345,7 @@ export class PlayScene extends Phaser.Scene {
       againLock: createTapLock(),
       onAgain: () => this.startRound(),
       onContinue: () => this.context.navigation.requestBack('play'),
+      character: character === undefined ? undefined : { id: character.id, color: character.color },
     });
     this.phaseView = screen;
     this.arm([...screen.buttons]);
@@ -340,17 +365,15 @@ export class PlayScene extends Phaser.Scene {
         wordWrap: { width: 580, useAdvancedWrap: true },
       })
       .setOrigin(0.5, 0);
-    const button = this.add.container(GAME_WIDTH / 2, area.y + 520);
-    const bg = this.add.graphics();
-    bg.fillStyle(COLORS.primary, 1);
-    bg.fillRoundedRect(-ERROR_BUTTON_WIDTH / 2, -ERROR_BUTTON_HEIGHT / 2, ERROR_BUTTON_WIDTH, ERROR_BUTTON_HEIGHT, ERROR_BUTTON_HEIGHT / 2);
-    button.add(bg);
-    this.ui.addText(button, 0, 0, t('play.errorBack'), 'error', { fontStyle: 'bold', color: COLORS.whiteText }).setOrigin(0.5);
-    layer.add(button);
-    makeTappable(this.ui, button, {
+    addStickerButton(this.ui, layer, {
       id: 'error:back',
+      x: GAME_WIDTH / 2,
+      y: area.y + 520,
       width: ERROR_BUTTON_WIDTH,
       height: ERROR_BUTTON_HEIGHT,
+      label: t('play.errorBack'),
+      container: 'error',
+      fill: PALETTE.success,
       lock: navigationLock(this.context.navigation),
       onTap: () => this.context.navigation.requestBack('play'),
     });

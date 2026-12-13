@@ -11,6 +11,8 @@ export class FakeObject {
   x = 0;
   y = 0;
   alpha = 1;
+  scale = 1;
+  depth = 0;
   visible = true;
   interactive = false;
   destroyed = false;
@@ -35,6 +37,18 @@ export class FakeObject {
   setAlpha(alpha: number): this {
     this.alpha = alpha;
     return this;
+  }
+  setScale(scale: number): this {
+    this.scale = scale;
+    return this;
+  }
+  setDepth(depth: number): this {
+    this.depth = depth;
+    return this;
+  }
+  /** Wie in Phaser: aktiv, solange nicht zerstört. */
+  get active(): boolean {
+    return !this.destroyed;
   }
   setPosition(x: number, y: number): this {
     this.x = x;
@@ -91,6 +105,12 @@ export class FakeObject {
   }
   strokePath(): this {
     return this.record('strokePath', []);
+  }
+  fillPoints(...args: unknown[]): this {
+    return this.record('fillPoints', args);
+  }
+  strokePoints(...args: unknown[]): this {
+    return this.record('strokePoints', args);
   }
 }
 
@@ -282,4 +302,101 @@ export function createFakeHost() {
   const visibleTexts = (): string[] =>
     texts.filter((text) => !text.destroyed && text.text !== '' && !unreported.has(text.container)).map((text) => text.text);
   return { host, scene, ui, created, texts, timers, tweens, containers, unreported, published, results, outcomes, frames, fireTimers, last, visibleTexts };
+}
+
+interface TimedTween {
+  readonly config: Record<string, unknown>;
+  readonly target: Record<string, unknown>;
+  readonly start: number;
+  readonly from: Record<string, number>;
+  readonly to: Record<string, number>;
+  done: boolean;
+}
+
+const TWEEN_KEYS = new Set(['targets', 'duration', 'delay', 'ease', 'yoyo', 'repeat', 'onComplete', 'onUpdate', 'onYoyo']);
+
+/**
+ * Attrappen-Szene mit gesteuerter Zeit: `advance(ms)` lässt Zeitglieder fällig werden und rechnet
+ * Tweens linear (ohne Easing, ohne yoyo/repeat) bis zu ihrem Ziel. Für Bausteine wie die Sticker,
+ * deren Ablauf über die Zeit geprüft wird.
+ */
+export function createTimedScene() {
+  let now = 0;
+  const created: FakeObject[] = [];
+  const texts: FakeText[] = [];
+  const tweens: TimedTween[] = [];
+  const timers: Array<{ at: number; callback: () => void; removed: boolean }> = [];
+  const make = (kind: string, args: unknown[]): FakeObject => {
+    const object = new FakeObject(kind, args);
+    created.push(object);
+    return object;
+  };
+  const scene = {
+    add: {
+      container: (...args: unknown[]) => make('container', args),
+      graphics: () => make('graphics', []),
+      text: (x: number, y: number, text: string, style: Record<string, unknown> = {}) => {
+        const object = new FakeText(x, y, text, '', style);
+        texts.push(object);
+        created.push(object);
+        return object;
+      },
+    },
+    time: {
+      delayedCall: (delay: number, callback: () => void) => {
+        const timer = { at: now + delay, callback, removed: false };
+        timers.push(timer);
+        return {
+          remove: () => {
+            timer.removed = true;
+          },
+        };
+      },
+    },
+    tweens: {
+      add: (config: Record<string, unknown>) => {
+        const target = config.targets as Record<string, unknown>;
+        const to: Record<string, number> = {};
+        const from: Record<string, number> = {};
+        for (const [key, value] of Object.entries(config)) {
+          if (TWEEN_KEYS.has(key) || typeof value !== 'number') continue;
+          to[key] = value;
+          from[key] = Number(target[key]);
+        }
+        const tween: TimedTween = { config, target, start: now + Number(config.delay ?? 0), from, to, done: false };
+        tweens.push(tween);
+        if (Number(config.duration ?? 0) === 0) step(0);
+        return tween;
+      },
+      killTweensOf: (target: unknown) => {
+        for (const tween of tweens) if (tween.target === target) tween.done = true;
+      },
+    },
+  };
+  function step(ms: number): void {
+    now += ms;
+    for (const timer of timers) {
+      if (timer.removed || timer.at > now + 1e-9) continue;
+      timer.removed = true;
+      timer.callback();
+    }
+    for (const tween of [...tweens]) {
+      if (tween.done || now < tween.start) continue;
+      const duration = Number(tween.config.duration ?? 0);
+      const progress = duration === 0 ? 1 : Math.min(1, (now - tween.start) / duration);
+      for (const [key, value] of Object.entries(tween.to)) {
+        const start = tween.from[key] ?? value;
+        tween.target[key] = start + (value - start) * progress;
+      }
+      if (progress >= 1) {
+        tween.done = true;
+        (tween.config.onComplete as (() => void) | undefined)?.();
+      }
+    }
+  }
+  /** Läuft `ms` Spielzeit in Schritten zu `frame` ms. */
+  const advance = (ms: number, frame = 10): void => {
+    for (let t = 0; t < ms - 1e-9; t += frame) step(Math.min(frame, ms - t));
+  };
+  return { scene, created, texts, tweens, timers, advance, now: () => now };
 }

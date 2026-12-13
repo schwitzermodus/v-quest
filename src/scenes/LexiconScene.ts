@@ -1,13 +1,16 @@
 import Phaser from 'phaser';
-import { AUDIO_TOGGLE_LEFT, COLORS, GAME_HEIGHT, GAME_WIDTH, SWITCH_DELAY_MS } from '../config';
+import { AUDIO_TOGGLE_LEFT, COLORS, GAME_HEIGHT, GAME_WIDTH, PALETTE, STYLE, SWITCH_DELAY_MS } from '../config';
 import { getCard } from '../content';
 import { t } from '../i18n';
 import { publishTestState, resetSceneTestState } from '../testHook';
 import { addAudioToggle } from '../ui/audioToggle';
+import { addDotBackground } from '../ui/dotBackground';
 import { buildKnowledgeCard, type KnowledgeCardView } from '../ui/knowledgeCardView';
 import { buildLexiconPages, clampPage, LEXICON_LAYOUT, type LexiconPages } from '../ui/lexiconView';
 import { navigationLock } from '../ui/navigation';
 import { addPreviewStrip, SceneUi } from '../ui/sceneUi';
+import { addStickerButton } from '../ui/stickerButton';
+import { drawStickerPanel, tiltFor } from '../ui/stickerPanel';
 import { makeTappable } from '../ui/tapTarget';
 import type { GameContext } from './context';
 
@@ -70,6 +73,7 @@ export class LexiconScene extends Phaser.Scene {
     resetSceneTestState({ scene: 'lexicon', preview, save: session.state });
     this.ui = new SceneUi(this);
     this.top = addPreviewStrip(this.ui, preview);
+    addDotBackground(this.ui, PALETTE.sky);
     this.pages = buildLexiconPages(session.state.seenCards, getCard);
     this.buildHeader();
     addAudioToggle(this.ui, this.top);
@@ -127,29 +131,24 @@ export class LexiconScene extends Phaser.Scene {
     const top = this.top;
     const centerY = top + HEADER_HEIGHT / 2;
     this.ui.setContainer('header', { x: 0, y: top, width: GAME_WIDTH, height: HEADER_HEIGHT });
-    const back = this.add.container(20 + 180 / 2, centerY);
-    const bg = this.add.graphics();
-    bg.fillStyle(COLORS.card, 1);
-    bg.fillRoundedRect(-BACK_WIDTH / 2, -BACK_HEIGHT / 2, BACK_WIDTH, BACK_HEIGHT, BACK_HEIGHT / 2);
-    bg.lineStyle(3, COLORS.cardMutedBorder, 1);
-    bg.strokeRoundedRect(-BACK_WIDTH / 2, -BACK_HEIGHT / 2, BACK_WIDTH, BACK_HEIGHT, BACK_HEIGHT / 2);
-    back.add(bg);
-    this.ui.addText(back, 0, 0, t('path.back'), 'header', { fontStyle: 'bold' }).setOrigin(0.5);
-    makeTappable(this.ui, back, {
+    addStickerButton(this.ui, null, {
       id: 'back',
+      x: 20 + 180 / 2,
+      y: centerY,
       width: BACK_WIDTH,
       height: BACK_HEIGHT,
       tapWidth: 180,
       tapHeight: 100,
+      label: t('path.back'),
+      container: 'header',
+      fontSize: 32,
       lock: navigationLock(this.context.navigation),
       onTap: () => this.context.navigation.requestBack(this.openCardId === null ? 'lexicon' : 'card'),
     });
-    this.ui
-      .addText(null, HEADER_TITLE_X, top + HEADER_HEIGHT / 2, t('lexicon.title'), 'header', { fontSize: '40px', fontStyle: 'bold' })
-      .setOrigin(0.5);
+    this.ui.addText(null, HEADER_TITLE_X, top + HEADER_HEIGHT / 2, t('lexicon.title'), 'header', { fontSize: '44px' }, 'title').setOrigin(0.5);
     this.ui
       .addText(null, AUDIO_TOGGLE_LEFT - 12, centerY, t('lexicon.count', { count: this.pages.total }), 'header', {
-        fontStyle: 'bold',
+        fontStyle: '900',
       })
       .setOrigin(1, 0.5);
   }
@@ -197,16 +196,21 @@ export class LexiconScene extends Phaser.Scene {
       const id = `lexicon:entry:${entry.id}`;
       const y = top + LIST_TOP + index * (ROW_HEIGHT + ROW_GAP);
       const row = this.add.container(GAME_WIDTH / 2, y + ROW_HEIGHT / 2);
-      const bg = this.add.graphics();
-      bg.fillStyle(COLORS.card, 1);
-      bg.fillRoundedRect(-ROW_WIDTH / 2, -ROW_HEIGHT / 2, ROW_WIDTH, ROW_HEIGHT, 24);
-      bg.lineStyle(3, COLORS.cardMutedBorder, 1);
-      bg.strokeRoundedRect(-ROW_WIDTH / 2, -ROW_HEIGHT / 2, ROW_WIDTH, ROW_HEIGHT, 24);
-      row.add(bg);
+      // Weiße Sticker-Zeile, leicht schräg; der Schatten bleibt in der Zeilenlücke
+      const panel = drawStickerPanel(this, row, {
+        width: ROW_WIDTH - STYLE.shadow,
+        height: ROW_HEIGHT - STYLE.shadow,
+        fill: PALETTE.white,
+        radius: STYLE.radius,
+        angle: tiltFor(index) / 2,
+        x: -STYLE.shadow / 2,
+        y: -STYLE.shadow / 2,
+      });
+      this.ui.trackPanel(id, panel);
       const title = this.ui
         .addText(row, -ROW_WIDTH / 2 + 24, -ROW_HEIGHT / 2 + 8, t(card.titleKey), id, {
           fontSize: '36px',
-          fontStyle: 'bold',
+          fontStyle: '900',
           wordWrap: { width: ROW_WIDTH - 48, useAdvancedWrap: true },
         })
         .setOrigin(0, 0);
@@ -237,18 +241,25 @@ export class LexiconScene extends Phaser.Scene {
   private buildPager(layer: Phaser.GameObjects.Container): void {
     const total = this.pages.pages.length;
     const addButton = (id: string, label: string, x: number, enabled: boolean, delta: number): void => {
-      const button = this.add.container(x, NAV_Y);
-      const bg = this.add.graphics();
-      bg.fillStyle(enabled ? COLORS.primary : COLORS.locked, 1);
-      bg.fillRoundedRect(-NAV_BUTTON_WIDTH / 2, -NAV_BUTTON_HEIGHT / 2, NAV_BUTTON_WIDTH, NAV_BUTTON_HEIGHT, NAV_BUTTON_HEIGHT / 2);
-      button.add(bg);
-      this.ui.addText(button, 0, 0, label, LIST_AREA, { fontStyle: 'bold', color: COLORS.whiteText }).setOrigin(0.5);
-      layer.add(button);
-      if (!enabled) return;
-      makeTappable(this.ui, button, {
+      if (!enabled) {
+        // Gesperrt: Sticker in Creme, nicht antippbar
+        const button = this.add.container(x, NAV_Y);
+        drawStickerPanel(this, button, { width: NAV_BUTTON_WIDTH, height: NAV_BUTTON_HEIGHT, fill: PALETTE.locked });
+        this.ui.addText(button, 0, 0, label, LIST_AREA, { fontStyle: '900', color: COLORS.textMuted }).setOrigin(0.5);
+        layer.add(button);
+        return;
+      }
+      addStickerButton(this.ui, layer, {
         id,
+        x,
+        y: NAV_Y,
         width: NAV_BUTTON_WIDTH,
         height: NAV_BUTTON_HEIGHT,
+        label,
+        container: LIST_AREA,
+        fill: PALETTE.success,
+        fontSize: 32,
+        role: 'body',
         onTap: () => {
           this.page = clampPage(this.page + delta, this.pages.pages);
           this.buildList();

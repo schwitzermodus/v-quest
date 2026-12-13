@@ -46,7 +46,8 @@ async function expectToggleOk(page: Page, options: { readonly css?: number } = {
   }
   const label = state.audio?.label;
   expect([de.audio.on, de.audio.off]).toContain(label);
-  expect(state.texts).toContain(label);
+  // Der Schalter zeigt seine Beschriftung in Großbuchstaben (docs/stil.md)
+  expect(state.texts).toContain(label?.toLocaleUpperCase('de'));
 }
 
 test.describe('Figurengrafik und Ton-Schalter', () => {

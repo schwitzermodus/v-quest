@@ -81,7 +81,7 @@ test.describe('Ton', () => {
     await tapTarget(page, TOGGLE);
     await page.waitForFunction(() => window.__VQUEST__?.audio?.muted === true);
     expect((await audioOf(page)).label).toBe(de.audio.off);
-    expect((await hookState(page)).texts).toContain(de.audio.off);
+    expect((await hookState(page)).texts).toContain(de.audio.off.toLocaleUpperCase('de'));
     expect(await page.evaluate((key) => window.localStorage.getItem(key), AUDIO_KEY)).toBe('{"muted":true}');
     // Der Schalter selbst klingt nicht
     expect((await audioOf(page)).effects.tap).toBe(0);
@@ -89,7 +89,7 @@ test.describe('Ton', () => {
     await page.reload();
     await waitForScene(page, 'start');
     expect((await audioOf(page)).muted).toBe(true);
-    expect((await hookState(page)).texts).toContain(de.audio.off);
+    expect((await hookState(page)).texts).toContain(de.audio.off.toLocaleUpperCase('de'));
     // Auch nach dem ersten Tipp bleibt es still: nichts wird ausgelöst
     await tapTarget(page, 'character:tom');
     const audio = await audioOf(page);
@@ -218,6 +218,8 @@ test.describe('Ton', () => {
 
   test('Ergebnis: ein star je vergebenem Stern, bei 0 Sternen keiner', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== MOBILE, 'Spielläufe nur im Touch-Projekt');
+    // Zwei Spielläufe mit Einstempeln; auf ausgelasteten Rechnern ohne Grafikkarte über 30 s
+    test.setTimeout(60_000);
     await page.goto('./?vorschau');
     await waitForScene(page, 'start');
     await tapTarget(page, 'character:jonas');

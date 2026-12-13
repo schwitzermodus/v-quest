@@ -2,13 +2,15 @@
 // Maße und Reihenfolge nach design.md, Entscheidung 8. Schriften werden nie verkleinert; ist eine
 // Karte zu hoch, kürzt man den Text in locales/de.json.
 import Phaser from 'phaser';
-import { COLORS, GAME_WIDTH } from '../config';
+import { COLORS, GAME_WIDTH, PALETTE, STYLE } from '../config';
 import type { CardData, CardTopic } from '../content';
 import { t } from '../i18n';
 import type { HookRect } from '../testHook';
 import type { SceneUi } from './sceneUi';
+import { addStickerButton } from './stickerButton';
+import { drawStickerPanel, StickerPanel } from './stickerPanel';
 import type { TapLock } from './tapGuard';
-import { makeTappable, type Tappable } from './tapTarget';
+import type { Tappable } from './tapTarget';
 
 export const CARD_CONTAINER = 'card';
 
@@ -25,6 +27,8 @@ const BUTTON_WIDTH = 320;
 const BUTTON_HEIGHT = 100;
 const BADGE_PADDING_X = 16;
 const BADGE_PADDING_Y = 2;
+/** Streifen in der Themenfarbe an der Oberkante der Karte. */
+const TOPIC_STRIPE = 10;
 
 const TOPIC_COLORS: Readonly<Record<CardTopic, number>> = {
   product: 0xd9641e,
@@ -63,13 +67,21 @@ function addBadge(
   label: string,
   color: number,
 ): number {
-  const text = ui.addText(layer, 0, 0, label, CARD_CONTAINER, { fontStyle: 'bold', color: COLORS.whiteText });
+  const text = ui.addText(layer, 0, 0, label, CARD_CONTAINER, { fontStyle: '900', color: COLORS.whiteText });
   const width = text.width + 2 * BADGE_PADDING_X;
   const height = text.height + 2 * BADGE_PADDING_Y;
-  const bg = ui.scene.add.graphics();
-  bg.fillStyle(color, 1);
-  bg.fillRoundedRect(-CONTENT_WIDTH / 2, y, width, height, height / 2);
-  layer.addAt(bg, 1); // direkt über dem Kartenhintergrund, unter allen Texten
+  // Plakette als kleiner Sticker (Kontur 4, Schatten 4)
+  const badge = drawStickerPanel(ui.scene, null, {
+    width,
+    height,
+    fill: color,
+    radius: height / 2,
+    shadow: 4,
+    outline: 4,
+    x: -CONTENT_WIDTH / 2 + width / 2,
+    y: y + height / 2,
+  });
+  layer.addAt(badge.object, layer.getIndex(text)); // direkt unter die eigene Beschriftung
   text.setOrigin(0, 0).setPosition(-CONTENT_WIDTH / 2 + BADGE_PADDING_X, y + BADGE_PADDING_Y);
   return height;
 }
@@ -78,8 +90,6 @@ export function buildKnowledgeCard(options: KnowledgeCardOptions): KnowledgeCard
   const { ui, card, top } = options;
   const scene = ui.scene;
   const root = scene.add.container(GAME_WIDTH / 2, top + CARD_TOP_OFFSET);
-  const bg = scene.add.graphics();
-  root.add(bg);
   const wrap = { wordWrap: { width: CONTENT_WIDTH, useAdvancedWrap: true } } as const;
   const color = TOPIC_COLORS[card.topic];
 
@@ -97,34 +107,38 @@ export function buildKnowledgeCard(options: KnowledgeCardOptions): KnowledgeCard
     text.setOrigin(0, 0);
     y += text.height + gapAfter;
   };
-  addBlock(t(card.titleKey), { fontSize: '40px', fontStyle: 'bold' }, GAP);
+  const title = ui.addText(root, -CONTENT_WIDTH / 2, y, t(card.titleKey), CARD_CONTAINER, { ...wrap, fontSize: '40px' }, 'title');
+  title.setOrigin(0, 0);
+  y += title.height + GAP;
   addBlock(t(card.textKey), {}, GAP);
   addBlock(t('card.source', { title: card.source.title }), { color: COLORS.textMuted }, GAP);
   if (options.progress !== null) {
     addBlock(t('card.progress', { index: options.progress.index, total: options.progress.total }), { color: COLORS.textMuted }, GAP);
   }
 
-  const button = scene.add.container(0, y + BUTTON_HEIGHT / 2);
-  const buttonBg = scene.add.graphics();
-  buttonBg.fillStyle(COLORS.primary, 1);
-  buttonBg.fillRoundedRect(-BUTTON_WIDTH / 2, -BUTTON_HEIGHT / 2, BUTTON_WIDTH, BUTTON_HEIGHT, BUTTON_HEIGHT / 2);
-  button.add(buttonBg);
-  ui.addText(button, 0, 0, t(options.buttonKey), CARD_CONTAINER, { fontStyle: 'bold', color: COLORS.whiteText }).setOrigin(0.5);
-  root.add(button);
-  const tappable = makeTappable(ui, button, {
+  const tappable = addStickerButton(ui, root, {
     id: options.buttonId,
+    x: 0,
+    y: y + BUTTON_HEIGHT / 2,
     width: BUTTON_WIDTH,
     height: BUTTON_HEIGHT,
+    label: t(options.buttonKey),
+    container: CARD_CONTAINER,
+    fill: PALETTE.success,
     lock: options.lock,
     onTap: options.onTap,
-  });
+  }).tappable;
   y += BUTTON_HEIGHT + PADDING_BOTTOM;
 
+  // Weiße Sticker-Fläche mit Kontur und hartem Schatten, oben ein Streifen in der Themenfarbe
   const height = y;
-  bg.fillStyle(COLORS.card, 1);
-  bg.fillRoundedRect(-CARD_WIDTH / 2, 0, CARD_WIDTH, height, 32);
-  bg.lineStyle(6, color, 1);
-  bg.strokeRoundedRect(-CARD_WIDTH / 2, 0, CARD_WIDTH, height, 32);
+  const panel = new StickerPanel(scene, { width: CARD_WIDTH, height, fill: PALETTE.white, radius: STYLE.radiusLarge, x: 0, y: height / 2 });
+  root.addAt(panel.object, 0);
+  ui.trackPanel(CARD_CONTAINER, panel);
+  const stripe = scene.add.graphics();
+  stripe.fillStyle(color, 1);
+  stripe.fillRect(-CARD_WIDTH / 2 + STYLE.radiusLarge, STYLE.outline / 2, CARD_WIDTH - 2 * STYLE.radiusLarge, TOPIC_STRIPE);
+  root.addAt(stripe, 1);
   const rect: HookRect = { x: GAME_WIDTH / 2 - CARD_WIDTH / 2, y: top + CARD_TOP_OFFSET, width: CARD_WIDTH, height };
   ui.setContainer(CARD_CONTAINER, rect);
 

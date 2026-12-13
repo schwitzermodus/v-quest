@@ -63,7 +63,8 @@ test.describe('Rahmen in der Vorschau durchspielen', () => {
         'Neu im Lexikon',
         'Whey kommt aus der Molke',
         'Quelle: Whey-Protein: Was sollten Sie über Molkenprotein wissen?',
-        'Zum Ergebnis',
+        // Knöpfe zeigen ihre Beschriftung in Großbuchstaben (docs/stil.md)
+        'ZUM ERGEBNIS',
       ]),
     );
     expect(state.texts?.some((text) => text.startsWith('Karte '))).toBe(false);
@@ -112,7 +113,7 @@ test.describe('Rahmen in der Vorschau durchspielen', () => {
       const state = await hookState(page);
       expect(state.card).toMatchObject({ id: CARDS[index - 1], index, of: total, isNew: true });
       expect(state.texts).toContain(`Karte ${index} von ${total}`);
-      expect(state.texts).toContain(index === total ? 'Zum Ergebnis' : 'Weiter');
+      expect(state.texts).toContain(index === total ? 'ZUM ERGEBNIS' : 'WEITER');
       if (index === total) break;
       await tapTarget(page, 'card:next');
       await page.waitForFunction((next) => window.__VQUEST__?.card?.index === next, index + 1);
@@ -374,7 +375,7 @@ test.describe('Nicht ohne Vorschau', () => {
     const noPlaceholder = async (): Promise<void> => {
       const state = await hookState(page);
       expect(state.targets?.some((target) => target.id.startsWith('placeholder'))).toBe(false);
-      expect(state.texts?.some((text) => text.includes('Rahmen ausprobieren') || text.includes('Platzhalter'))).toBe(false);
+      expect(state.texts?.some((text) => text.includes('RAHMEN AUSPROBIEREN') || text.includes('Platzhalter'))).toBe(false);
     };
     await noPlaceholder();
     await openPath(page);

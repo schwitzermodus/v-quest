@@ -3,11 +3,14 @@
 // Halbtransparenter Hintergrund (antippbar, schließt, hüpft nicht) und eine Karte in der Mitte,
 // die Tipps selbst abfängt. Im Vorschau-Modus zusätzlich Knöpfe 0 ★ bis 3 ★.
 import Phaser from 'phaser';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, PALETTE, STYLE } from '../config';
 import { MAX_STARS, type Stars } from '../core';
 import { currentLanguage, t } from '../i18n';
+import { prefersReducedMotion } from './motion';
 import type { PathStationView } from './pathView';
 import type { SceneUi } from './sceneUi';
+import { addStickerButton } from './stickerButton';
+import { StickerPanel } from './stickerPanel';
 import type { TapLock } from './tapGuard';
 import { makeTappable } from './tapTarget';
 
@@ -90,8 +93,6 @@ export class ComingSoonOverlay {
 
     const card = scene.add.container(GAME_WIDTH / 2, 0);
     this.root.add(card);
-    const cardBg = scene.add.graphics();
-    card.add(cardBg);
     // Die Karte fängt Tipps ab, damit ein Tipp auf ihren Text nicht schließt
     const cardShield = scene.add.zone(0, 0, CARD_WIDTH, 10);
     card.add(cardShield);
@@ -103,15 +104,18 @@ export class ComingSoonOverlay {
       y += text.height + gapAfter;
     };
     stack(
-      ui.addText(card, 0, 0, t(options.onPlay === undefined ? 'comingSoon.title' : 'overlay.playTitle'), OVERLAY_CONTAINER, {
-        ...textStyle,
-        fontSize: '44px',
-        fontStyle: 'bold',
-        color: COLORS.primaryText,
-      }),
+      ui.addText(
+        card,
+        0,
+        0,
+        t(options.onPlay === undefined ? 'comingSoon.title' : 'overlay.playTitle'),
+        OVERLAY_CONTAINER,
+        { ...textStyle, fontSize: '48px', color: PALETTE.text },
+        'title',
+      ),
       14,
     );
-    stack(ui.addText(card, 0, 0, t(station.titleKey), OVERLAY_CONTAINER, { ...textStyle, fontSize: '36px', fontStyle: 'bold' }), 18);
+    stack(ui.addText(card, 0, 0, t(station.titleKey), OVERLAY_CONTAINER, { ...textStyle, fontSize: '36px', fontStyle: '900' }), 18);
     stack(
       ui.addText(card, 0, 0, t('comingSoon.mechanic', { mechanic: t(`mechanics.${station.mechanic}`) }), OVERLAY_CONTAINER, textStyle),
       10,
@@ -128,21 +132,15 @@ export class ComingSoonOverlay {
       // „Spiel starten“: echtes Minispiel, ersetzt den Overlay-Eintrag im Verlauf
       const onPlay = options.onPlay;
       y += 10;
-      const play = scene.add.container(0, y + PLAY_HEIGHT / 2);
-      const playBg = scene.add.graphics();
-      playBg.fillStyle(COLORS.primary, 1);
-      playBg.fillRoundedRect(-PLAY_WIDTH / 2, -PLAY_HEIGHT / 2, PLAY_WIDTH, PLAY_HEIGHT, PLAY_HEIGHT / 2);
-      play.add(playBg);
-      ui.addText(play, 0, 0, t('overlay.play'), OVERLAY_CONTAINER, {
-        fontSize: '36px',
-        fontStyle: 'bold',
-        color: COLORS.whiteText,
-      }).setOrigin(0.5);
-      card.add(play);
-      makeTappable(ui, play, {
+      addStickerButton(ui, card, {
         id: 'overlay:play',
+        x: 0,
+        y: y + PLAY_HEIGHT / 2,
         width: PLAY_WIDTH,
         height: PLAY_HEIGHT,
+        label: t('overlay.play'),
+        container: OVERLAY_CONTAINER,
+        fill: PALETTE.success,
         lock,
         onTap: () => {
           if (!this.closing) onPlay();
@@ -152,21 +150,15 @@ export class ComingSoonOverlay {
     }
 
     // „Alles klar“
-    const close = scene.add.container(0, y + CLOSE_HEIGHT / 2);
-    const closeBg = scene.add.graphics();
-    closeBg.fillStyle(COLORS.primary, 1);
-    closeBg.fillRoundedRect(-CLOSE_WIDTH / 2, -CLOSE_HEIGHT / 2, CLOSE_WIDTH, CLOSE_HEIGHT, CLOSE_HEIGHT / 2);
-    close.add(closeBg);
-    ui.addText(close, 0, 0, t('comingSoon.close'), OVERLAY_CONTAINER, {
-      fontSize: '36px',
-      fontStyle: 'bold',
-      color: COLORS.whiteText,
-    }).setOrigin(0.5);
-    card.add(close);
-    makeTappable(ui, close, {
+    addStickerButton(ui, card, {
       id: 'overlay:close',
+      x: 0,
+      y: y + CLOSE_HEIGHT / 2,
       width: CLOSE_WIDTH,
       height: CLOSE_HEIGHT,
+      label: t('comingSoon.close'),
+      container: OVERLAY_CONTAINER,
+      fill: options.onPlay === undefined ? PALETTE.success : PALETTE.white,
       lock,
       onTap: () => {
         if (!this.closing) options.onClose();
@@ -183,7 +175,7 @@ export class ComingSoonOverlay {
       const heading = ui
         .addText(card, 0, by, t('preview.heading'), OVERLAY_PREVIEW_CONTAINER, {
           align: 'center',
-          fontStyle: 'bold',
+          fontStyle: '900',
           color: COLORS.accent,
           wordWrap: { width: innerWidth, useAdvancedWrap: true },
         })
@@ -192,20 +184,19 @@ export class ComingSoonOverlay {
       const rowWidth = this.previewButtons.length * PREVIEW_BUTTON_WIDTH + (this.previewButtons.length - 1) * PREVIEW_BUTTON_GAP;
       this.previewButtons.forEach((stars, index) => {
         const bx = -rowWidth / 2 + index * (PREVIEW_BUTTON_WIDTH + PREVIEW_BUTTON_GAP) + PREVIEW_BUTTON_WIDTH / 2;
-        const button = scene.add.container(bx, by + PREVIEW_BUTTON_HEIGHT / 2);
-        const bg = scene.add.graphics();
-        bg.fillStyle(COLORS.accentValue, 1);
-        bg.fillRoundedRect(-PREVIEW_BUTTON_WIDTH / 2, -PREVIEW_BUTTON_HEIGHT / 2, PREVIEW_BUTTON_WIDTH, PREVIEW_BUTTON_HEIGHT, 24);
-        button.add(bg);
-        ui.addText(button, 0, 0, t('preview.stars', { count: stars }), OVERLAY_PREVIEW_CONTAINER, {
-          fontStyle: 'bold',
-          color: COLORS.whiteText,
-        }).setOrigin(0.5);
-        card.add(button);
-        makeTappable(ui, button, {
+        addStickerButton(ui, card, {
           id: `preview:${stars}`,
-          width: PREVIEW_BUTTON_WIDTH,
-          height: PREVIEW_BUTTON_HEIGHT,
+          x: bx,
+          y: by + PREVIEW_BUTTON_HEIGHT / 2,
+          width: PREVIEW_BUTTON_WIDTH - STYLE.shadow,
+          height: PREVIEW_BUTTON_HEIGHT - STYLE.shadow,
+          tapWidth: PREVIEW_BUTTON_WIDTH,
+          tapHeight: PREVIEW_BUTTON_HEIGHT,
+          label: t('preview.stars', { count: stars }),
+          container: OVERLAY_PREVIEW_CONTAINER,
+          fill: PALETTE.hint,
+          fontSize: 32,
+          role: 'body',
           lock,
           onTap: () => {
             if (!this.closing) options.onPreviewResult(stars as Stars);
@@ -215,20 +206,18 @@ export class ComingSoonOverlay {
       by += PREVIEW_BUTTON_HEIGHT + 12;
       if (options.onTryFrame !== undefined) {
         const onTryFrame = options.onTryFrame;
-        const tryFrame = scene.add.container(0, by + TRY_FRAME_HEIGHT / 2);
-        const tryBg = scene.add.graphics();
-        tryBg.fillStyle(COLORS.primary, 1);
-        tryBg.fillRoundedRect(-TRY_FRAME_WIDTH / 2, -TRY_FRAME_HEIGHT / 2, TRY_FRAME_WIDTH, TRY_FRAME_HEIGHT, 24);
-        tryFrame.add(tryBg);
-        ui.addText(tryFrame, 0, 0, t('overlay.tryFrame'), OVERLAY_PREVIEW_CONTAINER, {
-          fontStyle: 'bold',
-          color: COLORS.whiteText,
-        }).setOrigin(0.5);
-        card.add(tryFrame);
-        makeTappable(ui, tryFrame, {
+        addStickerButton(ui, card, {
           id: 'placeholder:try',
-          width: TRY_FRAME_WIDTH,
-          height: TRY_FRAME_HEIGHT,
+          x: 0,
+          y: by + TRY_FRAME_HEIGHT / 2,
+          width: TRY_FRAME_WIDTH - STYLE.shadow,
+          height: TRY_FRAME_HEIGHT - STYLE.shadow,
+          tapWidth: TRY_FRAME_WIDTH,
+          tapHeight: TRY_FRAME_HEIGHT,
+          label: t('overlay.tryFrame'),
+          container: OVERLAY_PREVIEW_CONTAINER,
+          fill: PALETTE.success,
+          fontSize: 32,
           lock,
           onTap: () => {
             if (!this.closing) onTryFrame();
@@ -254,11 +243,22 @@ export class ComingSoonOverlay {
     const cardTop = Math.max(top + MIN_FREE_ABOVE, top + (available - cardHeight) / 2);
     card.y = cardTop;
 
-    cardBg.fillStyle(COLORS.card, 1);
-    cardBg.fillRoundedRect(-CARD_WIDTH / 2, 0, CARD_WIDTH, cardHeight, 32);
+    // Sticker-Fläche mit Kontur und hartem Schatten; der Schatten ragt nach rechts unten heraus
+    const cardPanel = new StickerPanel(scene, {
+      width: CARD_WIDTH,
+      height: cardHeight,
+      fill: PALETTE.white,
+      radius: STYLE.radiusLarge,
+      x: 0,
+      y: cardHeight / 2,
+    });
+    card.addAt(cardPanel.object, 0);
+    ui.trackPanel(OVERLAY_CONTAINER, cardPanel);
     if (previewRect !== null) {
-      cardBg.lineStyle(4, COLORS.accentValue, 1);
-      cardBg.strokeRoundedRect(-TEXT_WIDTH / 2, previewRect.y, TEXT_WIDTH, previewRect.height, 20);
+      const box = scene.add.graphics();
+      box.lineStyle(4, COLORS.accentValue, 1);
+      box.strokeRoundedRect(-TEXT_WIDTH / 2, previewRect.y, TEXT_WIDTH, previewRect.height, 20);
+      card.addAt(box, 1);
       ui.setContainer(OVERLAY_PREVIEW_CONTAINER, {
         x: GAME_WIDTH / 2 - TEXT_WIDTH / 2,
         y: cardTop + previewRect.y,
@@ -269,11 +269,16 @@ export class ComingSoonOverlay {
     cardShield.setSize(CARD_WIDTH, cardHeight).setPosition(0, cardHeight / 2).setInteractive();
     ui.setContainer(OVERLAY_CONTAINER, { x: GAME_WIDTH / 2 - CARD_WIDTH / 2, y: cardTop, width: CARD_WIDTH, height: cardHeight });
 
-    // Einblenden: Hintergrund blendet auf, die Karte federt leicht hinein
+    // Einblenden: Hintergrund dimmt, die Karte poppt von 0,9 auf 1 (reduzierte Bewegung: nur Einblenden)
     this.backdrop.setAlpha(0);
-    card.setAlpha(0).setScale(0.92);
     scene.tweens.add({ targets: this.backdrop, alpha: 1, duration: FADE_MS });
-    scene.tweens.add({ targets: card, alpha: 1, scale: 1, duration: FADE_MS + 40, ease: 'Back.easeOut' });
+    if (prefersReducedMotion()) {
+      card.setAlpha(0);
+      scene.tweens.add({ targets: card, alpha: 1, duration: STYLE.reducedFadeMs });
+    } else {
+      card.setAlpha(0).setScale(STYLE.popFromScale);
+      scene.tweens.add({ targets: card, alpha: 1, scale: 1, duration: STYLE.popMs, ease: 'Back.easeOut' });
+    }
   }
 
   /**
