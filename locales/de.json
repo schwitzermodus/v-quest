@@ -6,7 +6,22 @@
   },
   "audio": {
     "on": "Ton an",
-    "off": "Ton aus"
+    "off": "Ton aus",
+    "diagnose": {
+      "line": "Ton-Diagnose · Kontext: {{state}} · Format: {{format}} · Sounds: {{loaded}}/{{total}} · Loop: {{loop}}",
+      "state": {
+        "running": "läuft",
+        "suspended": "angehalten",
+        "interrupted": "unterbrochen",
+        "closed": "geschlossen",
+        "none": "kein Web Audio",
+        "other": "{{state}}"
+      },
+      "noFormat": "keins",
+      "loopPlaying": "spielt",
+      "loopWaiting": "wartet",
+      "loopNone": "keiner"
+    }
   },
   "stageSelect": {
     "prompt": "Wo stehst du gerade? Wähl deine Stufe.",

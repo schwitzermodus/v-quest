@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
+import { EFFECTS, LOOPS, type AudioPlaybackStatus } from './audio/audioService';
 import { useAudio } from './audio/current';
 import { PhaserAudioBackend } from './audio/phaserBackend';
+import { AudioUnlocker } from './audio/unlock';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from './config';
 import { getCard, getCharacterData, getLevel, getPathStationIds } from './content';
 import { isUnlocked } from './core';
@@ -12,6 +14,7 @@ import type { GameContext } from './scenes/context';
 import { StartScene } from './scenes/StartScene';
 import { audio, previewMode, session } from './session';
 import { publishTestState } from './testHook';
+import { audioDiagnoseText, isAudioDiagnose, mountAudioDiagnose } from './ui/audioDiagnose';
 import { audioToggleLabel } from './ui/audioToggle';
 import { Navigation } from './ui/navigation';
 
@@ -25,9 +28,24 @@ const context: GameContext = { navigation, session, preview: previewMode };
 publishTestState({ save: session.state, preview: previewMode, nav: navigation.status });
 navigation.onChange((status) => publishTestState({ nav: status }));
 
-// Ton: erst ab der ersten Eingabe (Browser-Regel); der Zustand im Test-Hook folgt jeder Änderung
+// Ton: erst ab der ersten Eingabe (Browser-Regel). Test-Hook und Ton-Diagnose folgen jeder Änderung,
+// sowohl des gewünschten Zustands (Dienst) als auch des echten am Gerät (Backend, Audio-Kontext).
 useAudio(audio);
-const publishAudio = (): void => publishTestState({ audio: { ...audio.snapshot(), label: audioToggleLabel(audio.muted) } });
+let audioBackend: PhaserAudioBackend | null = null;
+const noPlayback: AudioPlaybackStatus = {
+  contextState: 'none',
+  loopPlaying: false,
+  format: null,
+  soundsLoaded: 0,
+  soundsTotal: EFFECTS.length + LOOPS.length,
+};
+const showDiagnose = isAudioDiagnose(window.location.search) ? mountAudioDiagnose(document) : null;
+const publishAudio = (): void => {
+  const playback = audioBackend?.status() ?? noPlayback;
+  const snapshot = audio.snapshot();
+  publishTestState({ audio: { ...snapshot, ...playback, label: audioToggleLabel(audio.muted) } });
+  showDiagnose?.(audioDiagnoseText(playback, audio.muted ? null : snapshot.loop));
+};
 publishAudio();
 audio.onChange(publishAudio);
 window.addEventListener('pointerdown', () => audio.unlock(), { capture: true, once: true });
@@ -57,7 +75,16 @@ const game = new Phaser.Game({
   scene: [startScene, pathScene, playScene, lexiconScene],
 });
 
-audio.setBackend(new PhaserAudioBackend(game));
+// Eigenes Entsperren statt Phasers einmaligem Handler: bei jeder Eingabe neu, solange der Kontext nicht läuft
+const audioContext = game.sound instanceof Phaser.Sound.WebAudioSoundManager ? game.sound.context : null;
+const unlocker =
+  audioContext === null
+    ? null
+    : new AudioUnlocker(audioContext, { target: window, document, warn: (message, cause) => console.warn(`[Ton] ${message}`, cause) });
+audioBackend = new PhaserAudioBackend(game, unlocker);
+audioBackend.onChange(publishAudio);
+audio.setBackend(audioBackend);
+publishAudio();
 
 const SCENE_KEYS = ['start', 'path', 'play', 'lexicon'] as const;
 

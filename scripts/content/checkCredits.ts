@@ -6,6 +6,9 @@ import { join } from 'node:path';
 const ALLOWED_LICENSE = /^(CC0(?: 1\.0)?|CC-BY(?: [34]\.0)?)$/;
 /** Gesamtgröße aller ausgelieferten Asset-Dateien. */
 export const ASSET_BUDGET_BYTES = 1_500_000;
+/** Höchstgröße je Loop-Datei (`loop-*`, jedes Format einzeln). */
+export const LOOP_MAX_BYTES = 200_000;
+const LOOP_FILE = /(^|\/)loop-[^/]+$/;
 
 export interface CreditEntry {
   readonly file: string;
@@ -22,6 +25,7 @@ export interface CreditsOptions {
   /** Ordner `assets/` mit fremden Rohdateien, optional. */
   readonly rawDir?: string;
   readonly budgetBytes?: number;
+  readonly loopMaxBytes?: number;
   /** Sprachdatei; nötig für die Namensnennung bei CC-BY. */
   readonly locale?: Record<string, unknown>;
 }
@@ -85,7 +89,14 @@ export function checkCredits(options: CreditsOptions): string[] {
     if (!known.has(entry.file)) errors.push(`Credits-Eintrag ohne Datei: ${entry.file}`);
   }
 
-  const total = shipped.reduce((sum, file) => sum + statSync(join(options.publicDir, file)).size, 0);
+  const sizeOf = (file: string): number => statSync(join(options.publicDir, file)).size;
+  const loopMax = options.loopMaxBytes ?? LOOP_MAX_BYTES;
+  for (const file of shipped.filter((entry) => LOOP_FILE.test(entry))) {
+    const size = sizeOf(file);
+    if (size > loopMax) errors.push(`Loop zu groß: ${file} mit ${size} Byte, erlaubt höchstens ${loopMax} Byte`);
+  }
+
+  const total = shipped.reduce((sum, file) => sum + sizeOf(file), 0);
   const budget = options.budgetBytes ?? ASSET_BUDGET_BYTES;
   if (total > budget) errors.push(`Assets zu groß: ${total} Byte, erlaubt höchstens ${budget} Byte`);
 

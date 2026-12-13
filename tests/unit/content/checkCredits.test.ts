@@ -60,6 +60,12 @@ describe('Credits-Prüfung', () => {
     expect(checkCredits({ ...options, budgetBytes: 1000 }).join('\n')).toContain('Assets zu groß');
   });
 
+  it('meldet eine Loop-Datei über 200 KB, auch wenn die Gesamtgröße passt', () => {
+    const credits = HEADER + row('audio/loop-a.m4a') + row('audio/loop-a.ogg') + row('audio/hit.ogg');
+    const options = fixture(credits, { 'audio/loop-a.m4a': 200_001, 'audio/loop-a.ogg': 200_000, 'audio/hit.ogg': 250_000 });
+    expect(checkCredits(options)).toEqual(['Loop zu groß: audio/loop-a.m4a mit 200001 Byte, erlaubt höchstens 200000 Byte']);
+  });
+
   it('verlangt für CC-BY im Einsatz die Namensnennung im Spiel, für CC0 nicht', () => {
     const by = fixture(HEADER + row('a.png', 'CC-BY'), { 'a.png': 10 });
     expect(checkCredits({ ...by, locale: {} }).join('\n')).toContain('credits.attribution');

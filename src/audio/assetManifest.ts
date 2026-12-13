@@ -25,5 +25,18 @@ export const effectKey = (name: EffectName): string => `sfx-${name}`;
 export const loopKey = (name: LoopName): string => `loop-${name}`;
 
 export const characterUrl = (name: CharacterTexture): string => `${base()}assets/characters/${name}.png`;
-export const effectUrl = (name: EffectName): string => `${base()}assets/audio/${name}.ogg`;
-export const loopUrl = (name: LoopName): string => `${base()}assets/audio/loop-${name}.mp3`;
+/**
+ * Tonformate in Ladereihenfolge: Phaser nimmt das erste, das das Gerät abspielen kann. AAC zuerst,
+ * weil Safari auf iOS kein Ogg Vorbis abspielt; die übrigen Browser greifen notfalls zu `.ogg`.
+ */
+export const AUDIO_FORMATS = ['m4a', 'ogg'] as const;
+export type AudioFormat = (typeof AUDIO_FORMATS)[number];
+
+const audioUrls = (file: string): string[] => AUDIO_FORMATS.map((format) => `${base()}assets/audio/${file}.${format}`);
+export const effectUrls = (name: EffectName): string[] => audioUrls(name);
+export const loopUrls = (name: LoopName): string[] => audioUrls(`loop-${name}`);
+
+/** Format, das Phaser bei diesen Gerätefähigkeiten lädt (`game.device.audio`), oder `null` ohne passendes. */
+export function chooseAudioFormat(supports: Readonly<Partial<Record<AudioFormat, boolean>>>): AudioFormat | null {
+  return AUDIO_FORMATS.find((format) => supports[format] === true) ?? null;
+}
