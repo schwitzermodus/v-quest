@@ -27,5 +27,5 @@
 ## 4. Abschluss
 
 - [x] 4.1 `src/ui/README.md` um neue Bausteine, Hook-Felder und Regeln ergänzen; Credits und Doku-Verweise prüfen (`CLAUDE.md` verweist bereits auf `docs/stil.md`)
-- [ ] 4.2 `bash .claude/skills/vq/scripts/check.sh` grün, danach einmal `--e2e=all`; `screens.sh` erzeugt Bilder von Start, Pfad, Ergebnis mit dem neuen Stil; die Bilder werden angesehen und gegen `docs/stil.md` geprüft (Gelb mit Raster, Kontur, harte Schatten, Lilita One sichtbar) und liegen im PR-Bericht
+- [x] 4.2 `bash .claude/skills/vq/scripts/check.sh` grün, danach einmal `--e2e=all`; `screens.sh` erzeugt Bilder von Start, Pfad, Ergebnis mit dem neuen Stil; die Bilder werden angesehen und gegen `docs/stil.md` geprüft (Gelb mit Raster, Kontur, harte Schatten, Lilita One sichtbar) und liegen im PR-Bericht
 - Archivierung des Changes erledigt der Orchestrator nach dem Merge.
