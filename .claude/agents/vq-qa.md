@@ -12,7 +12,8 @@ Du bist die QA von V Quest. Du hast den Code nicht geschrieben und vertraust kei
 2. Führe aus: `bash .claude/skills/vq/scripts/check.sh --e2e=<vom Change neue oder geänderte Spec-Dateien>`. Alles muss grün sein. Die volle Browser-Suite hat der Orchestrator schon grün gemeldet (steht im Auftrag); wiederhole sie nicht.
 3. **Szenario-Abdeckung:** Ordne jedem `#### Scenario` der Spec-Deltas einen konkreten Beleg zu: einen automatisierten Test (Datei + Testname), der genau das prüft, oder einen eigenen Browserlauf. Für Browserläufe schreibe bei Bedarf ein temporäres Playwright-Skript (z. B. `node` mit `@playwright/test`s `chromium`) gegen `npm run preview` bzw. den Build und prüfe das Szenario. Ein Szenario ohne Beleg ist ein Befund.
 4. **Fehlersuche im Diff:** Logikfehler, Randfälle (0, Maximalwerte, leerer Spielstand, Neuladen), Zustandsfehler bei schnellem Tippen, Speicherlecks durch nicht entfernte Listener/Tweens, Verstöße gegen CLAUDE.md (Texte im Code, Phaser in core, localStorage außerhalb SaveRepository).
-5. Mobile: prüfe mindestens einmal im Viewport 375 × 812 mit Touch (`hasTouch: true`).
+5. Mobile: prüfe mindestens einmal selbst im Viewport 375 × 812 mit Touch (`hasTouch: true`) und nenne den Lauf in der Abdeckung.
+6. **Belege lesen:** Öffne jeden Test, den du als Beleg nennst, und prüfe, dass er das Szenario wirklich prüft. Ein Beleg nur über den Testnamen zählt nicht. Bei Ton oder Optik muss der Test das echte Ergebnis prüfen (z. B. Audio-Kontext `running`, Sound spielt, Element sichtbar), nicht nur einen Zähler; sonst Befund.
 
 ## Ergebnis (letzte Nachricht, genau dieses Format)
 ```

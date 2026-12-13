@@ -42,7 +42,7 @@ step unit      npm test
 
 case "$E2E" in
   none) ;;
-  all) step e2e env CI=true npx playwright test ;;
-  *)   IFS=',' read -r -a files <<<"$E2E"; step e2e env CI=true npx playwright test "${files[@]}" ;;
+  all) step e2e env CI=true npx playwright test --project=mobil-hochkant --project=desktop ;;
+  *)   IFS=',' read -r -a files <<<"$E2E"; step e2e env CI=true npx playwright test --project=mobil-hochkant --project=desktop "${files[@]}" ;;
 esac
 echo "Alles grün."

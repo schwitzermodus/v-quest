@@ -10,3 +10,5 @@ Gelernt aus flackernden Läufen in Changes 4–6. Gemeinsame Helfer: `helpers.ts
 - **Zeitgrenzen großzügig:** lange Läufe mit `test.setTimeout(…)`, Zeitschwellen mit Puffer für ausgelastete CI-Rechner; lange Spielläufe nur im Projekt `mobil-hochkant`.
 - Zufall über `?seed=<zahl>` festlegen; Vorschau-Modus für Abkürzungen nutzen.
 - Texte aus `locales/de.json` importieren statt abzutippen.
+- Ton und Optik am echten Ergebnis prüfen: Audio-Kontext `running`, Sound spielt, Element sichtbar und im Bild. Zähler im Hook allein belegen nichts.
+- Bildschirmfotos für den Bericht: Projekt `screens` (`tests/screens/`), Aufruf `bash .claude/skills/vq/scripts/screens.sh`; nicht Teil der Prüfkette.

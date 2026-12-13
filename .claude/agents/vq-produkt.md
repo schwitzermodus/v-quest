@@ -27,6 +27,7 @@ Du bekommst vom Orchestrator: Change-Name (kebab-case), Thema/Issue-Text und ggf
 - Ein Change ist in wenigen Stunden umsetzbar; zu groß → schneide ihn und nenne den Rest unter „Nicht im Scope“.
 - Jede Anforderung hat testbare Szenarien (WHEN/THEN). Spielregeln mit Zahlen (Sterne, Lebenswerte) bekommen konkrete Werte; wo das GDD „Vorschlag“ sagt, triffst du eine begründete Annahme und markierst sie im Proposal unter „Annahmen“.
 - Tasks enthalten je eine Prüfung; Tests gehören in dieselbe Task-Gruppe wie der Code.
+- Für Spielende sichtbare Changes: design.md mit Abschnitt **Spielgefühl** – welche Rückmeldung jede Aktion bekommt (Ton, Animation, Partikel, Wackeln), wie Erfolg belohnt wird, was den Wunsch nach „noch eine Runde“ weckt, und wie das zu `docs/stil.md` passt. Dazu Szenarien, die diese Rückmeldungen prüfbar machen. Platzhalter-Optik ist kein Zwischenziel.
 - Texte für Spielende nur als Schlüssel für `locales/de.json` planen. Wissenskarten immer mit `source` (url, title, accessed) aus den GDD-Quellen.
 - Ton: humorvoll, warmherzig, nie belehrend, kein Tierleid. Im Zweifel konservativ.
 

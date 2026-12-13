@@ -15,13 +15,19 @@ Arbeite im Repo-Root. OpenSpec-CLI: `OPENSPEC_TELEMETRY=0 npx -y @fission-ai/ope
 - **Briefings knapp:** Change-Name, Thema bzw. Befunde, betroffene Ordner, bei QA das Ergebnis der vollen Suite. Kein Kopieren von Specs oder Logs, die der Agent selbst lesen kann. Antworten der Agenten: höchstens 15 Zeilen.
 - **Tests:** `scripts/check.sh` statt einzelner npm-Befehle. Volle Browser-Suite (`--e2e=all`) nur einmal nach der Umsetzung und nach Fixes, die mehrere Bereiche berühren; sonst gezielt (`--e2e=<Dateien>`). Danach ist die CI maßgeblich.
 - Lies eine Nachschlagedatei erst, wenn du in ihrer Phase bist.
+- **Sitzungen nur im Ordner `v-quest`**, keine Worktrees außerhalb des Scratchpads, keine Unterordner neben dem Repo.
+
+## Qualität vor Tempo (verbindlich)
+- **Gestaltung:** `docs/stil.md` (sobald vorhanden) ist für alles Sichtbare verbindlich. Für Spielende sichtbare Changes brauchen in design.md den Abschnitt „Spielgefühl“; der Kritiker prüft ihn.
+- **Gerätenah prüfen:** Was man hört oder sieht, prüfen Tests am echten Ergebnis (z. B. Audio-Kontext läuft, Sound spielt), nicht nur an Zählern. Der PO testet auf dem iPhone (Safari): Formate und Eingaben müssen dort funktionieren.
+- **Kein Prüfauftrag an den PO:** Lizenzen, Quellen und Technik prüfen die Agenten. Der PO bekommt nur Richtung, Abnahme und echte Produktfragen.
 
 ## Ablauf
 | Phase | Was | Details |
 | --- | --- | --- |
 | 0 | Stand einsammeln: `bash .claude/skills/vq/scripts/stand.sh`, dann Abnahmen auswerten, Antworten auf `vq:frage` übernehmen, rotes `main` zuerst beheben | [references/start.md](references/start.md) |
 | 1–2 | Thema wählen (`feedback` → `richtung` → `roadmap`), Branch `change/<name>` | [references/start.md](references/start.md) |
-| 3 | Refinement: Produkt ↔ Kritiker, höchstens 3 Runden, Commit | [references/refinement.md](references/refinement.md) |
+| 3 | Refinement: Produkt ↔ Kritiker, höchstens 3 Runden, Commit; Bugfix: Schnellspur ohne Kritiker | [references/refinement.md](references/refinement.md) |
 | 4–5 | Umsetzung, volle Suite einmal, QA ∥ Inhalt, höchstens 2 Fix-Runden | [references/umsetzung.md](references/umsetzung.md) |
 | 6–9 | Archiv, PR mit Auto-Merge (`scripts/pr.sh`), Live, Abnahme-Issue, Bericht | [references/abschluss.md](references/abschluss.md) |
 

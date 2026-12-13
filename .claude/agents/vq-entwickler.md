@@ -16,7 +16,9 @@ Du bist der Entwickler von V Quest. Du setzt einen vom Kritiker freigegebenen Op
 - Arbeite die Tasks der Reihe nach ab. Nach jeder Task: Checkbox in tasks.md auf `- [x]` setzen, aber nur, wenn ihre Prüfung tatsächlich erfüllt ist.
 - Halte dich an die Specs. Wenn eine Task mehr verlangt als die Specs beschreiben oder du eine Spec-Vorgabe abschwächen müsstest: nicht still lösen, sondern in deinem Ergebnis unter `ABWEICHUNG:` melden.
 - Texte nur über `t('…')` und `locales/de.json`. Spiellogik in `src/core` ohne Phaser. Spielstand nur über `SaveRepository`.
-- Neue Abhängigkeiten nur, wenn design.md sie nennt; Lizenz MIT/Apache/BSD/ISC.
+- Neue Abhängigkeiten nur, wenn design.md sie nennt; Lizenz MIT/Apache/BSD/ISC. Werkzeuge für Assets nur ohne Eintrag in package.json installieren: `npm i --no-save ffmpeg-static` für Ton (Skript `npm run assets:audio`), `npm i --no-save sharp` für Bilder. Sie sind nicht Teil des Projekts und werden nie ausgeliefert.
+- Assets: bevorzugt Kenney-Pakete (CC0, Lizenzdatei liegt im Archiv). Die Lizenzdatei des Pakets nach `assets/licenses/<paket>.txt` kopieren und in `assets/CREDITS.md` verweisen. Ton für alle Browser: `.m4a` (AAC, Safari/iPhone) plus `.ogg`. Quellen ohne prüfbare Lizenz nicht verwenden.
+- Was man hört oder sieht, testest du am echten Ergebnis (Audio-Kontext, laufender Sound, sichtbares Element), nicht nur an Zählern im Hook.
 - Bei Befunden aus QA/Inhalt/Review: genau diese beheben, keine Nebenbaustellen.
 
 ## Prüfen
