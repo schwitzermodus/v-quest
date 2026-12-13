@@ -4,6 +4,12 @@ import { join } from 'node:path';
 
 /** Erlaubte Lizenzen: CC0 und CC-BY (ohne NC, SA, ND). */
 const ALLOWED_LICENSE = /^(CC0(?: 1\.0)?|CC-BY(?: [34]\.0)?)$/;
+/** Schriften dürfen zusätzlich unter der SIL Open Font License stehen. */
+const OFL_LICENSE = /^OFL(?:-1\.1)?$/;
+const FONT_FILE = /\.(woff2?|ttf|otf)$/i;
+/** Mitgelieferter Lizenztext einer OFL-Schrift, im selben Ordner wie die Schrift. */
+const OFL_TEXT = /(^|\/)OFL[^/]*\.txt$/i;
+const dirOf = (file: string): string => (file.includes('/') ? file.slice(0, file.lastIndexOf('/')) : '');
 /** Gesamtgröße aller ausgelieferten Asset-Dateien. */
 export const ASSET_BUDGET_BYTES = 1_500_000;
 /** Höchstgröße je Loop-Datei (`loop-*`, jedes Format einzeln). */
@@ -81,8 +87,13 @@ export function checkCredits(options: CreditsOptions): string[] {
   const known = new Set([...shipped, ...raw]);
 
   for (const entry of entries) {
-    if (!ALLOWED_LICENSE.test(entry.license)) {
-      errors.push(`Unzulässige Lizenz „${entry.license}“ bei ${entry.file}: erlaubt sind nur CC0 und CC-BY`);
+    const oflAllowed = OFL_LICENSE.test(entry.license) && (FONT_FILE.test(entry.file) || OFL_TEXT.test(entry.file));
+    if (!ALLOWED_LICENSE.test(entry.license) && !oflAllowed) {
+      errors.push(`Unzulässige Lizenz „${entry.license}“ bei ${entry.file}: erlaubt sind CC0 und CC-BY, für Schriften auch OFL`);
+    }
+    if (oflAllowed && FONT_FILE.test(entry.file) && shipped.includes(entry.file)) {
+      const hasText = shipped.some((file) => OFL_TEXT.test(file) && dirOf(file) === dirOf(entry.file));
+      if (!hasText) errors.push(`OFL-Schrift ${entry.file} ohne mitgelieferten Lizenztext (OFL*.txt im selben Ordner)`);
     }
     if (!/^https?:\/\/\S+$/.test(entry.source)) errors.push(`Quelle ohne URL bei ${entry.file}`);
     if (entry.author === '') errors.push(`Urheber fehlt bei ${entry.file}`);

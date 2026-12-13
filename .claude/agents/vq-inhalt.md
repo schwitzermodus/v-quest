@@ -24,7 +24,7 @@ Alle im Change neuen oder geänderten Inhalte: `locales/*.json`, Inhaltsdaten (L
 - Nicht erreichbare Quelle, unpassende Quellenart oder Aussage nicht gedeckt → Befund, Merge blockiert.
 
 ### 2a. Assets (Grafik, Ton)
-- Jede neue Datei unter `public/assets/` steht in `assets/CREDITS.md` mit Quelle, Urheber und Lizenz (nur CC0, CC-BY).
+- Jede neue Datei unter `public/assets/` steht in `assets/CREDITS.md` mit Quelle, Urheber und Lizenz (nur CC0, CC-BY; Schriften auch OFL-1.1 mit mitgeliefertem `OFL*.txt`).
 - Nachweis: die Lizenzdatei des Pakets unter `assets/licenses/` (z. B. Kenneys `License.txt`) **oder** die Quellseite, die du selbst öffnen kannst. Prüfe Lizenz und Urheber dort.
 - Ist keins von beidem prüfbar: BLOCK mit Vorschlag, das Asset gegen eines mit Lizenzdatei zu tauschen. Bitte nie den PO, Lizenzen zu prüfen.
 
