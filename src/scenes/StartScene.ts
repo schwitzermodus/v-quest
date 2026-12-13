@@ -30,6 +30,8 @@ const AVATAR_SIZE = 2 * AVATAR_RADIUS;
 const COLUMN_OFFSET = 130;
 const COLUMN_WIDTH = 496;
 const ROW1_HEIGHT = 48;
+/** Abstand unter Zeile 1; Platz für den Schatten des Knopf-Stickers. */
+const ROW1_GAP = STYLE.shadow;
 const BADGE_PADDING_X = 18;
 
 /** Stufenwahl: alle fünf Figuren als Karten, Jonas spielbar, die übrigen „Bald verfügbar“. */
@@ -140,22 +142,21 @@ export class StartScene extends Phaser.Scene {
     const columnRight = columnX + COLUMN_WIDTH;
     const nameText = this.ui.addText(card, columnX, 0, name, id, { fontSize: '44px' }, 'title').setOrigin(0, 0.5);
 
+    // Spielbare Figur: Aufforderung als Knopf-Sticker (Kontur, harter Schatten, Lilita One).
+    // Nicht verfügbare Figur: flaches Status-Etikett ohne Schatten (kein Knopf, docs/stil.md).
     const badgeLabel = t(character.available ? 'stageSelect.play' : 'stageSelect.comingSoon');
-    const badgeText = this.ui
-      .addText(card, 0, 0, badgeLabel, id, {
-        fontStyle: '900',
-        color: character.available ? PALETTE.whiteText : PALETTE.text,
-      })
-      .setOrigin(0.5);
+    const badgeText = character.available
+      ? this.ui.addText(card, 0, 0, badgeLabel, id, { fontSize: '32px', color: PALETTE.whiteText }, 'title').setOrigin(0.5)
+      : this.ui.addText(card, 0, 0, badgeLabel, id, { fontStyle: '900', color: PALETTE.text }).setOrigin(0.5);
     const badgeWidth = badgeText.width + 2 * BADGE_PADDING_X;
     const badgePanel = drawStickerPanel(this, null, {
       width: badgeWidth,
       height: ROW1_HEIGHT,
       fill: character.available ? color : PALETTE.locked,
       radius: ROW1_HEIGHT / 2,
-      shadow: 4,
-      outline: 4,
+      ...(character.available ? {} : { shadow: 0, outline: STYLE.labelOutline }),
     });
+    this.ui.trackPanel(`badge:${character.id}`, badgePanel);
     const badge = badgePanel.object;
     card.addAt(badge, card.getIndex(badgeText));
 
@@ -173,12 +174,12 @@ export class StartScene extends Phaser.Scene {
     });
 
     // Inhalt senkrecht zentrieren: Zeile 1 (Name + Plakette), Stufe, Kurzbeschreibung
-    const blockHeight = ROW1_HEIGHT + 4 + stage.height + description.height;
+    const blockHeight = ROW1_HEIGHT + ROW1_GAP + stage.height + description.height;
     const row1Y = -blockHeight / 2 + ROW1_HEIGHT / 2;
     nameText.y = row1Y;
     badgeText.setPosition(columnRight - BADGE_MARGIN - badgeWidth / 2, row1Y);
     badge.setPosition(badgeText.x, row1Y);
-    stage.y = row1Y + ROW1_HEIGHT / 2 + 4;
+    stage.y = row1Y + ROW1_HEIGHT / 2 + ROW1_GAP;
     description.y = stage.y + stage.height;
 
     this.ui.setContainer(id, { x: GAME_WIDTH / 2 + left, y: centerY - height / 2, width: CARD_WIDTH, height });

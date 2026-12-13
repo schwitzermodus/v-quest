@@ -28,15 +28,32 @@ const FONTS = [
   { family: 'Nunito', weight: '900' },
 ];
 
-/** Was wirklich hinter dem Spiel liegt: Farbe und vorberechnetes Rasterbild am Canvas. */
-async function canvasBackground(page: Page): Promise<{ color: string; image: boolean; size: string }> {
+/**
+ * Was wirklich hinter dem Spiel liegt: Farbe und Rasterkachel am body (gilt für den ganzen sichtbaren
+ * Bereich, html selbst ist durchsichtig), Kachelgröße im Verhältnis zum Canvas und Lage am Canvas.
+ */
+async function pageBackground(page: Page): Promise<{ color: string; image: boolean; htmlClear: boolean; gridOk: boolean; alignedOk: boolean }> {
   return page.evaluate(() => {
     const canvas = document.querySelector('#game canvas');
-    if (canvas === null) return { color: '', image: false, size: '' };
-    const css = getComputedStyle(canvas);
-    return { color: css.backgroundColor, image: css.backgroundImage.startsWith('url("data:image/png'), size: css.backgroundSize };
+    const css = getComputedStyle(document.body);
+    const html = getComputedStyle(document.documentElement);
+    if (canvas === null) return { color: '', image: false, htmlClear: false, gridOk: false, alignedOk: false };
+    const rect = canvas.getBoundingClientRect();
+    const tile = (22 * rect.width) / 720;
+    const [width = 0, height = 0] = css.backgroundSize.split(' ').map((v) => parseFloat(v));
+    const [left = 0, top = 0] = css.backgroundPosition.split(' ').map((v) => parseFloat(v));
+    const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.5;
+    return {
+      color: css.backgroundColor,
+      image: css.backgroundImage.startsWith('url("data:image/png') && css.backgroundRepeat === 'repeat',
+      htmlClear: html.backgroundColor === 'rgba(0, 0, 0, 0)' && html.backgroundImage === 'none',
+      gridOk: near(width, tile) && near(height, tile),
+      alignedOk: near(left, rect.left) && near(top, rect.top),
+    };
   });
 }
+
+const FULL = { image: true, htmlClear: true, gridOk: true, alignedOk: true };
 
 async function styleOf(page: Page): Promise<HookStyle> {
   const style = (await hookState(page)).style;
@@ -165,7 +182,10 @@ test.describe('Startszene im Pop-Comic-Stil', () => {
     await waitForScene(page, 'start');
     const style = await styleOf(page);
     expect(style.background).toEqual({ color: '#FFE97A', grid: true, spacing: 22 });
-    expect(await canvasBackground(page)).toEqual({ color: 'rgb(255, 233, 122)', image: true, size: '100% 100%' });
+    expect(await pageBackground(page)).toEqual({ color: 'rgb(255, 233, 122)', ...FULL });
+    // Knopf „Los geht’s ›“ mit Kontur und Schatten, „Bald verfügbar“ als flaches Etikett
+    expect(panel(style, 'badge:jonas')).toMatchObject({ outline: 6, shadow: 8 });
+    expect(panel(style, 'badge:tom')).toMatchObject({ outline: 3, shadow: 0, fill: '#F4EFDF' });
     for (const id of ORDER) {
       const card = panel(style, `character:${id}`);
       expect(card.fill, id).toBe('#FFFFFF');
@@ -225,6 +245,9 @@ test.describe('Startszene im Pop-Comic-Stil', () => {
       await waitForScene(page, 'start');
       await expectLayoutOk(page, { minTapCss: 44, minFontCss: 15 });
     }
+    // Größenwechsel ohne Neuladen: Raster folgt dem Spielfeld
+    await page.setViewportSize({ width: 430, height: 700 });
+    await expect.poll(async () => pageBackground(page), { timeout: 3_000 }).toEqual({ color: 'rgb(255, 233, 122)', ...FULL });
   });
 
   test('Hinweis-Sprechblase mit Kontur und Schatten fängt keine Tipps ab', async ({ page }) => {
@@ -366,7 +389,7 @@ test.describe('Ergebnis-Screen', () => {
     expect(style.wobbles).toBe(0);
     expect(style.stars).toEqual([1, 1, 1].map((scale) => ({ filled: true, scale })));
     expect(style.background?.color).toBe('#FFE97A');
-    expect((await canvasBackground(page)).color).toBe('rgb(255, 233, 122)');
+    expect(await pageBackground(page)).toEqual({ color: 'rgb(255, 233, 122)', ...FULL });
     expect(panel(style, 'result:again').shadow).toBe(8);
     // „Nochmal“ ist der größte Knopf
     const targets = (await hookState(page)).targets ?? [];
@@ -438,5 +461,5 @@ test('Minispiel erbt Hellblau mit Raster, ohne dafür Code zu kennen', async ({ 
   test.setTimeout(60_000);
   await startReaction(page, { seed: 1, preview: true });
   expect((await styleOf(page)).background).toEqual({ color: '#CFEAF4', grid: true, spacing: 22 });
-  expect(await canvasBackground(page)).toEqual({ color: 'rgb(207, 234, 244)', image: true, size: '100% 100%' });
+  expect(await pageBackground(page)).toEqual({ color: 'rgb(207, 234, 244)', ...FULL });
 });

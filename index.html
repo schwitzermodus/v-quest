@@ -16,9 +16,13 @@
         padding: 0;
         width: 100%;
         height: 100%;
-        background: #ffe97a;
         overflow: hidden;
         overscroll-behavior: none;
+      }
+      /* Nur body hat einen Hintergrund: Er gilt so für den ganzen sichtbaren Bereich samt Safe Area.
+         Je Szene setzt src/ui/dotBackground.ts Farbe und Raster. */
+      body {
+        background: #ffe97a;
       }
       #game {
         width: 100%;

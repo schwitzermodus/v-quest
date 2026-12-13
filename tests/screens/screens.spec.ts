@@ -1,7 +1,7 @@
 // Bildschirmfotos im iPhone-Format für den Bericht an den PO (kein Test im eigentlichen Sinn).
 // Aufruf über .claude/skills/vq/scripts/screens.sh; läuft nicht in der CI.
 import { test, type Page } from '@playwright/test';
-import { openPath, startDialogue, startHiddenObject, startPuzzle, startQuiz, startReaction } from '../e2e/helpers';
+import { continueAfterCards, openPath, playPlaceholder, startDialogue, startHiddenObject, startPuzzle, startQuiz, startReaction } from '../e2e/helpers';
 
 const OUT = process.env.SCREENS_DIR ?? 'test-results/screens';
 
@@ -48,4 +48,15 @@ test('06 Dialog', async ({ page }) => {
 test('07 Quiz', async ({ page }) => {
   await startQuiz(page, { seed: 1, preview: true });
   await shot(page, '07-quiz');
+});
+
+test('08 Ergebnis', async ({ page }) => {
+  // Wocheneinkauf in der Vorschau mit drei Sternen beendet; Bild nach dem Einstempeln aller Sterne
+  await page.goto('./?vorschau');
+  await openPath(page);
+  await playPlaceholder(page, 3);
+  await continueAfterCards(page);
+  await page.waitForFunction(() => window.__VQUEST__?.style?.stamped === 3, undefined, { timeout: 10_000 });
+  await page.waitForTimeout(700);
+  await shot(page, '08-ergebnis');
 });

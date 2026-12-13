@@ -14,9 +14,10 @@ Der Entwurf ist 390 Pixel breit, das Spielfeld 720 Spielpixel. Werte aus dem Ent
 
 - **Kontur:** schwarz `#111111`, 6 Spielpixel, um Karten, Knöpfe, Plaketten, Overlays, Sprechblasen und Sterne.
 - **Schatten:** hart, ohne Weichzeichnung, gleiche Form wie die Fläche, nach rechts unten versetzt: 8 Spielpixel, hervorgehoben (nächste Station, Sticker, Ergebnis-Sterne) 12.
+- **Status-Etiketten** (etwa „Bald verfügbar“ auf der Startkarte) sind keine Knöpfe und bleiben flach: Creme `#F4EFDF`, dünne Kontur 3, kein Schatten, Nunito. Alles, was zum Tippen auffordert („Los geht’s ›“, „TON AN“, „ZURÜCK“), ist ein Knopf-Sticker mit Kontur 6 und Schatten 8.
 - **Ecken:** 24 bis 30 Spielpixel Radius.
 - **Schrägstellung:** Karten stehen leicht schräg (Betrag 1° bis 5°, abwechselnd links und rechts, aus der Position berechnet, nie zufällig). Text steht immer gerade.
-- **Hintergrund:** einfarbig mit Rasterpunkten (Halbton) im Abstand von 22 Spielpixeln, Punkte 12 % dunkler als der Grund. Das Raster ist ein einziges vorberechnetes Bild (einmal je Farbe), liegt hinter dem durchsichtigen Spielfeld und fängt keine Tipps ab.
+- **Hintergrund:** einfarbig mit Rasterpunkten (Halbton) im Abstand von 22 Spielpixeln, Punkte 12 % dunkler als der Grund. Das Raster ist ein vorberechnetes Kachelbild (einmal je Farbe) als Seitenhintergrund: Es füllt den ganzen sichtbaren Bereich (auch Ränder neben dem Spielfeld und die Safe Area am iPhone), passt sich je Szene in der Farbe an, liegt im Maßstab und Takt des Spielfelds hinter dem durchsichtigen Canvas und fängt keine Tipps ab.
 - **Figuren:** die vorhandenen Grafiken bleiben, sie stehen auf einer Sticker-Plakette mit Kontur und Schatten.
 
 ## Farben
@@ -85,6 +86,7 @@ Spielpixel bzw. Millisekunden; Farben als Hex. Schlüssel wie in `src/config.ts`
 | `STYLE.shadowHighlight` | `12` |
 | `STYLE.shadowPressed` | `2` |
 | `STYLE.pressOffset` | `2` |
+| `STYLE.labelOutline` | `3` |
 | `STYLE.radius` | `24` |
 | `STYLE.radiusLarge` | `30` |
 | `STYLE.grid` | `22` |

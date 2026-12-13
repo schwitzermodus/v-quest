@@ -66,6 +66,8 @@ export const STYLE = {
   shadowPressed: 2,
   /** Versatz eines gedrückten Knopfs nach unten. */
   pressOffset: 2,
+  /** Dünne Kontur flacher Status-Etiketten (ohne Schatten, keine Knöpfe). */
+  labelOutline: 3,
   radius: 24,
   radiusLarge: 30,
   /** Abstand der Rasterpunkte im Hintergrund. */
