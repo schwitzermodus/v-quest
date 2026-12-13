@@ -133,7 +133,8 @@ test('Karte öffnen und schließen: Zurück des Browsers führt zum selben Lexik
     expect.arrayContaining([
       'Vegan steht nicht immer drauf',
       'Quelle: Vegetarische und vegane Lebensmittel erkennen: Worauf muss ich achten?',
-      'Alles klar',
+      // Knöpfe zeigen ihre Beschriftung in Großbuchstaben (docs/stil.md)
+      'ALLES KLAR',
     ]),
   );
   expect(state.texts).not.toContain('Neu im Lexikon');

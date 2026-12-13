@@ -24,28 +24,105 @@ export const AUDIO_TOGGLE = { width: 140, height: 100, margin: 20, centerY: 60 }
 /** Linke Kante des Ton-Schalters; rechtsbündige Anzeigen der Kopfzeile enden davor. */
 export const AUDIO_TOGGLE_LEFT = GAME_WIDTH - AUDIO_TOGGLE.margin - AUDIO_TOGGLE.width;
 
-export const COLORS = {
-  background: 0xfff6e5,
-  primary: 0x2e8b57,
-  primaryText: '#2e8b57',
-  text: '#3b3355',
-  textMuted: '#6b6480',
-  accent: '#ff8c42',
-  accentValue: 0xff8c42,
+/**
+ * Farben des Pop-Comic-Stils (Issue #45, Leitfaden docs/stil.md). Zahlen für Phaser-Flächen,
+ * `…Text` als CSS-Farbe für Texte. Der Token-Test vergleicht die Werte mit der Tabelle im Leitfaden.
+ */
+export const PALETTE = {
+  /** Kontur, Schatten und Text. */
+  ink: 0x111111,
+  /** Grundfläche Start, Pfad und Ergebnis. */
+  yellow: 0xffe97a,
+  /** Grundfläche Spiel und Lexikon. */
+  sky: 0xcfeaf4,
   white: 0xffffff,
+  /** Gesperrte Flächen. */
+  locked: 0xf4efdf,
+  success: 0x3bb273,
+  /** Hinweis, Combo und Treffer-Sticker. */
+  hint: 0xe4572e,
+  /** Gefüllte Sterne (goldgelb). */
+  star: 0xffc531,
+  text: '#111111',
   whiteText: '#ffffff',
-  card: 0xffffff,
+  characters: {
+    tom: 0xe4572e,
+    mia: 0xf2a541,
+    jonas: 0x2e86ab,
+    aylin: 0xa23b72,
+    helga: 0x3bb273,
+  },
+} as const;
+
+/** Maße und Zeiten des Pop-Comic-Stils in Spielpixeln bzw. ms (Leitfaden docs/stil.md). */
+export const STYLE = {
+  /** Konturstärke um Karten, Knöpfe, Plaketten, Overlays und Sprechblasen. */
+  outline: 6,
+  /** Harter Versatzschatten nach rechts unten. */
+  shadow: 8,
+  /** Schatten hervorgehobener Elemente (nächste Station, Sticker, Ergebnis-Sterne). */
+  shadowHighlight: 12,
+  /** Schatten eines gedrückten Knopfs. */
+  shadowPressed: 2,
+  /** Versatz eines gedrückten Knopfs nach unten. */
+  pressOffset: 2,
+  radius: 24,
+  radiusLarge: 30,
+  /** Abstand der Rasterpunkte im Hintergrund. */
+  grid: 22,
+  /** Rasterpunkte sind so viel dunkler als der Grund (Anteil). */
+  gridDarken: 0.12,
+  /** Schrägstellung von Karten in Grad (Betrag). */
+  tiltMin: 1,
+  tiltMax: 5,
+  /** Bildschirmwackeln beim Einstempeln eines Sterns. */
+  shakeMs: 80,
+  shakeIntensity: 0.006,
+  /** Sterne: Abstand und Dauer des Einschlags. */
+  stampIntervalMs: 300,
+  stampImpactMs: 120,
+  stampFromScale: 2,
+  /** Overlays und Sprechblasen poppen von dieser Größe auf 1. */
+  popFromScale: 0.9,
+  popMs: 180,
+  /** Kurze Einblendung statt Bewegung bei reduzierter Bewegung (höchstens). */
+  reducedFadeMs: 150,
+  /** Idle-Hüpfen der Figuren: Versatz nach oben und Dauer je Richtung. */
+  idleOffset: 8,
+  idleMs: 600,
+} as const;
+
+/** Überschriften, Knöpfe und Sticker (Lilita One 400), sonst Systemschrift. */
+export const FONT_DISPLAY = '"Lilita One", "Trebuchet MS", "Segoe UI", Arial, "Liberation Sans", system-ui, sans-serif';
+/** Fließtext und Werte (Nunito 700 und 900), sonst Systemschrift. */
+export const FONT_BODY = 'Nunito, "Trebuchet MS", "Segoe UI", Arial, "Liberation Sans", system-ui, sans-serif';
+
+/**
+ * Alias für Teile, die noch nicht auf `PALETTE` umgestellt sind (Minispiele, bis Change #46).
+ * Die Werte verweisen, wo es eine Entsprechung gibt, auf die neuen Farben.
+ */
+export const COLORS = {
+  background: PALETTE.sky,
+  primary: PALETTE.success,
+  primaryText: '#1f7a4d',
+  text: PALETTE.text,
+  textMuted: '#4d4a57',
+  accent: '#c8401b',
+  accentValue: PALETTE.hint,
+  white: PALETTE.white,
+  whiteText: PALETTE.whiteText,
+  card: PALETTE.white,
   cardMutedBorder: 0xb8b3c4,
-  locked: 0xb8b3c4,
+  locked: PALETTE.locked,
   lockedDark: 0x8a8499,
-  path: 0xc9b99a,
-  starFilled: 0xffc531,
+  path: PALETTE.ink,
+  starFilled: PALETTE.star,
   starEmpty: 0xe6dfd0,
   backdrop: 0x2a2440,
-  hint: 0x2a2440,
-  panel: 0xffffff,
+  hint: PALETTE.ink,
+  panel: PALETTE.white,
   barTrack: 0xece6d8,
-  previewStrip: 0xff8c42,
+  previewStrip: PALETTE.hint,
   lifeValues: {
     relationships: 0xe05d8a,
     budget: 0x3a9d5d,
@@ -54,7 +131,7 @@ export const COLORS = {
 } as const;
 
 /**
- * Systemschriften: Trebuchet MS auf iPhone, Mac und Windows. Arial bzw. Liberation Sans als
- * schmalere Rückfallebene unter Linux (CI), damit Umbrüche dort ähnlich ausfallen.
+ * Systemschriften als Rückfall, wenn die eigenen Schriften nicht laden: Trebuchet MS auf iPhone, Mac
+ * und Windows, Arial bzw. Liberation Sans unter Linux (CI).
  */
 export const FONT_FAMILY = '"Trebuchet MS", "Segoe UI", Arial, "Liberation Sans", system-ui, sans-serif';

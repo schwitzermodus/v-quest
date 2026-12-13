@@ -472,5 +472,9 @@
     "page": "Seite {{page}} von {{pages}}",
     "prev": "‹ Zurück",
     "next": "Weiter ›"
+  },
+  "sticker": {
+    "zack": "Zack! {{value}}",
+    "combo": "Combo ×{{n}}"
   }
 }

@@ -1,22 +1,29 @@
 import Phaser from 'phaser';
 import { currentAudio } from '../audio/current';
 import { preloadAssets } from '../audio/phaserBackend';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH, SWITCH_DELAY_MS } from '../config';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, PALETTE, STYLE, SWITCH_DELAY_MS } from '../config';
 import { getCharacters, type CharacterData } from '../content';
 import { t } from '../i18n';
 import { publishTestState, resetSceneTestState } from '../testHook';
 import { addAudioToggle } from '../ui/audioToggle';
-import { drawCharacter, hexColor } from '../ui/characterArt';
+import { drawCharacter, hexColor, startIdle } from '../ui/characterArt';
+import { addDotBackground } from '../ui/dotBackground';
 import { Hint } from '../ui/hint';
 import { navigationLock } from '../ui/navigation';
 import { addPreviewStrip, SceneUi } from '../ui/sceneUi';
+import { drawStickerPanel, tiltFor } from '../ui/stickerPanel';
 import { makeTappable } from '../ui/tapTarget';
 import type { GameContext } from './context';
 
 const CARD_WIDTH = 640;
 const CARD_GAP = 8;
 const CARDS_BOTTOM = 1270;
-const CARD_RADIUS = 28;
+/** Die Fläche lässt rundum Platz für Schatten und Schrägstellung, die Karte (Tippfläche) bleibt gleich. */
+const PANEL_INSET = 8;
+/** Abstand der Plakette zum rechten Kartenrand (Kontur). */
+const BADGE_MARGIN = 10;
+/** Harter Schatten des Titels in Rot-Orange. */
+const TITLE_SHADOW = 6;
 const AVATAR_RADIUS = 44;
 const AVATAR_SIZE = 2 * AVATAR_RADIUS;
 /** Textspalte ab Kartenrand + 130, Breite 496 (design.md, Entscheidung 4). */
@@ -24,7 +31,6 @@ const COLUMN_OFFSET = 130;
 const COLUMN_WIDTH = 496;
 const ROW1_HEIGHT = 48;
 const BADGE_PADDING_X = 18;
-const UNAVAILABLE_ALPHA = 0.55;
 
 /** Stufenwahl: alle fünf Figuren als Karten, Jonas spielbar, die übrigen „Bald verfügbar“. */
 export class StartScene extends Phaser.Scene {
@@ -52,17 +58,12 @@ export class StartScene extends Phaser.Scene {
     const top = addPreviewStrip(this.ui, preview);
     const cx = GAME_WIDTH / 2;
 
-    // Freundliche runde Deko-Kreise im Hintergrund
-    this.add.circle(110, top + 120, 120, 0xffd166, 0.4);
-    this.add.circle(650, top + 210, 90, 0x8ecae6, 0.4);
+    addDotBackground(this.ui, PALETTE.yellow);
 
     const title = this.ui
-      .addText(null, cx, top + 70, t('start.title'), 'screen', {
-        fontSize: '80px',
-        fontStyle: 'bold',
-        color: COLORS.primaryText,
-      })
-      .setOrigin(0.5);
+      .addText(null, cx, top + 70, t('start.title'), 'screen', { fontSize: '84px', color: PALETTE.text }, 'title')
+      .setOrigin(0.5)
+      .setShadow(TITLE_SHADOW, TITLE_SHADOW, '#E4572E', 0, false, true);
     const subtitle = this.ui
       .addText(null, cx, Math.max(top + 122, title.y + title.height / 2 + 6), t('start.subtitle'), 'screen', {
         align: 'center',
@@ -71,7 +72,7 @@ export class StartScene extends Phaser.Scene {
       .setOrigin(0.5, 0);
     const prompt = this.ui
       .addText(null, cx, 0, t('stageSelect.prompt'), 'screen', {
-        fontStyle: 'bold',
+        fontStyle: '900',
         align: 'center',
         wordWrap: { width: CARD_WIDTH, useAdvancedWrap: true },
       })
@@ -84,7 +85,7 @@ export class StartScene extends Phaser.Scene {
     const characters = getCharacters();
     const cardHeight = (CARDS_BOTTOM - cardsTop - (characters.length - 1) * CARD_GAP) / characters.length;
     characters.forEach((character, index) => {
-      this.buildCard(character, cardsTop + index * (cardHeight + CARD_GAP) + cardHeight / 2, cardHeight);
+      this.buildCard(character, index, cardsTop + index * (cardHeight + CARD_GAP) + cardHeight / 2, cardHeight);
     });
 
     this.hint = new Hint(this.ui, () => this.publish());
@@ -95,21 +96,36 @@ export class StartScene extends Phaser.Scene {
     this.publish();
   }
 
-  private buildCard(character: CharacterData, centerY: number, height: number): void {
+  private buildCard(character: CharacterData, index: number, centerY: number, height: number): void {
     const id = `character:${character.id}`;
     const color = hexColor(character.color);
     const left = -CARD_WIDTH / 2;
     const card = this.add.container(GAME_WIDTH / 2, centerY);
 
-    const bg = this.add.graphics();
-    bg.fillStyle(COLORS.card, 1);
-    bg.fillRoundedRect(left, -height / 2, CARD_WIDTH, height, CARD_RADIUS);
-    bg.lineStyle(character.available ? 6 : 3, character.available ? color : COLORS.cardMutedBorder, 1);
-    bg.strokeRoundedRect(left, -height / 2, CARD_WIDTH, height, CARD_RADIUS);
-    card.add(bg);
+    // Weiße Sticker-Karte, leicht schräg; Texte liegen gerade darüber
+    const panel = drawStickerPanel(this, card, {
+      width: CARD_WIDTH - PANEL_INSET,
+      height: height - PANEL_INSET,
+      fill: PALETTE.white,
+      radius: STYLE.radiusLarge,
+      // Die spielbare Figur ist hervorgehoben
+      shadow: character.available ? STYLE.shadowHighlight : STYLE.shadow,
+      angle: tiltFor(index),
+    });
+    this.ui.trackPanel(id, panel);
 
+    // Figur auf einer runden Plakette in ihrer Farbe; nur die Figur hüpft, die Karte bleibt ruhig
+    const avatarX = left + 20 + AVATAR_RADIUS;
+    drawStickerPanel(this, card, { width: AVATAR_SIZE, height: AVATAR_SIZE, fill: color, shape: 'circle', shadow: 6, outline: 5, x: avatarX, y: 0 });
     const name = t(character.nameKey);
-    const avatar = drawCharacter(this, card, character.id, character.color, left + 20 + AVATAR_RADIUS, 0, AVATAR_SIZE);
+    const avatar = drawCharacter(this, card, character.id, character.color, avatarX, 0, AVATAR_SIZE);
+    if (avatar.textured) {
+      // Figur hebt sich hell von der farbigen Plakette ab
+      avatar.inner.list.forEach((child) => {
+        if (child instanceof Phaser.GameObjects.Image) child.setTint(PALETTE.white);
+      });
+    }
+    if (startIdle(this, avatar, index)) this.ui.trackIdle(id, avatar.inner);
     if (!avatar.textured) {
       this.ui
         .addText(card, left + 20 + AVATAR_RADIUS, 0, name.charAt(0), id, {
@@ -122,21 +138,25 @@ export class StartScene extends Phaser.Scene {
 
     const columnX = left + COLUMN_OFFSET;
     const columnRight = columnX + COLUMN_WIDTH;
-    const nameText = this.ui
-      .addText(card, columnX, 0, name, id, { fontSize: '40px', fontStyle: 'bold' })
-      .setOrigin(0, 0.5);
+    const nameText = this.ui.addText(card, columnX, 0, name, id, { fontSize: '44px' }, 'title').setOrigin(0, 0.5);
 
     const badgeLabel = t(character.available ? 'stageSelect.play' : 'stageSelect.comingSoon');
     const badgeText = this.ui
       .addText(card, 0, 0, badgeLabel, id, {
-        fontStyle: character.available ? 'bold' : 'normal',
-        color: character.available ? COLORS.whiteText : COLORS.text,
+        fontStyle: '900',
+        color: character.available ? PALETTE.whiteText : PALETTE.text,
       })
       .setOrigin(0.5);
     const badgeWidth = badgeText.width + 2 * BADGE_PADDING_X;
-    const badge = this.add.graphics();
-    badge.fillStyle(character.available ? color : COLORS.starEmpty, 1);
-    badge.fillRoundedRect(-badgeWidth / 2, -ROW1_HEIGHT / 2, badgeWidth, ROW1_HEIGHT, ROW1_HEIGHT / 2);
+    const badgePanel = drawStickerPanel(this, null, {
+      width: badgeWidth,
+      height: ROW1_HEIGHT,
+      fill: character.available ? color : PALETTE.locked,
+      radius: ROW1_HEIGHT / 2,
+      shadow: 4,
+      outline: 4,
+    });
+    const badge = badgePanel.object;
     card.addAt(badge, card.getIndex(badgeText));
 
     const stage = this.ui.addText(
@@ -145,7 +165,7 @@ export class StartScene extends Phaser.Scene {
       0,
       t('stageSelect.stage', { stage: character.stage, stageName: t(character.stageNameKey) }),
       id,
-      { color: COLORS.primaryText },
+      { color: PALETTE.text, fontStyle: '900' },
     );
     const description = this.ui.addText(card, columnX, 0, t(character.descriptionKey), id, {
       color: COLORS.textMuted,
@@ -156,12 +176,11 @@ export class StartScene extends Phaser.Scene {
     const blockHeight = ROW1_HEIGHT + 4 + stage.height + description.height;
     const row1Y = -blockHeight / 2 + ROW1_HEIGHT / 2;
     nameText.y = row1Y;
-    badgeText.setPosition(columnRight - badgeWidth / 2, row1Y);
+    badgeText.setPosition(columnRight - BADGE_MARGIN - badgeWidth / 2, row1Y);
     badge.setPosition(badgeText.x, row1Y);
     stage.y = row1Y + ROW1_HEIGHT / 2 + 4;
     description.y = stage.y + stage.height;
 
-    if (!character.available) card.setAlpha(UNAVAILABLE_ALPHA);
     this.ui.setContainer(id, { x: GAME_WIDTH / 2 + left, y: centerY - height / 2, width: CARD_WIDTH, height });
 
     const { navigation } = this.context;

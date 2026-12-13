@@ -40,6 +40,7 @@ function fakeUi(): { ui: SceneUi; texts: { text: string; container: string }[] }
       return chainable();
     },
     setContainer: () => undefined,
+    trackPanel: () => undefined,
   } as unknown as SceneUi;
   return { ui, texts };
 }

@@ -21,6 +21,8 @@ export interface HookTextInfo {
   readonly bounds: HookRect;
   /** Karte oder Fläche, zu der der Text gehört (Schlüssel in `containers`). */
   readonly container: string;
+  /** Drehung des Texts auf dem Bildschirm in Grad (Text samt Eltern); Text steht immer gerade (0). */
+  readonly angle: number;
 }
 
 export interface HookTarget extends HookRect {
@@ -31,6 +33,42 @@ export interface HookFeedback {
   readonly count: number;
   readonly scale: number;
   readonly baseScale: number;
+}
+
+/** Sticker-Fläche (Spec visual-style), gelesen aus dem echten Zeichenzustand. */
+export interface HookPanel {
+  readonly id: string;
+  /** Füllfarbe als `#RRGGBB`. */
+  readonly fill: string;
+  readonly outline: number;
+  /** Versatz des harten Schattens nach rechts unten. */
+  readonly shadow: number;
+  readonly radius: number;
+  readonly pressed: boolean;
+  /** Versatz der Fläche nach unten (gedrückter Knopf: 2). */
+  readonly offsetY: number;
+  /** Schrägstellung in Grad. */
+  readonly angle: number;
+}
+
+/** Pop-Comic-Stil: Schrift, Bewegung, Hintergrund, Flächen und Zähler der Bewegungen. */
+export interface HookStyle {
+  readonly fontsReady: boolean;
+  readonly fonts: ReadonlyArray<{ readonly family: string; readonly weight: number; readonly status: string }>;
+  readonly reducedMotion: boolean;
+  readonly background: { readonly color: string; readonly grid: boolean; readonly spacing: number } | null;
+  readonly panels: readonly HookPanel[];
+  /** Pulsierende nächste Station mit aktueller Skalierung, sonst `null`. */
+  readonly pulse: { readonly id: string; readonly scale: number } | null;
+  /** Hüpfende Figuren mit aktuellem Versatz (negativ = nach oben). */
+  readonly idle: ReadonlyArray<{ readonly id: string; readonly offsetY: number }>;
+  /** Sternplätze des Ergebnisses: eingestempelt und aktuelle Skalierung. */
+  readonly stars: ReadonlyArray<{ readonly filled: boolean; readonly scale: number }>;
+  readonly lockedShakes: number;
+  readonly stamped: number;
+  readonly shakes: number;
+  readonly cheers: number;
+  readonly wobbles: number;
 }
 
 export interface VQuestTestState {
@@ -93,6 +131,8 @@ export interface VQuestTestState {
   };
   /** Zahl auf der Lexikon-Schaltfläche des Pfads, identisch zu `lexicon.total`. */
   readonly pathLexiconCount?: number;
+  /** Pop-Comic-Stil; jede Szene meldet ihn beim Aufbau neu (Zähler beginnen bei 0). */
+  readonly style?: HookStyle;
 }
 
 /**

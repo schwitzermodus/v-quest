@@ -226,7 +226,8 @@ describe('Figurengrafik', () => {
     const { scene, added, graphics, image } = fakeDrawScene(false);
     const drawn = drawCharacter(scene, null, 'jonas', '#2E86AB', 10, 20, 88);
     expect(drawn.textured).toBe(false);
-    expect(added).toEqual(['container', 'graphics']);
+    // Äußerer Container (ruhig, Tippfläche) und innerer (hüpft) samt Form
+    expect(added).toEqual(['container', 'container', 'graphics']);
     expect(graphics.fillStyle).toHaveBeenCalledWith(0x2e86ab, 1);
     expect(graphics.fillCircle).toHaveBeenCalledWith(0, 0, 44);
     expect(image.setTint).not.toHaveBeenCalled();

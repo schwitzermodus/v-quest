@@ -1,11 +1,12 @@
 // Lebenswerte-Leiste: Beziehungen, Budget, Gelassenheit mit Zahl (0–100) und Füllstand.
 // Wiederverwendbar für minigame-framework; `update(values)` nach jedem verbuchten Ergebnis.
 import Phaser from 'phaser';
-import { COLORS } from '../config';
+import { COLORS, PALETTE, STYLE } from '../config';
 import { LIFE_VALUE_KEYS, MAX_LIFE_VALUE, type LifeValueKey, type LifeValues } from '../core';
 import { t } from '../i18n';
 import type { HookRect } from '../testHook';
 import type { SceneUi } from './sceneUi';
+import { drawStickerPanel } from './stickerPanel';
 
 export const LIFE_VALUES_CONTAINER = 'lifeValues';
 
@@ -16,6 +17,8 @@ const BAR_X = 250;
 const BAR_WIDTH = 300;
 const BAR_HEIGHT = 28;
 const NUMBER_RIGHT = 24;
+/** Kontur der Füllstandsleisten. */
+const BAR_OUTLINE = 4;
 
 export interface LifeValueReport {
   readonly key: LifeValueKey;
@@ -37,10 +40,16 @@ export class LifeValuesBar {
     this.rect = { x, y, width, height };
     this.container = scene.add.container(x, y);
 
-    const panel = scene.add.graphics();
-    panel.fillStyle(COLORS.panel, 0.92);
-    panel.fillRoundedRect(0, 0, width, height, 24);
-    this.container.add(panel);
+    // Weiße Sticker-Fläche: Kontur und harter Schatten (der Schatten ragt nach rechts unten heraus)
+    const panel = drawStickerPanel(scene, this.container, {
+      width,
+      height,
+      fill: PALETTE.white,
+      radius: STYLE.radius,
+      x: width / 2,
+      y: height / 2,
+    });
+    ui.trackPanel(LIFE_VALUES_CONTAINER, panel);
 
     LIFE_VALUE_KEYS.forEach((key, index) => {
       const rowY = PADDING_Y + 3 + index * ROW_HEIGHT + ROW_HEIGHT / 2;
@@ -50,12 +59,16 @@ export class LifeValuesBar {
       track.fillRoundedRect(BAR_X, rowY - BAR_HEIGHT / 2, BAR_WIDTH, BAR_HEIGHT, BAR_HEIGHT / 2);
       const fill = scene.add.graphics();
       fill.setPosition(BAR_X, rowY - BAR_HEIGHT / 2);
+      // Kontur über dem Füllstand, damit die Leiste wie ein Sticker wirkt
+      const frame = scene.add.graphics();
+      frame.lineStyle(BAR_OUTLINE, PALETTE.ink, 1);
+      frame.strokeRoundedRect(BAR_X, rowY - BAR_HEIGHT / 2, BAR_WIDTH, BAR_HEIGHT, BAR_HEIGHT / 2);
       const number = ui
         .addText(this.container, width - NUMBER_RIGHT, rowY, String(values[key]), LIFE_VALUES_CONTAINER, {
-          fontStyle: 'bold',
+          fontStyle: '900',
         })
         .setOrigin(1, 0.5);
-      this.container.add([track, fill]);
+      this.container.add([track, fill, frame]);
       const shown = { value: values[key] };
       this.rows.set(key, { fill, number, shown });
       drawFill(fill, key, shown.value);

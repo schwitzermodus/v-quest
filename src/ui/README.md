@@ -18,7 +18,7 @@ Wiederverwendbare Bausteine für Szenen und Minispiele. Phaser-freie Teile haben
 
 ## Antippbare Elemente
 
-- Jedes antippbare Element läuft über `makeTappable(ui, container, { id, width, height, onTap, lock?, bounce? })`.
+- Jedes antippbare Element läuft über `makeTappable(ui, container, { id, width, height, onTap, lock?, bounce?, press? })`. Knöpfe mit Sticker-Fläche nutzen `press` (gedrückt statt Hüpfen), siehe „Pop-Comic-Stil“.
 - Die Tippfläche ist mindestens `MIN_TAP_SIZE` × `MIN_TAP_SIZE` (100 Spielpixel, `src/config.ts`), zentriert auf den Container. `tapWidth`/`tapHeight` vergrößern sie, etwa auf 160 × 160 für Stationen.
 - Jede Schrift ist mindestens `MIN_FONT_SIZE` (32 Spielpixel); `SceneUi.addText` setzt das als Standard.
 - Hüpfen beginnt beim Aufsetzen, die Aktion läuft beim Loslassen auf demselben Element. Einzige Ausnahme vom Hüpfen ist der Overlay-Hintergrund (`bounce: false`).
@@ -98,3 +98,16 @@ Wissensfläche und Minispiel-Rahmen: `MinigameModule` und `MinigameHost` stehen 
 - **Ton-Schalter** (`audio:toggle`, `addAudioToggle` in `audioToggle.ts`): auf jeder Szene rechts oben in der Kopfzeile, Maße und Lage in `AUDIO_TOGGLE` (`config.ts`), 140 × 100 Spielpixel. Rechtsbündige Kopfzeilen-Texte enden vor `AUDIO_TOGGLE_LEFT`. Beschriftung `audio.on`/`audio.off`; der Schalter klingt selbst nicht (`silent`). Der Zustand liegt unter `vquest.audio`, nicht im Spielstand.
 - **Töne:** `makeTappable` löst `tap` bei jedem Tipp aus, `SceneUi.outcome('hit' | 'miss')` ist die gemeinsame Rückmeldung der Minispiele, der Ergebnis-Screen spielt `star` je vergebenem Stern. Szenen und Bausteine holen den Dienst über `currentAudio()` (`src/audio/current.ts`). Der Test-Hook meldet ihn als `audio` (Stummschaltung, Beschriftung, Loop, Zahl der Effekte).
 - **Figuren:** `drawCharacter` (`characterArt.ts`) zeichnet die Grafik aus `public/assets/characters/`, eingefärbt mit `character.color`, und fällt bei fehlender Textur auf einen farbigen Kreis zurück. Neue Dateien unter `public/assets/` brauchen einen Eintrag in `assets/CREDITS.md` (Prüfung: `npm run content:check`).
+
+## Pop-Comic-Stil
+
+Verbindlich ist `docs/stil.md`; Werte nur aus `STYLE` und `PALETTE` (`config.ts`), nie als Zahl im Baustein.
+
+- **Schriften** (`fonts.ts`): `main.ts` lädt Lilita One 400 und Nunito 700/900 per `FontFace` vor `new Phaser.Game` (höchstens 3 s, sonst Systemschrift mit Warnung). `fontFamily(role)` liefert die geladene Familie oder die Systemschrift. Die Zeichen `→ ★ ✓ ✗` (`SYSTEM_SYMBOLS`) fehlen in beiden Schriften und kommen aus der Systemschrift. Neue Zeichen in `de.json` prüft `tests/unit/fonts.test.ts` gegen die woff2-Dateien; Nunito neu erzeugen mit `scripts/assets/build-fonts.mjs` (vorher `npm i --no-save subset-font`).
+- **Textrollen** (`SceneUi.addText(…, role)`): `body` (Nunito, Standard), `title` (Lilita One, Schreibweise wie in `de.json`, für Überschriften und Namen), `display` (Lilita One in Großbuchstaben über `displayCase`, für Knopfbeschriftungen). Texte drehen sich nie mit; `textInfo.angle` ist 0.
+- **Sticker-Fläche** (`stickerPanel.ts`): `stickerGeometry` (rein, testbar) und `StickerPanel`/`drawStickerPanel` (Schatten, Fläche, Kontur in einem Graphics-Objekt, Form `rounded` oder `circle`, Schrägstellung `angle`). `tiltFor(index)` wechselt −1,5°/2°. Jede Fläche, die Tests sehen sollen, mit `ui.trackPanel(id, panel)` melden.
+- **Knöpfe** (`stickerButton.ts`): `addStickerButton` = Sticker-Fläche + Beschriftung + `makeTappable` mit `press`. Gedrückt: Fläche und Inhalt 2 nach unten, Schatten 2; Loslassen, Wegziehen, Verlassen des Spielfelds und Sperren setzen zurück. Die Logik steckt phaserfrei in `pressState.ts`. Ohne `press` hüpft ein Ziel wie bisher (`bounce`).
+- **Raster** (`dotBackground.ts`): `addDotBackground(ui, color)` je Szene, `setDotBackground` beim Farbwechsel (Spiel Hellblau, Ergebnis Gelb). Ein vorberechnetes Bild je Farbe liegt als CSS-Hintergrund hinter dem durchsichtigen Canvas (`transparent: true`), auf dessen Größe gestreckt; WebGL zeichnet es nicht in jedem Bild. Minispiele rufen das nicht selbst.
+- **Bewegung** (`motion.ts`): `prefersReducedMotion()` folgt `prefers-reduced-motion` live. Bei reduzierter Bewegung kein Hüpfen, Puls, Wackeln, Jubeln; Pops werden zum Einblenden (150 ms). Hüpfen der Figuren: `startIdle`/`cheer`/`wobble` in `characterArt.ts` (nur das innere Bild bewegt sich, die Tippfläche bleibt). Einstempeln der Sterne: Zeitplan `stampSchedule` in `stamp.ts`.
+- **Sticker „Zack!“/„Combo ×n“** (`stickers.ts`): `StickerLayer` für Minispiele, noch ohne Einsatz; höchstens drei Zack-Sticker, ein Combo-Sticker, räumen sich nach 1 s selbst auf.
+- **Hook-Feld `style`** (neu je Szene): `fontsReady`, `fonts`, `reducedMotion`, `background` (`color`, `grid`, `spacing`), `panels` (`id`, `fill`, `outline`, `shadow`, `radius`, `pressed`, `offsetY`, `angle`), `pulse` (Station und Skalierung), `idle` (Versatz je Figur), `stars` (Ergebnis: gefüllt, Skalierung) und Zähler `lockedShakes`, `stamped`, `shakes`, `cheers`, `wobbles`. Während Puls oder Hüpfen läuft, veröffentlicht `SceneUi` alle 150 ms neu. Zähler erhöht `ui.countStyle(name)`.
