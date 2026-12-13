@@ -28,6 +28,6 @@ Browser-Spiel aus Minispielen (Phaser 4, TypeScript strict, Vite, i18next, Vites
 - Inhalte (Level, Dialoge, Karten, Quiz, Figuren) sind JSON-Daten mit Schema. Ein neues Level ist ein Datensatz, kein Code.
 - TypeScript strict, kein `any` ohne Begründung. Mobile-first: große Touch-Ziele, Maus funktioniert ebenso.
 - Ton in Kürze: humorvoll und warmherzig, nie belehrend, niemand wird vorgeführt, kein Tierleid. Details und Quellenpflicht: `src/content/CLAUDE.md`.
-- Assets nur CC0 oder CC-BY, jede Datei mit Quelle und Lizenz in `assets/CREDITS.md`, Lizenzdatei des Pakets unter `assets/licenses/`, klein halten. Ton als `.m4a` plus `.ogg` (iPhone).
+- Assets nur CC0 oder CC-BY, Schriften zusätzlich SIL OFL (Lizenztext `OFL*.txt` neben der Schrift mitliefern), jede Datei mit Quelle und Lizenz in `assets/CREDITS.md`, Lizenzdatei des Pakets unter `assets/licenses/`, klein halten. Ton als `.m4a` plus `.ogg` (iPhone).
 - Gestaltung: `docs/stil.md` (sobald vorhanden) ist verbindlich; jedes sichtbare Element bekommt Rückmeldung und Bewegung, keine Platzhalter-Optik.
 - Feedback des PO darf im Chat kommen; der Orchestrator legt daraus Issues an. Der PO prüft keine Lizenzen oder Technik.

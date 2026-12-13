@@ -55,6 +55,24 @@ describe('Credits-Prüfung', () => {
     expect(checkCredits(options).join('\n')).toContain('Unzulässige Lizenz „CC-BY-NC 4.0“ bei a.png');
   });
 
+  it('erlaubt OFL für Schriften mit mitgeliefertem Lizenztext', () => {
+    const options = fixture(HEADER + row('fonts/lilita.woff2', 'OFL-1.1') + row('fonts/OFL-Lilita.txt', 'OFL-1.1'), {
+      'fonts/lilita.woff2': 10,
+      'fonts/OFL-Lilita.txt': 10,
+    });
+    expect(checkCredits(options)).toEqual([]);
+  });
+
+  it('meldet eine OFL-Schrift ohne Lizenztext im selben Ordner', () => {
+    const options = fixture(HEADER + row('fonts/lilita.woff2', 'OFL-1.1'), { 'fonts/lilita.woff2': 10 });
+    expect(checkCredits(options).join('\n')).toContain('OFL-Schrift fonts/lilita.woff2 ohne mitgelieferten Lizenztext');
+  });
+
+  it('lässt OFL nur für Schriften zu, nicht für Bilder oder Ton', () => {
+    const options = fixture(HEADER + row('a.png', 'OFL-1.1'), { 'a.png': 10 });
+    expect(checkCredits(options).join('\n')).toContain('Unzulässige Lizenz „OFL-1.1“ bei a.png');
+  });
+
   it('meldet Gesamtgröße über dem Budget', () => {
     const options = fixture(HEADER + row('a.png') + row('b.png'), { 'a.png': 600, 'b.png': 600 });
     expect(checkCredits({ ...options, budgetBytes: 1000 }).join('\n')).toContain('Assets zu groß');
