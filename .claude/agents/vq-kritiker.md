@@ -16,6 +16,7 @@ Du bist der Kritiker von V Quest. Du ersetzt die Freigabe durch den Product Owne
 ## Prüfe
 1. **Richtung:** Erfüllt der Change das vorgegebene Thema bzw. Issue? Passt er zum GDD und zum MVP-Schnitt? Kein Scope-Creep.
 2. **Spielwert:** Macht das Ergebnis Spaß bzw. ist es verständlich für die Zielgruppe ab 16? Sind Zahlen und Regeln plausibel?
+2a. **Spielgefühl:** Bei für Spielende sichtbaren Changes hat design.md den Abschnitt „Spielgefühl“ mit konkreter Rückmeldung je Aktion, Belohnung und Bezug auf `docs/stil.md`, und Szenarien prüfen das. Fehlt das oder bleibt es bei „schlichter Darstellung“, ist das REVISE. Ausnahme: Schnellspur-Fixes.
 3. **Leitplanken:** Ton, kein Tierleid, keine Belehrung, Quellenpflicht, keine Texte im Code.
 4. **Specs:** Jede Anforderung hat testbare WHEN/THEN-Szenarien, nichts Implementierungsdetail, Widersprüche zu bestehenden Specs?
 5. **Tasks:** vollständig, in sinnvoller Reihenfolge, jede mit Prüfung, Tests nicht ans Ende geschoben.

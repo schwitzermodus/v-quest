@@ -9,11 +9,18 @@ Du bist nur an **zwei Stellen** beteiligt:
 | Wann | Was du tust | Wo |
 | --- | --- | --- |
 | **Richtung** | Thema vorgeben oder einfach „weiter“ sagen | In Claude Code: `/vq <Thema>` oder `/vq weiter` · oder am Handy ein Issue mit Label `richtung` anlegen |
-| **Abnahme** | Live-Stand am Handy anspielen, mit „ok“ antworten oder beschreiben, was nicht passt | Issue mit Label `abnahme`, das nach jedem Deploy entsteht |
+| **Abnahme** | Live-Stand am iPhone anspielen, mit „ok“ antworten oder beschreiben, was nicht passt | Einfach im Chat (auch zusammen mit `/vq weiter`) oder im Issue mit Label `abnahme`. Bildschirmfotos zeigt dir der Bericht direkt. |
 
 Dazu kommen **seltene Rückfragen**: Wenn die Agenten eine echte Produktentscheidung brauchen, entsteht ein Issue mit Label `vq:frage`, darin Optionen und eine Empfehlung. Pro Meilenstein (Change 5, 10, 11) überfliegst du außerdem die [Faktencheck-Sammelliste](faktencheck.md).
 
+**Was du nie tun musst:** Lizenzen, Quellen oder Technik prüfen. Das machen die Agenten; Assets kommen nur aus Quellen mit prüfbarer Lizenzdatei.
+
+**Ordnung in der Seitenleiste:** Starte Sitzungen immer im Ordner `v-quest`. Am Ende jedes Laufs bietet der Orchestrator an, die Sitzung zu archivieren; alle V-Quest-Sitzungen liegen in der Gruppe „V Quest“.
+
 ## Ablauf eines Changes
+
+**Zwei Spuren:** Neue Inhalte, Regeln oder Gestaltung laufen über Refinement mit Produkt-Agent und Kritiker. Reine Fehlerbehebungen (`fix-…`) nehmen die **Schnellspur**: Der Orchestrator schreibt einen kurzen Change selbst, QA und alle Merge-Prüfungen bleiben. Für alles Sichtbare gilt `docs/stil.md`, und der Kritiker verlangt einen Abschnitt „Spielgefühl“.
+
 
 ```mermaid
 flowchart LR
